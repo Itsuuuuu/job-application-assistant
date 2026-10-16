@@ -2,6 +2,7 @@
 
     python -m app recherche --contrat alternance --disponibilite "dès janvier 2027" --ville "Le Havre" --rayon 50
     python -m app preparer offre.txt --entreprise Safran --poste "Stage développeur full stack"
+    python -m app spontanee siret:<SIRET>          # dossier de candidature spontanée
     python -m app generer candidatures/<dossier>
 """
 
@@ -9,7 +10,7 @@ import argparse
 from pathlib import Path
 
 from app.claude import rediger_dossier
-from app.dossier import generer_documents, preparer_dossier
+from app.dossier import generer_documents, preparer_candidature_spontanee, preparer_dossier
 from app.recherche import ParametresRecherche, lancer_recherche
 
 
@@ -28,6 +29,8 @@ def main():
     p.add_argument("--entreprise", required=True)
     p.add_argument("--poste", required=True)
     p.add_argument("--lien", default="", help="adresse de l'offre (facultatif)")
+    s = commandes.add_parser("spontanee", help="crée le dossier d'une entreprise (candidature spontanée)")
+    s.add_argument("id_entreprise", help="ex. siret:35157713500087")
     g = commandes.add_parser("generer", help="crée CV, lettre, fiche et mail à partir de contenu.yaml")
     g.add_argument("dossier", type=Path)
     args = parser.parse_args()
@@ -43,6 +46,13 @@ def main():
               f" {len(bilan.nouvelles)} nouvelles à juger")
         for o in bilan.nouvelles:
             print(f"- {o.titre} | {o.entreprise} | {o.distance_km} km | {o.url}")
+        print(f"\nCandidatures spontanées : {len(bilan.entreprises)} nouvelles entreprises"
+              f" ({bilan.entreprises_deja_connues} déjà connues)")
+        for e in bilan.entreprises:
+            print(f"- {e.nom} | {e.activite or 'activité ?'} | {e.distance_km} km | {e.id}")
+    elif args.commande == "spontanee":
+        dossier = preparer_candidature_spontanee(args.id_entreprise)
+        print(f"Dossier créé : {dossier}\nDis à Claude Code : {rediger_dossier(dossier)}")
     elif args.commande == "preparer":
         dossier = preparer_dossier(args.offre.read_text(encoding="utf-8"), args.entreprise, args.poste, args.lien)
         print(f"Dossier créé : {dossier}\nDis à Claude Code : {rediger_dossier(dossier)}")

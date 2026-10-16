@@ -37,3 +37,6 @@ Règles :
 9. `fiche` : uniquement ce qui est écrit dans `offre.txt`. Aucune info extérieure sur l'entreprise.
 10. `mail` : court, il présente la candidature et renvoie au CV et à la lettre joints. Mêmes règles que la lettre.
     Pas de destinataire ni de pièces jointes : le code les ajoute.
+11. `offre.txt` commence par « CANDIDATURE SPONTANÉE » : il n'y a pas d'offre. La lettre dit pourquoi cette
+    entreprise, uniquement d'après les lignes de `offre.txt` (activité, proximité), et ce que le candidat apporte.
+    `fiche.missions` : laisse la liste vide. `ecarts` : seulement ce qui découle de l'activité de l'entreprise.

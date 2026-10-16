@@ -1,6 +1,6 @@
 """Sources d'offres : uniquement des API officielles (CLAUDE.md, règle n°4).
 
-Chaque source expose `chercher(parametres, lat, lon) -> list[Offre]`.
+Chaque source expose `chercher(parametres, lat, lon) -> (list[Offre], list[Entreprise])`.
 Ajouter une source = ajouter un module ici et l'inscrire dans SOURCES.
 """
 

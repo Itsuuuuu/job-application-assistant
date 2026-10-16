@@ -84,8 +84,8 @@ def test_appel_api_avec_cle_et_parametres(monkeypatch, parametres):
 
     monkeypatch.setenv("LBA_API_KEY", "cle-de-test")
     monkeypatch.setattr(la_bonne_alternance.requests, "get", faux_get)
-    offres = la_bonne_alternance.chercher(parametres, *LE_HAVRE)
-    assert [o.id for o in offres] == ["la_bonne_alternance:abc"]
+    offres, entreprises = la_bonne_alternance.chercher(parametres, *LE_HAVRE)
+    assert [o.id for o in offres] == ["la_bonne_alternance:abc"] and entreprises == []
     assert appels["headers"] == {"Authorization": "Bearer cle-de-test"}
     assert appels["params"]["radius"] == 30 and appels["params"]["romes"] == parametres.romes
 
@@ -99,7 +99,7 @@ def test_erreurs_api_explicites(monkeypatch, parametres, code, message):
 
 
 def test_pas_d_appel_si_alternance_non_recherchee(parametres):
-    assert la_bonne_alternance.chercher(parametres.model_copy(update={"types_contrat": ["stage"]}), *LE_HAVRE) == []
+    assert la_bonne_alternance.chercher(parametres.model_copy(update={"types_contrat": ["stage"]}), *LE_HAVRE) == ([], [])
 
 
 # --- Pré-filtre ---------------------------------------------------------------
@@ -138,11 +138,11 @@ def test_prefiltre_doublon_meme_entreprise_meme_intitule():
 # --- Mémoire et recherche complète ---------------------------------------------
 
 class FausseSource:
-    def __init__(self, offres):
-        self.offres = offres
+    def __init__(self, offres, entreprises=()):
+        self.offres, self.entreprises = offres, entreprises
 
     def chercher(self, parametres, lat, lon):
-        return list(self.offres)
+        return list(self.offres), list(self.entreprises)
 
 
 def _lancer(parametres, memoire, offres):

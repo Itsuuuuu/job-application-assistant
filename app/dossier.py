@@ -13,10 +13,13 @@ from pathlib import Path
 import yaml
 
 from app.cv import Contenu, construire_cv, rendre_cv_ats, rendre_cv_humain, rendre_lettre
+from app.memoire import Memoire
 from app.profil import MARQUEURS, RACINE, Profil, charger_profil, textes_du_profil
 from app.recherche import ParametresRecherche, charger_parametres
 
 RACINE_CANDIDATURES = RACINE / "candidatures"
+RACINE_SPONTANEES = RACINE_CANDIDATURES / "spontanees"  # catégorie à part
+POSTE_SPONTANE = "Candidature spontanée en alternance"
 CONSIGNE = "app/consigne_redaction.md"
 
 # Mots qui orientent une offre vers un angle du profil. Compter coûte 0 token.
@@ -124,6 +127,33 @@ def preparer_dossier(texte_offre: str, entreprise: str, poste: str, lien: str = 
     return dossier
 
 
+def preparer_candidature_spontanee(id_entreprise: str, racine: Path = RACINE_SPONTANEES,
+                                   memoire: Memoire | None = None, profil: Profil | None = None,
+                                   parametres: ParametresRecherche | None = None) -> Path:
+    """Dossier d'une entreprise gardée dans la liste « candidatures spontanées ».
+
+    offre.txt ne contient que ce que la source sait de l'entreprise : rien n'est inventé ni récupéré ailleurs.
+    """
+    memoire = memoire or Memoire()
+    e = memoire.entreprise(id_entreprise)
+    if e is None:
+        raise KeyError(f"Entreprise inconnue : {id_entreprise}")
+    lignes = [
+        "CANDIDATURE SPONTANÉE : aucune offre publiée par cette entreprise.",
+        f"Entreprise : {e['nom']}",
+        f"Activité : {e['activite'] or 'non précisée'}",
+        f"Adresse : {e['adresse']}",
+        f"Taille : {e['taille'] or 'non précisée'}",
+        f"Site : {e['site'] or 'non précisé'}",
+        f"Recrute régulièrement des alternants dans les métiers recherchés (source : {e['source']}).",
+    ]
+    dossier = preparer_dossier("\n".join(lignes), e["nom"], POSTE_SPONTANE, e["url"], racine=racine,
+                               profil=profil, parametres=parametres)
+    infos = yaml.safe_load((dossier / "infos.yaml").read_text(encoding="utf-8"))
+    _ecrire_yaml(dossier / "infos.yaml", infos | {"type": "candidature_spontanee", "id_entreprise": id_entreprise})
+    return dossier
+
+
 def consigne_claude(dossier: Path) -> str:
     """La phrase à dire à Claude Code (Mode A)."""
     chemin = Path(dossier).resolve()
@@ -194,7 +224,9 @@ def _ecrire_fiche(chemin: Path, infos: dict, contenu: Contenu, ecarts: list[str]
         fiche.entreprise if fiche else "Non résumée (contenu.yaml sans section fiche).",
         "",
         "## Missions",
-        *([f"- {m}" for m in fiche.missions] if fiche else ["Non résumées."]),
+        *([f"- {m}" for m in fiche.missions] if fiche and fiche.missions
+          else ["Candidature spontanée : aucune mission publiée." if infos.get("type") == "candidature_spontanee"
+                else "Non résumées."]),
         "",
         "## Écarts avec mon profil",
         *([f"- {e}" for e in ecarts] or ["- Aucun écart relevé."]),

@@ -11,7 +11,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.memoire import Memoire
-from app.offres import Offre, prefiltrer
+from app.offres import Entreprise, Offre, distance_km, prefiltrer
 from app.profil import RACINE
 
 CHEMIN_PARAMETRES = RACINE / "donnees" / "recherche.yaml"
@@ -57,12 +57,19 @@ class Bilan:
     deja_connues: int = 0
     ecartees: list[tuple[Offre, str]] = field(default_factory=list)
     nouvelles: list[Offre] = field(default_factory=list)
+    # Catégorie à part : candidatures spontanées, directement au tri (pas de jugement Claude)
+    entreprises: list[Entreprise] = field(default_factory=list)
+    entreprises_deja_connues: int = 0
     erreurs: list[str] = field(default_factory=list)
 
 
 def lancer_recherche(parametres: ParametresRecherche, sources=None, geocoder=None, memoire: Memoire | None = None
                      ) -> Bilan:
-    """Cherche dans les sources, pré-filtre et mémorise. Renvoie les nouvelles offres, prêtes à être jugées (étape 5)."""
+    """Cherche dans les sources, pré-filtre et mémorise.
+
+    Renvoie les nouvelles offres (prêtes à être jugées, étape 5) et, à part,
+    les nouvelles entreprises pour candidatures spontanées (directement à trier).
+    """
     from app.sources import SOURCES, ErreurSource
     from app.sources import geocoder as geocoder_officiel
 
@@ -75,12 +82,15 @@ def lancer_recherche(parametres: ParametresRecherche, sources=None, geocoder=Non
         bilan.erreurs.append(f"Géocodage impossible pour « {parametres.ville} » : {e}")
         return bilan
 
-    brutes = []
+    brutes, entreprises = [], []
     for source in sources:
         try:
-            brutes += source.chercher(parametres, lat, lon)
+            offres_source, entreprises_source = source.chercher(parametres, lat, lon)
         except ErreurSource as e:
             bilan.erreurs.append(str(e))
+            continue
+        brutes += offres_source
+        entreprises += entreprises_source
     bilan.vues = len(brutes)
 
     memoire = memoire or Memoire()
@@ -99,6 +109,20 @@ def lancer_recherche(parametres: ParametresRecherche, sources=None, geocoder=Non
         bilan.nouvelles.append(offre)
     for offre, raison in bilan.ecartees:
         memoire.enregistrer(offre, "ecartee_prefiltre", raison)
+
+    for e in entreprises:
+        if memoire.entreprise_deja_vue(e):
+            bilan.entreprises_deja_connues += 1
+            continue
+        if e.lat is not None and e.lon is not None:
+            e.distance_km = round(distance_km(lat, lon, e.lat, e.lon), 1)
+        if e.distance_km is not None and e.distance_km > parametres.rayon_km:
+            memoire.enregistrer_entreprise(e, "ecartee_prefiltre", f"hors rayon ({e.distance_km} km)")
+            continue
+        memoire.enregistrer_entreprise(e, "a_trier")
+        bilan.entreprises.append(e)
+    bilan.entreprises.sort(key=lambda e: e.distance_km if e.distance_km is not None else float("inf"))
+
     memoire.journaliser(parametres.model_dump(), bilan.vues, bilan.deja_connues, len(bilan.ecartees),
-                        len(bilan.nouvelles), bilan.erreurs)
+                        len(bilan.nouvelles), bilan.erreurs, len(bilan.entreprises))
     return bilan

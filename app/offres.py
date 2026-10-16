@@ -41,6 +41,26 @@ class Offre:
         return hashlib.sha256(texte.encode()).hexdigest()
 
 
+@dataclass
+class Entreprise:
+    """Entreprise susceptible de recruter un alternant, sans offre publiée : catégorie « candidatures spontanées ».
+
+    Elle ne passe pas par le jugement de Claude (rien à juger) : elle va directement au tri.
+    """
+
+    id: str  # "siret:<SIRET>" : la même entreprise est reconnue d'une recherche à l'autre
+    source: str
+    nom: str
+    adresse: str
+    url: str  # sa page sur la source
+    activite: str = ""  # ex. « Programmation informatique (62.01Z) »
+    taille: str = ""
+    site: str = ""
+    lat: float | None = None
+    lon: float | None = None
+    distance_km: float | None = None
+
+
 def nettoyer(texte: str) -> str:
     """Retire le HTML, décode les entités (&amp; …) et normalise les espaces."""
     texte = re.sub(r"<(br|/p|/li|/div)\s*/?>", " ", texte or "", flags=re.I)

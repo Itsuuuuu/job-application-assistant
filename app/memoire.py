@@ -9,7 +9,7 @@ from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
-from app.offres import Offre
+from app.offres import Entreprise, Offre
 from app.profil import RACINE
 
 CHEMIN_BASE = RACINE / "donnees" / "offres.db"
@@ -27,6 +27,15 @@ CREATE TABLE IF NOT EXISTS offres (
     vue_le TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_empreinte ON offres(empreinte);
+-- Catégorie à part : entreprises pour candidatures spontanées (jamais mélangées aux offres)
+CREATE TABLE IF NOT EXISTS entreprises (
+    id TEXT PRIMARY KEY,       -- siret:<SIRET>
+    source TEXT, nom TEXT, adresse TEXT, url TEXT, activite TEXT, taille TEXT, site TEXT,
+    distance_km REAL,
+    statut TEXT NOT NULL,      -- a_trier / ecartee_prefiltre (puis gardee, rejetee...)
+    raison TEXT,
+    vue_le TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS executions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     date TEXT NOT NULL,
@@ -44,6 +53,14 @@ class Memoire:
         self.connexion = sqlite3.connect(chemin)
         self.connexion.row_factory = sqlite3.Row
         self.connexion.executescript(SCHEMA)
+        self._mettre_a_niveau()
+
+    def _mettre_a_niveau(self) -> None:
+        """Ajoute les colonnes apparues après la création d'une base existante, sans rien perdre."""
+        colonnes = {ligne[1] for ligne in self.connexion.execute("PRAGMA table_info(executions)")}
+        if "entreprises_nouvelles" not in colonnes:
+            with self.connexion:
+                self.connexion.execute("ALTER TABLE executions ADD COLUMN entreprises_nouvelles INTEGER DEFAULT 0")
 
     def __enter__(self):
         return self
@@ -69,14 +86,36 @@ class Memoire:
                  offre.description, offre.description_courte, statut, raison, datetime.now().isoformat(timespec="seconds")),
             )
 
-    def journaliser(self, parametres: dict, vues: int, deja_connues: int, ecartees: int, nouvelles: int,
-                    erreurs: list[str]) -> None:
+    def entreprise_deja_vue(self, entreprise: Entreprise) -> bool:
+        return self.connexion.execute("SELECT 1 FROM entreprises WHERE id = ?", (entreprise.id,)).fetchone() is not None
+
+    def enregistrer_entreprise(self, entreprise: Entreprise, statut: str, raison: str = "") -> None:
+        e = entreprise
         with self.connexion:
             self.connexion.execute(
-                "INSERT INTO executions (date, parametres, vues, deja_connues, ecartees_prefiltre, nouvelles, erreurs)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT OR IGNORE INTO entreprises (id, source, nom, adresse, url, activite, taille, site, distance_km,"
+                " statut, raison, vue_le) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (e.id, e.source, e.nom, e.adresse, e.url, e.activite, e.taille, e.site, e.distance_km, statut, raison,
+                 datetime.now().isoformat(timespec="seconds")),
+            )
+
+    def entreprises(self, statut: str) -> list[sqlite3.Row]:
+        """Pour l'interface : la liste « candidatures spontanées », de la plus proche à la plus lointaine."""
+        return self.connexion.execute(
+            "SELECT * FROM entreprises WHERE statut = ? ORDER BY distance_km", (statut,)
+        ).fetchall()
+
+    def entreprise(self, id_: str) -> sqlite3.Row | None:
+        return self.connexion.execute("SELECT * FROM entreprises WHERE id = ?", (id_,)).fetchone()
+
+    def journaliser(self, parametres: dict, vues: int, deja_connues: int, ecartees: int, nouvelles: int,
+                    erreurs: list[str], entreprises_nouvelles: int = 0) -> None:
+        with self.connexion:
+            self.connexion.execute(
+                "INSERT INTO executions (date, parametres, vues, deja_connues, ecartees_prefiltre, nouvelles, erreurs,"
+                " entreprises_nouvelles) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (datetime.now().isoformat(timespec="seconds"), json.dumps(parametres, ensure_ascii=False),
-                 vues, deja_connues, ecartees, nouvelles, json.dumps(erreurs, ensure_ascii=False)),
+                 vues, deja_connues, ecartees, nouvelles, json.dumps(erreurs, ensure_ascii=False), entreprises_nouvelles),
             )
 
     def offres(self, statut: str) -> list[sqlite3.Row]:

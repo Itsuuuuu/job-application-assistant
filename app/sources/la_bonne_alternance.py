@@ -2,14 +2,17 @@
 
 Doc : https://api.apprentissage.beta.gouv.fr/fr/explorer/recherche-offre
 Gratuite, usage non commercial, clé personnelle (LBA_API_KEY), 60 appels par minute.
-Une recherche = un seul appel.
+Une recherche = un seul appel, qui renvoie à la fois :
+- des offres publiées (jobs) ;
+- des entreprises qui recrutent souvent des alternants sans offre publiée (recruiters),
+  pour la catégorie à part « candidatures spontanées ».
 """
 
 from datetime import date, datetime
 
 import requests
 
-from app.offres import Offre, nettoyer
+from app.offres import Entreprise, Offre, nettoyer
 from app.sources.commun import ErreurSource, cle_api
 
 URL = "https://api.apprentissage.beta.gouv.fr/api/job/v1/search"
@@ -28,8 +31,7 @@ def _date(valeur: str | None) -> date | None:
 def convertir(job: dict) -> Offre:
     """Une offre de l'API -> le format commun."""
     ident, lieu, offre = job["identifier"], job["workplace"], job["offer"]
-    point = (lieu.get("location") or {}).get("geopoint") or {}
-    lon, lat = (point.get("coordinates") or [None, None])[:2]
+    lat, lon = _point(lieu)
     return Offre(
         id=f"{NOM}:{ident.get('id') or ident['partner_job_id']}",
         source=NOM,
@@ -47,9 +49,36 @@ def convertir(job: dict) -> Offre:
     )
 
 
-def chercher(parametres, lat: float, lon: float) -> list[Offre]:
+def _point(lieu: dict) -> tuple[float | None, float | None]:
+    point = (lieu.get("location") or {}).get("geopoint") or {}
+    lon, lat = (point.get("coordinates") or [None, None])[:2]
+    return lat, lon
+
+
+def convertir_entreprise(recruteur: dict) -> Entreprise:
+    """Un « recruteur potentiel » de l'API -> une entreprise pour candidature spontanée."""
+    lieu = recruteur["workplace"]
+    naf = (lieu.get("domain") or {}).get("naf") or {}
+    lat, lon = _point(lieu)
+    siret = lieu.get("siret")
+    return Entreprise(
+        id=f"siret:{siret}" if siret else f"{NOM}:{recruteur['identifier']['id']}",
+        source=NOM,
+        nom=nettoyer(lieu.get("brand") or lieu.get("name") or lieu.get("legal_name") or "Entreprise non précisée"),
+        adresse=nettoyer((lieu.get("location") or {}).get("address") or ""),
+        url=(recruteur.get("apply") or {}).get("url") or "",
+        activite=f"{naf['label']} ({naf.get('code', '')})" if naf.get("label") else "",
+        taille=lieu.get("size") or "",
+        site=lieu.get("website") or "",
+        lat=lat,
+        lon=lon,
+    )
+
+
+def chercher(parametres, lat: float, lon: float) -> tuple[list[Offre], list[Entreprise]]:
+    """Renvoie (offres publiées, entreprises pour candidatures spontanées)."""
     if "alternance" not in parametres.types_contrat:
-        return []
+        return [], []
     params = {"latitude": lat, "longitude": lon, "radius": min(parametres.rayon_km, 200), "romes": parametres.romes}
     if parametres.niveau_diplome:
         params["target_diploma_level"] = parametres.niveau_diplome
@@ -65,4 +94,6 @@ def chercher(parametres, lat: float, lon: float) -> list[Offre]:
         raise ErreurSource(f"La Bonne Alternance : quota atteint, réessaie dans {reponse.headers.get('retry-after', '?')} s.")
     if not reponse.ok:
         raise ErreurSource(f"La Bonne Alternance : erreur {reponse.status_code} ({reponse.text[:200]})")
-    return [convertir(job) for job in reponse.json().get("jobs", [])]
+    donnees = reponse.json()
+    return ([convertir(job) for job in donnees.get("jobs", [])],
+            [convertir_entreprise(r) for r in donnees.get("recruiters", [])])
