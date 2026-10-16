@@ -4,6 +4,7 @@ Ce sont ces fonctions que l'interface appelle (voir le tableau du README).
 """
 
 import re
+import time
 import unicodedata
 from urllib.parse import quote
 from dataclasses import dataclass, field
@@ -312,6 +313,9 @@ def generer_documents(dossier: Path, profil: Profil | None = None) -> Resultat:
     for section in ("fiche", "mail"):
         if getattr(contenu, section) is None:
             avertissements.append(f"contenu.yaml sans section « {section} » : demande à Claude de la compléter.")
+    if "genere_le" not in infos:  # première génération : sert à détecter tes modifications ensuite
+        _ecrire_yaml(dossier / "infos.yaml", infos | {"genere_le": time.time()})
+        Memoire().noter("dossiers_generes", 1)
     return Resultat(fichiers=fichiers, avertissements=avertissements)
 
 

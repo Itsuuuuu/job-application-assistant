@@ -44,6 +44,17 @@ Entre les deux commandes (Mode A) : dire à Claude Code la phrase affichée. Il 
 | Lancer la recherche (formulaire : contrats, **disponibilité** obligatoire, ville, rayon, mots-clés, ancienneté max) | `lancer_recherche(ParametresRecherche(...))` dans `app/recherche.py` | cherche (API officielles), pré-filtre, mémorise ; renvoie un bilan : vues, déjà connues, écartées avec raison, nouvelles, erreurs |
 | Liste « Candidatures spontanées » (catégorie à part) | `Memoire().entreprises("a_trier")` | entreprises qui recrutent des alternants sans offre publiée, de la plus proche à la plus lointaine ; pas de jugement Claude |
 | Préparer une candidature spontanée | `preparer_candidature_spontanee(id_entreprise)` | crée `candidatures/spontanees/<date>_<entreprise>_.../` ; la suite (consigne, génération) est identique |
+| Juger les nouvelles offres (Mode A) | `juger_offres()` dans `app/claude.py` | écrit `donnees/lot_a_juger.md` (profil court + offres compactes) et renvoie la phrase à dire à Claude Code |
+| Importer le jugement | `importer_jugement()` dans `app/jugement.py` | lit `donnees/jugement.json`, applique le seuil, vérifie (API) que les retenues sont encore ouvertes |
+| Écran Tri : offres | `a_trier()` dans `app/tri.py` | fiches : titre, entreprise, ville, distance, 3 lignes, score, raison, lien |
+| Écran Tri : candidatures spontanées | `entreprises_a_trier()` | liste à part, par distance |
+| Garder / Rejeter / Peut-être (G / R / P) | `decider(id, "garder" \| "rejeter" \| "peut_etre")` | « garder » crée le dossier (plafond par jour) |
+| Annuler le dernier choix | `annuler()` | rétablit le statut ; retire le dossier s'il n'était pas encore rédigé |
+| « Traite mes offres gardées » | `consigne_dossiers_en_attente()` dans `app/validation.py` | phrase à dire à Claude Code, avec la liste des dossiers |
+| Écran Validation : liste | `lister_dossiers()` | dossiers avec statut (attente_claude, a_generer, a_relire, modifie, valide, envoye, supprime) et écarts |
+| Valider / Marquer envoyé / Supprimer | `marquer(dossier, "valide" \| "envoye" \| "supprime" \| "a_relire")` | simple statut : aucun fichier effacé, rien envoyé |
+| Réglages | `charger_reglages()` / `enregistrer_reglages()` dans `app/reglages.py` | seuil (6), offres jugées par jour (50), dossiers par jour (5) |
+| Bilan de l'entonnoir | `Memoire().bilan()` | totaux : jugées, retenues, écartées, gardées, dossiers créés, générés |
 | Liste « écartées » | `Memoire().offres("ecartee_prefiltre")` dans `app/memoire.py` | chaque offre écartée avec sa raison en une ligne |
 | Journal des recherches | `Memoire().executions()` | compteurs de chaque recherche |
 | Préparer le dossier (champs : offre, entreprise, poste, lien facultatif) | `preparer_dossier(texte_offre, entreprise, poste, lien)` | crée le dossier, `offre.txt`, `infos.yaml` et `extraits_profil.yaml`, avec la disponibilité de la dernière recherche (sans recherche : `[À COMPLÉTER]` dans la lettre) |

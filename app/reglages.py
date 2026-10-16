@@ -1,0 +1,29 @@
+"""Réglages de l'entonnoir, modifiables dans l'interface (donnees/reglages.yaml, hors git)."""
+
+from pathlib import Path
+
+import yaml
+from pydantic import BaseModel, Field
+
+from app.profil import RACINE
+
+CHEMIN_REGLAGES = RACINE / "donnees" / "reglages.yaml"
+
+
+class Reglages(BaseModel):
+    seuil: int = Field(default=6, ge=0, le=10)  # score minimum pour qu'une offre soit retenue
+    max_jugees_par_jour: int = Field(default=50, gt=0)  # plafond de tokens pour le jugement
+    max_dossiers_par_jour: int = Field(default=5, gt=0)  # plafond de tokens pour la rédaction
+
+
+def charger_reglages(chemin: Path | None = None) -> Reglages:
+    chemin = Path(chemin or CHEMIN_REGLAGES)
+    if not chemin.exists():
+        return Reglages()
+    return Reglages.model_validate(yaml.safe_load(chemin.read_text(encoding="utf-8")) or {})
+
+
+def enregistrer_reglages(reglages: Reglages, chemin: Path | None = None) -> None:
+    chemin = Path(chemin or CHEMIN_REGLAGES)
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    chemin.write_text(yaml.safe_dump(reglages.model_dump(), sort_keys=False), encoding="utf-8")

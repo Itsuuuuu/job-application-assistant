@@ -97,3 +97,22 @@ def chercher(parametres, lat: float, lon: float) -> tuple[list[Offre], list[Entr
     donnees = reponse.json()
     return ([convertir(job) for job in donnees.get("jobs", [])],
             [convertir_entreprise(r) for r in donnees.get("recruiters", [])])
+
+
+def offre_ouverte(id_offre: str) -> bool | None:
+    """Niveau 2 : l'offre est-elle toujours ouverte ? Un appel à l'API officielle, 0 token.
+
+    True / False, ou None si on ne peut pas savoir (réseau, quota...) : dans ce cas on ne touche à rien.
+    """
+    try:
+        reponse = requests.get(
+            f"{URL.rsplit('/search', 1)[0]}/offer/{id_offre.removeprefix(NOM + ':')}",
+            headers={"Authorization": f"Bearer {cle_api('LBA_API_KEY')}"}, timeout=30,
+        )
+    except (requests.RequestException, ErreurSource):
+        return None
+    if reponse.status_code == 404:
+        return False
+    if not reponse.ok:
+        return None
+    return (reponse.json().get("offer") or {}).get("status", "Active") == "Active"

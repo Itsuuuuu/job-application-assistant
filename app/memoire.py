@@ -43,7 +43,26 @@ CREATE TABLE IF NOT EXISTS executions (
     vues INTEGER, deja_connues INTEGER, ecartees_prefiltre INTEGER, nouvelles INTEGER,
     erreurs TEXT
 );
+-- Historique de tes choix de tri : permet d'annuler le dernier
+CREATE TABLE IF NOT EXISTS decisions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    cible TEXT NOT NULL, categorie TEXT NOT NULL,   -- offre / entreprise
+    ancien_statut TEXT, nouveau_statut TEXT, date TEXT NOT NULL
+);
+-- Journal de l'entonnoir : jugées, retenues, gardées, dossiers créés, dossiers générés...
+CREATE TABLE IF NOT EXISTS evenements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL, type TEXT NOT NULL, nombre INTEGER NOT NULL
+);
 """
+
+# Colonnes ajoutées après la première version : ajoutées aux bases existantes sans rien perdre.
+COLONNES_AJOUTEES = {
+    "executions": {"entreprises_nouvelles": "INTEGER DEFAULT 0"},
+    "offres": {"niveau_requis": "TEXT", "juge_le": "TEXT", "dossier": "TEXT"},
+    "entreprises": {"dossier": "TEXT"},
+}
+TABLES = {"offre": "offres", "entreprise": "entreprises"}
 
 
 class Memoire:
@@ -57,10 +76,41 @@ class Memoire:
 
     def _mettre_a_niveau(self) -> None:
         """Ajoute les colonnes apparues après la création d'une base existante, sans rien perdre."""
-        colonnes = {ligne[1] for ligne in self.connexion.execute("PRAGMA table_info(executions)")}
-        if "entreprises_nouvelles" not in colonnes:
+        for table, ajouts in COLONNES_AJOUTEES.items():
+            colonnes = {ligne[1] for ligne in self.connexion.execute(f"PRAGMA table_info({table})")}
+            for nom, definition in ajouts.items():
+                if nom not in colonnes:
+                    with self.connexion:
+                        self.connexion.execute(f"ALTER TABLE {table} ADD COLUMN {nom} {definition}")
+
+    # --- Outils communs aux deux catégories (offres / entreprises) ---
+
+    def ligne(self, categorie: str, id_: str) -> sqlite3.Row | None:
+        return self.connexion.execute(f"SELECT * FROM {TABLES[categorie]} WHERE id = ?", (id_,)).fetchone()
+
+    def modifier(self, categorie: str, id_: str, **champs) -> None:
+        affectations = ", ".join(f"{nom} = ?" for nom in champs)
+        with self.connexion:
+            self.connexion.execute(f"UPDATE {TABLES[categorie]} SET {affectations} WHERE id = ?", (*champs.values(), id_))
+
+    def noter(self, type_: str, nombre: int) -> None:
+        """Journal de l'entonnoir (CLAUDE.md : mesurer ce que ça coûte réellement)."""
+        if nombre:
             with self.connexion:
-                self.connexion.execute("ALTER TABLE executions ADD COLUMN entreprises_nouvelles INTEGER DEFAULT 0")
+                self.connexion.execute("INSERT INTO evenements (date, type, nombre) VALUES (?, ?, ?)",
+                                       (datetime.now().isoformat(timespec="seconds"), type_, nombre))
+
+    def compte_du_jour(self, type_: str) -> int:
+        aujourd_hui = datetime.now().date().isoformat()
+        ligne = self.connexion.execute(
+            "SELECT COALESCE(SUM(nombre), 0) FROM evenements WHERE type = ? AND date LIKE ?", (type_, f"{aujourd_hui}%")
+        ).fetchone()
+        return ligne[0]
+
+    def bilan(self) -> dict[str, int]:
+        """Total par type depuis le début : vues, jugées, retenues, gardées, rédigées..."""
+        lignes = self.connexion.execute("SELECT type, SUM(nombre) FROM evenements GROUP BY type").fetchall()
+        return {type_: total for type_, total in lignes}
 
     def __enter__(self):
         return self

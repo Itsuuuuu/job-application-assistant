@@ -13,6 +13,8 @@ OFFRE_FULLSTACK = "Stage développeur full stack : Angular, .NET, APIs, backend 
 def parametres_isoles(tmp_path, monkeypatch):
     """Les tests n'écrivent ni ne lisent jamais tes vrais paramètres de recherche."""
     monkeypatch.setattr("app.recherche.CHEMIN_PARAMETRES", tmp_path / "donnees" / "recherche.yaml")
+    monkeypatch.setattr("app.memoire.CHEMIN_BASE", tmp_path / "donnees" / "offres.db")
+    monkeypatch.setattr("app.reglages.CHEMIN_REGLAGES", tmp_path / "donnees" / "reglages.yaml")
 
 
 @pytest.fixture

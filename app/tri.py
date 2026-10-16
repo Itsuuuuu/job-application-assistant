@@ -1,0 +1,120 @@
+"""Niveau humain : ton tri. Garder / rejeter / peut-être, avec annulation du dernier choix.
+
+« Garder » crée tout de suite le dossier de candidature (0 token), dans la limite du plafond par jour.
+"""
+
+import shutil
+from datetime import datetime
+from pathlib import Path
+
+from app.dossier import RACINE_CANDIDATURES, preparer_candidature_spontanee, preparer_dossier
+from app.memoire import Memoire
+from app.reglages import Reglages, charger_reglages
+
+DECISIONS = {"garder": "gardee", "rejeter": "rejetee", "peut_etre": "peut_etre"}
+FICHIERS_AUTOMATIQUES = {"offre.txt", "infos.yaml", "extraits_profil.yaml"}
+
+
+def a_trier(memoire: Memoire | None = None) -> list[dict]:
+    """Fiches courtes des offres retenues par Claude, de la meilleure note à la moins bonne."""
+    memoire = memoire or Memoire()
+    lignes = memoire.connexion.execute(
+        "SELECT * FROM offres WHERE statut IN ('retenue', 'peut_etre') ORDER BY statut = 'peut_etre', score DESC"
+    ).fetchall()
+    return [{
+        "id": o["id"], "titre": o["titre"], "entreprise": o["entreprise"], "ville": o["ville"],
+        "distance_km": o["distance_km"], "resume": o["description_courte"][:300], "score": o["score"],
+        "raison": o["raison"], "lien": o["url"], "statut": o["statut"],
+    } for o in lignes]
+
+
+def entreprises_a_trier(memoire: Memoire | None = None) -> list[dict]:
+    """La liste à part « candidatures spontanées », de la plus proche à la plus lointaine."""
+    memoire = memoire or Memoire()
+    lignes = memoire.connexion.execute(
+        "SELECT * FROM entreprises WHERE statut IN ('a_trier', 'peut_etre') ORDER BY statut = 'peut_etre', distance_km"
+    ).fetchall()
+    return [dict(e) for e in lignes]
+
+
+def _categorie(memoire: Memoire, id_: str) -> str:
+    for categorie in ("offre", "entreprise"):
+        if memoire.ligne(categorie, id_):
+            return categorie
+    raise KeyError(f"Identifiant inconnu : {id_}")
+
+
+def decider(id_: str, decision: str, memoire: Memoire | None = None, **options) -> list[str]:
+    """Enregistre ton choix. Renvoie des messages (dossier créé, plafond atteint...)."""
+    if decision not in DECISIONS:
+        raise ValueError(f"Décision inconnue : {decision} (garder, rejeter ou peut_etre)")
+    memoire = memoire or Memoire()
+    categorie = _categorie(memoire, id_)
+    ancien = memoire.ligne(categorie, id_)["statut"]
+    nouveau = DECISIONS[decision]
+    memoire.modifier(categorie, id_, statut=nouveau)
+    with memoire.connexion:
+        memoire.connexion.execute(
+            "INSERT INTO decisions (cible, categorie, ancien_statut, nouveau_statut, date) VALUES (?, ?, ?, ?, ?)",
+            (id_, categorie, ancien, nouveau, datetime.now().isoformat(timespec="seconds")),
+        )
+    if nouveau == "gardee":
+        memoire.noter("gardees", 1)
+        return creer_dossiers_gardes(memoire, **options)
+    return []
+
+
+def creer_dossiers_gardes(memoire: Memoire | None = None, reglages: Reglages | None = None,
+                          racine: Path = RACINE_CANDIDATURES, **options) -> list[str]:
+    """Crée les dossiers des offres et entreprises gardées qui n'en ont pas encore, dans la limite du jour."""
+    memoire = memoire or Memoire()
+    reglages = reglages or charger_reglages()
+    messages = []
+    for categorie, table in (("offre", "offres"), ("entreprise", "entreprises")):
+        for ligne in memoire.connexion.execute(f"SELECT * FROM {table} WHERE statut = 'gardee' AND dossier IS NULL"):
+            if memoire.compte_du_jour("dossiers_crees") >= reglages.max_dossiers_par_jour:
+                messages.append(f"Plafond de {reglages.max_dossiers_par_jour} dossiers par jour atteint : "
+                                f"« {ligne['titre'] if categorie == 'offre' else ligne['nom']} » sera préparé demain.")
+                continue
+            if categorie == "offre":
+                texte = (f"{ligne['titre']}\n{ligne['entreprise']} - {ligne['ville']}\nLien : {ligne['url']}\n\n"
+                         f"{ligne['description']}")
+                try:
+                    dossier = preparer_dossier(texte, ligne["entreprise"], ligne["titre"], ligne["url"],
+                                               racine=racine, **options)
+                except FileExistsError:  # même entreprise et même intitulé le même jour
+                    dossier = preparer_dossier(texte, ligne["entreprise"], f"{ligne['titre']} {ligne['id'][-6:]}",
+                                               ligne["url"], racine=racine, **options)
+            else:
+                dossier = preparer_candidature_spontanee(ligne["id"], racine=Path(racine) / "spontanees",
+                                                         memoire=memoire, **options)
+            memoire.modifier(categorie, ligne["id"], dossier=str(dossier))
+            memoire.noter("dossiers_crees", 1)
+            messages.append(f"Dossier créé : {dossier.name}")
+    return messages
+
+
+def annuler(memoire: Memoire | None = None) -> str:
+    """Annule ton dernier choix de tri. Un dossier créé par ce choix est retiré s'il n'a pas encore été rédigé."""
+    memoire = memoire or Memoire()
+    derniere = memoire.connexion.execute("SELECT * FROM decisions ORDER BY id DESC LIMIT 1").fetchone()
+    if derniere is None:
+        return "Rien à annuler."
+    categorie, id_ = derniere["categorie"], derniere["cible"]
+    message = f"Choix annulé : {id_} revient à « {derniere['ancien_statut']} »."
+    dossier = memoire.ligne(categorie, id_)["dossier"]
+    if derniere["nouveau_statut"] == "gardee" and dossier:
+        chemin = Path(dossier)
+        if chemin.exists() and {f.name for f in chemin.iterdir()} <= FICHIERS_AUTOMATIQUES:
+            shutil.rmtree(chemin)  # seulement les 3 fichiers créés automatiquement, rien de rédigé
+            memoire.noter("dossiers_crees", -1)
+            memoire.modifier(categorie, id_, dossier=None)
+            message += " Dossier retiré (il n'était pas encore rédigé)."
+        else:
+            message += f" Le dossier {chemin.name} est conservé : il contient déjà des documents."
+    if derniere["nouveau_statut"] == "gardee":
+        memoire.noter("gardees", -1)
+    memoire.modifier(categorie, id_, statut=derniere["ancien_statut"])
+    with memoire.connexion:
+        memoire.connexion.execute("DELETE FROM decisions WHERE id = ?", (derniere["id"],))
+    return message
