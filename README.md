@@ -9,7 +9,7 @@ logiciel_cv/
 ├── app/            Le code Python : toute la logique (profil, offres, CV, lettre). Aucune interface ici.
 ├── interface/      L'interface graphique (conçue avec Claude Design). Elle appelle les fonctions de app/.
 ├── tests/          Les tests automatiques (pytest), dont ceux de la règle n°1 : rien d'inventé.
-├── donnees/        PRIVÉ, hors git. Paramètres de la dernière recherche (recherche.yaml), plus tard la base SQLite.
+├── donnees/        PRIVÉ, hors git. Paramètres de la dernière recherche (recherche.yaml) et mémoire des offres (offres.db).
 ├── profil/         PRIVÉ, hors git. Mes données : profil.yaml (source de vérité) et resume_court.md.
 └── candidatures/   PRIVÉ, hors git. Un dossier par offre gardée :
     └── <date>_<entreprise>_<poste>/
@@ -27,8 +27,9 @@ logiciel_cv/
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+cp .env.exemple .env                            # puis coller la clé La Bonne Alternance dans .env
 .venv/bin/python -m pytest                      # les tests
-.venv/bin/python -m app recherche --contrat stage --disponibilite "dès janvier 2027, 6 mois" --ville "Le Havre" --rayon 50
+.venv/bin/python -m app recherche --contrat alternance --disponibilite "dès janvier 2027" --ville "Le Havre" --rayon 50
 .venv/bin/python -m app preparer offre.txt --entreprise Safran --poste "Stage développeur full stack" --lien "https://..."
 .venv/bin/python -m app generer candidatures/<dossier>
 ```
@@ -39,7 +40,9 @@ Entre les deux commandes (Mode A) : dire à Claude Code la phrase affichée. Il 
 
 | Bouton | Fonction dans `app/` | Effet |
 |---|---|---|
-| Lancer la recherche (formulaire : contrats, **disponibilité** obligatoire, ville, rayon, mots-clés) | `enregistrer_parametres(ParametresRecherche(...))` dans `app/recherche.py` | enregistre les paramètres ; la recherche par API arrive à l'étape 4 |
+| Lancer la recherche (formulaire : contrats, **disponibilité** obligatoire, ville, rayon, mots-clés, ancienneté max) | `lancer_recherche(ParametresRecherche(...))` dans `app/recherche.py` | cherche (API officielles), pré-filtre, mémorise ; renvoie un bilan : vues, déjà connues, écartées avec raison, nouvelles, erreurs |
+| Liste « écartées » | `Memoire().offres("ecartee_prefiltre")` dans `app/memoire.py` | chaque offre écartée avec sa raison en une ligne |
+| Journal des recherches | `Memoire().executions()` | compteurs de chaque recherche |
 | Préparer le dossier (champs : offre, entreprise, poste, lien facultatif) | `preparer_dossier(texte_offre, entreprise, poste, lien)` | crée le dossier, `offre.txt`, `infos.yaml` et `extraits_profil.yaml`, avec la disponibilité de la dernière recherche (sans recherche : `[À COMPLÉTER]` dans la lettre) |
 | Copier la consigne pour Claude Code | `consigne_claude(dossier)` | renvoie la phrase à dire à Claude Code (Mode A) |
 | (indicateur) | `contenu_pret(dossier)` | vrai quand Claude a écrit `contenu.yaml` |

@@ -1,5 +1,6 @@
 pydantic
 pyyaml
+requests
 reportlab
 # tests
 pytest
