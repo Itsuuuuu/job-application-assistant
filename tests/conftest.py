@@ -9,6 +9,12 @@ from app.profil import charger_profil
 OFFRE_FULLSTACK = "Stage développeur full stack : Angular, .NET, APIs, backend et cloud AWS."
 
 
+@pytest.fixture(autouse=True)
+def parametres_isoles(tmp_path, monkeypatch):
+    """Les tests n'écrivent ni ne lisent jamais tes vrais paramètres de recherche."""
+    monkeypatch.setattr("app.recherche.CHEMIN_PARAMETRES", tmp_path / "donnees" / "recherche.yaml")
+
+
 @pytest.fixture
 def profil():
     return charger_profil(Path(__file__).parent / "profil_test.yaml")

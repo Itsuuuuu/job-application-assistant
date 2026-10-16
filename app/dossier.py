@@ -13,6 +13,7 @@ import yaml
 
 from app.cv import Contenu, construire_cv, rendre_cv_ats, rendre_cv_humain
 from app.profil import MARQUEURS, RACINE, Profil, charger_profil, textes_du_profil
+from app.recherche import ParametresRecherche, charger_parametres
 
 RACINE_CANDIDATURES = RACINE / "candidatures"
 CONSIGNE = "app/consigne_redaction.md"
@@ -51,8 +52,11 @@ def detecter_angles(texte_offre: str) -> list[str]:
     return [a for a, s in scores.items() if s * 2 >= meilleur]
 
 
-def extraits_profil(profil: Profil, angles: list[str]) -> dict:
-    """Seulement ce qui sert à rédiger pour ces angles. Pas de coordonnées : le CV les ajoute lui-même."""
+def extraits_profil(profil: Profil, angles: list[str], disponibilite: str = "") -> dict:
+    """Seulement ce qui sert à rédiger pour ces angles. Pas de coordonnées : le CV les ajoute lui-même.
+
+    La disponibilité vient des paramètres de la dernière recherche, pas du profil.
+    """
     r = profil.recherche
     experiences = []
     for e in profil.experiences:
@@ -80,8 +84,7 @@ def extraits_profil(profil: Profil, angles: list[str]) -> dict:
         "angles": angles,
         "recherche": {
             "types_contrat": r.types_contrat,
-            "disponibilite_stage": r.disponibilite_stage,
-            "disponibilite_alternance": r.disponibilite_alternance,
+            "disponibilite": disponibilite.strip() or "A_COMPLETER",
             "rythme_alternance": r.rythme_alternance,
         },
         "formation": [f.model_dump(include={"diplome", "ecole", "periode", "specialite", "statut"}, exclude_none=True)
@@ -98,17 +101,23 @@ def _ecrire_yaml(chemin: Path, donnees) -> None:
     chemin.write_text(yaml.safe_dump(donnees, allow_unicode=True, sort_keys=False, width=120), encoding="utf-8")
 
 
-def preparer_dossier(texte_offre: str, entreprise: str, poste: str,
-                     racine: Path = RACINE_CANDIDATURES, profil: Profil | None = None) -> Path:
-    """Crée le dossier de l'offre avec offre.txt, infos.yaml et extraits_profil.yaml."""
+def preparer_dossier(texte_offre: str, entreprise: str, poste: str, racine: Path = RACINE_CANDIDATURES,
+                     profil: Profil | None = None, parametres: ParametresRecherche | None = None) -> Path:
+    """Crée le dossier de l'offre avec offre.txt, infos.yaml et extraits_profil.yaml.
+
+    La disponibilité est reprise de la dernière recherche. Sans recherche lancée, elle reste à compléter.
+    """
     profil = profil or charger_profil()
+    parametres = parametres or charger_parametres()
+    disponibilite = parametres.disponibilite if parametres else ""
     dossier = Path(racine) / f"{date.today().isoformat()}_{_slug(entreprise)}_{_slug(poste)}"
     if dossier.exists():
         raise FileExistsError(f"Ce dossier existe déjà : {dossier.name}")
     dossier.mkdir(parents=True)
     (dossier / "offre.txt").write_text(texte_offre.strip() + "\n", encoding="utf-8")
-    _ecrire_yaml(dossier / "infos.yaml", {"entreprise": entreprise, "poste": poste, "date": date.today().isoformat()})
-    _ecrire_yaml(dossier / "extraits_profil.yaml", extraits_profil(profil, detecter_angles(texte_offre)))
+    infos = {"entreprise": entreprise, "poste": poste, "disponibilite": disponibilite, "date": date.today().isoformat()}
+    _ecrire_yaml(dossier / "infos.yaml", infos)
+    _ecrire_yaml(dossier / "extraits_profil.yaml", extraits_profil(profil, detecter_angles(texte_offre), disponibilite))
     return dossier
 
 

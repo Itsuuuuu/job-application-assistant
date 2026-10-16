@@ -1,6 +1,7 @@
 # Données personnelles : ne doivent JAMAIS aller sur GitHub
 profil/
 candidatures/
+donnees/
 .env
 *.env
 

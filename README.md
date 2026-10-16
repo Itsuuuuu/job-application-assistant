@@ -9,11 +9,12 @@ logiciel_cv/
 ├── app/            Le code Python : toute la logique (profil, offres, CV, lettre). Aucune interface ici.
 ├── interface/      L'interface graphique (conçue avec Claude Design). Elle appelle les fonctions de app/.
 ├── tests/          Les tests automatiques (pytest), dont ceux de la règle n°1 : rien d'inventé.
+├── donnees/        PRIVÉ, hors git. Paramètres de la dernière recherche (recherche.yaml), plus tard la base SQLite.
 ├── profil/         PRIVÉ, hors git. Mes données : profil.yaml (source de vérité) et resume_court.md.
 └── candidatures/   PRIVÉ, hors git. Un dossier par offre gardée :
     └── <date>_<entreprise>_<poste>/
         ├── offre.txt              l'offre telle que collée
-        ├── infos.yaml             entreprise, poste, date
+        ├── infos.yaml             entreprise, poste, disponibilité, date
         ├── extraits_profil.yaml   seulement les parties du profil utiles pour cette offre (choisies par le code)
         ├── contenu.yaml           les choix de Claude : éléments du profil à mettre, lettre, écarts
         ├── cv.pdf  cv_ats.pdf     générés par le code à partir de profil.yaml
@@ -26,6 +27,7 @@ logiciel_cv/
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m pytest                      # les tests
+.venv/bin/python -m app recherche --contrat stage --disponibilite "dès janvier 2027, 6 mois" --ville "Le Havre" --rayon 50
 .venv/bin/python -m app preparer offre.txt --entreprise Safran --poste "Stage développeur full stack"
 .venv/bin/python -m app generer candidatures/<dossier>
 ```
@@ -36,7 +38,8 @@ Entre les deux commandes (Mode A) : dire à Claude Code la phrase affichée. Il 
 
 | Bouton | Fonction dans `app/` | Effet |
 |---|---|---|
-| Préparer le dossier | `preparer_dossier(texte_offre, entreprise, poste)` | crée le dossier, `offre.txt`, `infos.yaml` et `extraits_profil.yaml` |
+| Lancer la recherche (formulaire : contrats, **disponibilité** obligatoire, ville, rayon, mots-clés) | `enregistrer_parametres(ParametresRecherche(...))` dans `app/recherche.py` | enregistre les paramètres ; la recherche par API arrive à l'étape 4 |
+| Préparer le dossier | `preparer_dossier(texte_offre, entreprise, poste)` | crée le dossier, `offre.txt`, `infos.yaml` et `extraits_profil.yaml`, avec la disponibilité de la dernière recherche (sans recherche : `[À COMPLÉTER]` dans la lettre) |
 | Copier la consigne pour Claude Code | `consigne_claude(dossier)` | renvoie la phrase à dire à Claude Code (Mode A) |
 | (indicateur) | `contenu_pret(dossier)` | vrai quand Claude a écrit `contenu.yaml` |
 | Générer le CV et la lettre | `generer_documents(dossier)` | crée `cv.pdf`, `cv_ats.pdf`, `lettre.md` et renvoie les avertissements |

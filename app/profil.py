@@ -33,8 +33,6 @@ class Identite(Souple):
 
 class Recherche(Souple):
     types_contrat: list[str]
-    disponibilite_alternance: str = "A_COMPLETER"
-    disponibilite_stage: str = "A_COMPLETER"
     rythme_alternance: str = ""
 
 

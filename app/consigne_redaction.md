@@ -22,6 +22,6 @@ Règles :
 4. `confidentiel: true` : cite seulement le titre et les dates, sans aucun détail.
 5. Catégorie `en_apprentissage` : à présenter comme « en cours d'apprentissage », jamais comme maîtrisé.
 6. Projet avec `travail_en_equipe` : n'attribue au candidat que `ma_part`.
-7. Une donnée utile à la lettre vaut `A_COMPLETER` (ex. disponibilité) : écris `[À COMPLÉTER : ...]`
+7. Une donnée utile à la lettre vaut `A_COMPLETER` (ex. `disponibilite`) : écris `[À COMPLÉTER : ...]`
    dans la lettre et ajoute un écart.
 8. Une exigence de l'offre absente des extraits va dans `ecarts`, jamais dans la lettre comme acquise.

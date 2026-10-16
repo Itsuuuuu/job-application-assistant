@@ -2,6 +2,7 @@
 
 import pytest
 import yaml
+from pydantic import ValidationError
 
 from app.dossier import (
     consigne_claude,
@@ -12,6 +13,7 @@ from app.dossier import (
     preparer_dossier,
     verifier_lettre,
 )
+from app.recherche import ParametresRecherche, enregistrer_parametres
 from tests.conftest import OFFRE_FULLSTACK
 
 
@@ -21,6 +23,27 @@ def test_preparer_dossier_cree_les_fichiers(tmp_path, profil):
     assert {f.name for f in dossier.iterdir()} == {"offre.txt", "infos.yaml", "extraits_profil.yaml"}
     assert not contenu_pret(dossier)
     assert dossier.name in consigne_claude(dossier)
+
+
+def _disponibilite_des_extraits(dossier):
+    return yaml.safe_load((dossier / "extraits_profil.yaml").read_text(encoding="utf-8"))["recherche"]["disponibilite"]
+
+
+def test_disponibilite_reprise_de_la_derniere_recherche(tmp_path, profil):
+    enregistrer_parametres(ParametresRecherche(types_contrat=["stage"], disponibilite="dès janvier 2027, 6 mois"))
+    dossier = preparer_dossier(OFFRE_FULLSTACK, "E", "P", racine=tmp_path, profil=profil)
+    assert _disponibilite_des_extraits(dossier) == "dès janvier 2027, 6 mois"
+
+
+def test_sans_recherche_disponibilite_a_completer(tmp_path, profil):
+    dossier = preparer_dossier(OFFRE_FULLSTACK, "E", "P", racine=tmp_path, profil=profil)
+    assert _disponibilite_des_extraits(dossier) == "A_COMPLETER"
+
+
+@pytest.mark.parametrize("disponibilite", ["", "   "])
+def test_recherche_impossible_sans_disponibilite(disponibilite):
+    with pytest.raises(ValidationError):
+        ParametresRecherche(types_contrat=["stage"], disponibilite=disponibilite)
 
 
 def test_meme_dossier_refuse(tmp_path, profil):

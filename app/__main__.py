@@ -1,5 +1,6 @@
 """Commandes en attendant l'interface graphique.
 
+    python -m app recherche --contrat stage --disponibilite "dès janvier 2027, 6 mois" --ville "Le Havre" --rayon 50
     python -m app preparer offre.txt --entreprise Safran --poste "Stage développeur full stack"
     python -m app generer candidatures/<dossier>
 """
@@ -9,11 +10,18 @@ from pathlib import Path
 
 from app.claude import rediger_dossier
 from app.dossier import generer_documents, preparer_dossier
+from app.recherche import ParametresRecherche, enregistrer_parametres
 
 
 def main():
     parser = argparse.ArgumentParser(prog="python -m app")
     commandes = parser.add_subparsers(dest="commande", required=True)
+    r = commandes.add_parser("recherche", help="enregistre les paramètres de recherche (la recherche API : étape 4)")
+    r.add_argument("--contrat", action="append", required=True, help="répétable : --contrat stage --contrat alternance")
+    r.add_argument("--disponibilite", required=True, help="ex. « dès janvier 2027, 6 mois »")
+    r.add_argument("--ville", default="Le Havre")
+    r.add_argument("--rayon", type=int, default=30, help="en km")
+    r.add_argument("--mots-cles", default="")
     p = commandes.add_parser("preparer", help="crée le dossier d'une offre")
     p.add_argument("offre", type=Path, help="fichier texte contenant l'offre")
     p.add_argument("--entreprise", required=True)
@@ -22,7 +30,13 @@ def main():
     g.add_argument("dossier", type=Path)
     args = parser.parse_args()
 
-    if args.commande == "preparer":
+    if args.commande == "recherche":
+        enregistrer_parametres(ParametresRecherche(
+            types_contrat=args.contrat, disponibilite=args.disponibilite, ville=args.ville,
+            rayon_km=args.rayon, mots_cles=args.mots_cles,
+        ))
+        print("Paramètres enregistrés. La recherche par API arrive à l'étape 4.")
+    elif args.commande == "preparer":
         dossier = preparer_dossier(args.offre.read_text(encoding="utf-8"), args.entreprise, args.poste)
         print(f"Dossier créé : {dossier}\nDis à Claude Code : {rediger_dossier(dossier)}")
     else:

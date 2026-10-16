@@ -10,7 +10,6 @@ identite:
 
 recherche:
   types_contrat: [stage]
-  disponibilite_stage: A_COMPLETER
 
 formation:
   - ecole: "École Test"
