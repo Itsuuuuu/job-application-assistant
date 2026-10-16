@@ -18,8 +18,9 @@ logiciel_cv/
         ├── extraits_profil.yaml   seulement les parties du profil utiles pour cette offre (choisies par le code)
         ├── contenu.yaml           les choix de Claude : éléments du profil à mettre, lettre, écarts
         ├── cv.pdf  cv_ats.pdf     générés par le code à partir de profil.yaml
-        ├── lettre.md              modifiable
-        └── fiche.md  mail.txt     (étape 3)
+        ├── lettre.md              modifiable ; lettre.pdf est refaite depuis lettre.md à chaque génération
+        ├── fiche.md               entreprise, poste, lien, contact, missions, écarts avec mon profil
+        └── mail.txt               brouillon modifiable (À, Objet, Pièces jointes, texte) : rien n'est envoyé
 ```
 
 ## Installation et commandes
@@ -28,7 +29,7 @@ logiciel_cv/
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m pytest                      # les tests
 .venv/bin/python -m app recherche --contrat stage --disponibilite "dès janvier 2027, 6 mois" --ville "Le Havre" --rayon 50
-.venv/bin/python -m app preparer offre.txt --entreprise Safran --poste "Stage développeur full stack"
+.venv/bin/python -m app preparer offre.txt --entreprise Safran --poste "Stage développeur full stack" --lien "https://..."
 .venv/bin/python -m app generer candidatures/<dossier>
 ```
 
@@ -39,10 +40,13 @@ Entre les deux commandes (Mode A) : dire à Claude Code la phrase affichée. Il 
 | Bouton | Fonction dans `app/` | Effet |
 |---|---|---|
 | Lancer la recherche (formulaire : contrats, **disponibilité** obligatoire, ville, rayon, mots-clés) | `enregistrer_parametres(ParametresRecherche(...))` dans `app/recherche.py` | enregistre les paramètres ; la recherche par API arrive à l'étape 4 |
-| Préparer le dossier | `preparer_dossier(texte_offre, entreprise, poste)` | crée le dossier, `offre.txt`, `infos.yaml` et `extraits_profil.yaml`, avec la disponibilité de la dernière recherche (sans recherche : `[À COMPLÉTER]` dans la lettre) |
+| Préparer le dossier (champs : offre, entreprise, poste, lien facultatif) | `preparer_dossier(texte_offre, entreprise, poste, lien)` | crée le dossier, `offre.txt`, `infos.yaml` et `extraits_profil.yaml`, avec la disponibilité de la dernière recherche (sans recherche : `[À COMPLÉTER]` dans la lettre) |
 | Copier la consigne pour Claude Code | `consigne_claude(dossier)` | renvoie la phrase à dire à Claude Code (Mode A) |
 | (indicateur) | `contenu_pret(dossier)` | vrai quand Claude a écrit `contenu.yaml` |
-| Générer le CV et la lettre | `generer_documents(dossier)` | crée `cv.pdf`, `cv_ats.pdf`, `lettre.md` et renvoie les avertissements |
-| Enregistrer la lettre | `enregistrer_lettre(dossier, texte)` | sauvegarde la lettre modifiée |
+| Générer le dossier | `generer_documents(dossier)` | crée `cv.pdf`, `cv_ats.pdf`, `lettre.md`, `lettre.pdf`, `fiche.md`, `mail.txt` et renvoie les avertissements (écarts compris) |
+| Enregistrer la lettre | `enregistrer_lettre(dossier, texte)` | sauvegarde la lettre modifiée (relancer la génération pour mettre à jour `lettre.pdf`) |
+| Enregistrer le mail | `enregistrer_mail(dossier, texte)` | sauvegarde le mail modifié |
+| Copier le mail | `lire_mail(dossier)` | renvoie (destinataire, objet, texte) |
+| Ouvrir dans la messagerie | `lien_mailto(dossier)` | lien `mailto:` pré-rempli ; les PDF sont à joindre à la main |
 
 Aucun bouton n'envoie quoi que ce soit : j'envoie moi-même.

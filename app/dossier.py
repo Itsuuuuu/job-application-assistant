@@ -5,13 +5,14 @@ Ce sont ces fonctions que l'interface appelle (voir le tableau du README).
 
 import re
 import unicodedata
+from urllib.parse import quote
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
 import yaml
 
-from app.cv import Contenu, construire_cv, rendre_cv_ats, rendre_cv_humain
+from app.cv import Contenu, construire_cv, rendre_cv_ats, rendre_cv_humain, rendre_lettre
 from app.profil import MARQUEURS, RACINE, Profil, charger_profil, textes_du_profil
 from app.recherche import ParametresRecherche, charger_parametres
 
@@ -101,8 +102,9 @@ def _ecrire_yaml(chemin: Path, donnees) -> None:
     chemin.write_text(yaml.safe_dump(donnees, allow_unicode=True, sort_keys=False, width=120), encoding="utf-8")
 
 
-def preparer_dossier(texte_offre: str, entreprise: str, poste: str, racine: Path = RACINE_CANDIDATURES,
-                     profil: Profil | None = None, parametres: ParametresRecherche | None = None) -> Path:
+def preparer_dossier(texte_offre: str, entreprise: str, poste: str, lien: str = "",
+                     racine: Path = RACINE_CANDIDATURES, profil: Profil | None = None,
+                     parametres: ParametresRecherche | None = None) -> Path:
     """Crée le dossier de l'offre avec offre.txt, infos.yaml et extraits_profil.yaml.
 
     La disponibilité est reprise de la dernière recherche. Sans recherche lancée, elle reste à compléter.
@@ -115,7 +117,8 @@ def preparer_dossier(texte_offre: str, entreprise: str, poste: str, racine: Path
         raise FileExistsError(f"Ce dossier existe déjà : {dossier.name}")
     dossier.mkdir(parents=True)
     (dossier / "offre.txt").write_text(texte_offre.strip() + "\n", encoding="utf-8")
-    infos = {"entreprise": entreprise, "poste": poste, "disponibilite": disponibilite, "date": date.today().isoformat()}
+    infos = {"entreprise": entreprise, "poste": poste, "lien": lien.strip(), "disponibilite": disponibilite,
+             "date": date.today().isoformat()}
     _ecrire_yaml(dossier / "infos.yaml", infos)
     _ecrire_yaml(dossier / "extraits_profil.yaml", extraits_profil(profil, detecter_angles(texte_offre), disponibilite))
     return dossier
@@ -135,10 +138,10 @@ def contenu_pret(dossier: Path) -> bool:
     return (Path(dossier) / "contenu.yaml").exists()
 
 
-def verifier_lettre(texte: str, profil: Profil) -> list[str]:
-    """Signale ce qu'il faut relire. Ne corrige rien : tu gardes le dernier mot."""
-    avertissements = [f"À compléter dans la lettre : {m}" for m in re.findall(r"\[[^\]]*\]", texte)]
-    avertissements += [f"Marqueur « {m} » présent dans la lettre." for m in MARQUEURS if m in texte]
+def verifier_lettre(texte: str, profil: Profil, nom: str = "lettre", max_mots: int = 400) -> list[str]:
+    """Signale ce qu'il faut relire (lettre ou mail). Ne corrige rien : tu gardes le dernier mot."""
+    avertissements = [f"À compléter dans la {nom} : {m}" for m in re.findall(r"\[[^\]]*\]", texte)]
+    avertissements += [f"Marqueur « {m} » présent dans la {nom}." for m in MARQUEURS if m in texte]
     bas = texte.lower()
     profil_bas = " ".join(textes_du_profil(profil)).lower()
     en_apprentissage = " ".join(profil.competences.get("en_apprentissage", [])).lower()
@@ -146,13 +149,86 @@ def verifier_lettre(texte: str, profil: Profil) -> list[str]:
         if not _compter(t, bas):
             continue
         if _compter(t, en_apprentissage):
-            avertissements.append(f"« {t} » est en apprentissage : vérifie que la lettre ne le présente pas comme maîtrisé.")
+            avertissements.append(f"« {t} » est en apprentissage : vérifie que la {nom} ne le présente pas comme maîtrisé.")
         elif not _compter(t, profil_bas):
-            avertissements.append(f"« {t} » est cité dans la lettre mais absent du profil.")
+            avertissements.append(f"« {t} » est cité dans la {nom} mais absent du profil.")
     mots = len(texte.split())
-    if mots > 400:
-        avertissements.append(f"Lettre longue : {mots} mots (viser 250 à 350).")
+    if mots > max_mots:
+        avertissements.append(f"{nom.capitalize()} longue : {mots} mots (maximum conseillé : {max_mots}).")
     return avertissements
+
+
+def trouver_emails(texte: str) -> list[str]:
+    """Adresses de contact présentes dans l'offre, sans doublon, dans l'ordre."""
+    return list(dict.fromkeys(re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", texte)))
+
+
+def ecarts_technos(texte_offre: str, profil: Profil, ecarts_claude: list[str]) -> list[str]:
+    """Filet de sécurité : technos de l'offre absentes ou en apprentissage, que Claude n'a pas signalées."""
+    offre = texte_offre.lower()
+    deja = " ".join(ecarts_claude).lower()
+    profil_bas = " ".join(textes_du_profil(profil)).lower()
+    en_apprentissage = " ".join(profil.competences.get("en_apprentissage", [])).lower()
+    ecarts = []
+    for t in TECHNOS:
+        if not _compter(t, offre) or _compter(t, deja):
+            continue
+        if _compter(t, en_apprentissage):
+            ecarts.append(f"{t} demandé : en apprentissage seulement (détecté par le code)")
+        elif not _compter(t, profil_bas):
+            ecarts.append(f"{t} demandé : absent du profil (détecté par le code)")
+    return ecarts
+
+
+def _ecrire_fiche(chemin: Path, infos: dict, contenu: Contenu, ecarts: list[str], contacts: list[str]) -> None:
+    fiche = contenu.fiche
+    lignes = [
+        f"# {infos['poste']} - {infos['entreprise']}",
+        "",
+        f"- **Lien** : {infos.get('lien') or 'non renseigné'}",
+        f"- **Contact** : {', '.join(contacts) if contacts else 'aucune adresse dans l’offre : candidater par le lien'}",
+        f"- **Ma disponibilité** : {infos.get('disponibilite') or 'non renseignée'}",
+        f"- **Dossier préparé le** : {infos['date']}",
+        "",
+        "## Entreprise",
+        fiche.entreprise if fiche else "Non résumée (contenu.yaml sans section fiche).",
+        "",
+        "## Missions",
+        *([f"- {m}" for m in fiche.missions] if fiche else ["Non résumées."]),
+        "",
+        "## Écarts avec mon profil",
+        *([f"- {e}" for e in ecarts] or ["- Aucun écart relevé."]),
+    ]
+    chemin.write_text("\n".join(lignes) + "\n", encoding="utf-8")
+
+
+def _ecrire_mail(chemin: Path, contenu: Contenu, contacts: list[str]) -> None:
+    destinataire = contacts[0] if contacts else "[À COMPLÉTER : pas d'adresse dans l'offre, candidater par le lien]"
+    chemin.write_text(
+        f"À : {destinataire}\n"
+        f"Objet : {contenu.mail.objet}\n"
+        f"Pièces jointes : cv.pdf, lettre.pdf\n"
+        f"\n{contenu.mail.corps.strip()}\n",
+        encoding="utf-8",
+    )
+
+
+def lire_mail(dossier: Path) -> tuple[str, str, str]:
+    """(destinataire, objet, corps) depuis mail.txt, même modifié à la main."""
+    entete, _, corps = (Path(dossier) / "mail.txt").read_text(encoding="utf-8").partition("\n\n")
+    champs = dict(ligne.split(" : ", 1) for ligne in entete.splitlines() if " : " in ligne)
+    return champs.get("À", ""), champs.get("Objet", ""), corps.strip()
+
+
+def lien_mailto(dossier: Path) -> str:
+    """Ouvre la messagerie avec le mail pré-rempli. Rien n'est envoyé : c'est toi qui cliques sur Envoyer.
+
+    Un lien mailto ne peut pas joindre de fichiers : cv.pdf et lettre.pdf sont à joindre à la main.
+    """
+    destinataire, objet, corps = lire_mail(dossier)
+    if destinataire.startswith("["):
+        destinataire = ""
+    return f"mailto:{quote(destinataire, safe='@')}?subject={quote(objet)}&body={quote(corps)}"
 
 
 @dataclass
@@ -162,9 +238,10 @@ class Resultat:
 
 
 def generer_documents(dossier: Path, profil: Profil | None = None) -> Resultat:
-    """Crée cv.pdf, cv_ats.pdf et lettre.md à partir de contenu.yaml.
+    """Crée cv.pdf, cv_ats.pdf, lettre.md, lettre.pdf, fiche.md et mail.txt à partir de contenu.yaml.
 
-    Une lettre déjà présente n'est jamais écrasée : elle a peut-être été modifiée à la main.
+    lettre.md et mail.txt déjà présents ne sont jamais écrasés : ils ont peut-être été modifiés à la main.
+    lettre.pdf est refaite à chaque fois depuis lettre.md, pour suivre tes modifications.
     """
     dossier = Path(dossier)
     profil = profil or charger_profil()
@@ -178,12 +255,39 @@ def generer_documents(dossier: Path, profil: Profil | None = None) -> Resultat:
     lettre = dossier / "lettre.md"
     if not lettre.exists():
         lettre.write_text(contenu.lettre.strip() + "\n", encoding="utf-8")
+    texte_lettre = lettre.read_text(encoding="utf-8")
+    rendre_lettre(texte_lettre, profil, dossier / "lettre.pdf")
 
-    avertissements = [f"Écart : {e}" for e in contenu.ecarts]
+    texte_offre = (dossier / "offre.txt").read_text(encoding="utf-8")
+    contacts = trouver_emails(texte_offre)
+    ecarts = contenu.ecarts + ecarts_technos(texte_offre, profil, contenu.ecarts)
+    _ecrire_fiche(dossier / "fiche.md", infos, contenu, ecarts, contacts)
+    fichiers = [dossier / n for n in ("cv.pdf", "cv_ats.pdf", "lettre.md", "lettre.pdf", "fiche.md")]
+
+    avertissements = [f"Écart : {e}" for e in ecarts]
     avertissements += cv.avertissements
-    avertissements += verifier_lettre(lettre.read_text(encoding="utf-8"), profil)
-    return Resultat(fichiers=[dossier / "cv.pdf", dossier / "cv_ats.pdf", lettre], avertissements=avertissements)
+    avertissements += verifier_lettre(texte_lettre, profil)
+
+    mail = dossier / "mail.txt"
+    if not mail.exists() and contenu.mail:
+        _ecrire_mail(mail, contenu, contacts)
+    if mail.exists():
+        fichiers.append(mail)
+        destinataire, _, corps = lire_mail(dossier)
+        avertissements += verifier_lettre(corps, profil, nom="mail", max_mots=180)
+        if destinataire.startswith("["):
+            avertissements.append("Mail : aucune adresse dans l'offre, candidater par le lien.")
+    for section in ("fiche", "mail"):
+        if getattr(contenu, section) is None:
+            avertissements.append(f"contenu.yaml sans section « {section} » : demande à Claude de la compléter.")
+    return Resultat(fichiers=fichiers, avertissements=avertissements)
 
 
 def enregistrer_lettre(dossier: Path, texte: str) -> None:
+    """Sauvegarde la lettre modifiée. Relancer generer_documents met à jour lettre.pdf."""
     (Path(dossier) / "lettre.md").write_text(texte.strip() + "\n", encoding="utf-8")
+
+
+def enregistrer_mail(dossier: Path, texte: str) -> None:
+    """Sauvegarde mail.txt modifié (garder les lignes « À : » et « Objet : » en tête)."""
+    (Path(dossier) / "mail.txt").write_text(texte.strip() + "\n", encoding="utf-8")

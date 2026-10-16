@@ -47,6 +47,20 @@ LIBELLES_FIXES = {
 }
 
 
+class Fiche(BaseModel):
+    """Ce que dit l'offre, résumé par Claude à partir de offre.txt seulement."""
+
+    model_config = ConfigDict(extra="forbid")
+    entreprise: str
+    missions: list[str]
+
+
+class Mail(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    objet: str
+    corps: str
+
+
 class Contenu(BaseModel):
     """Ce que Claude écrit dans contenu.yaml (Mode A). Tout champ en trop est refusé."""
 
@@ -56,6 +70,8 @@ class Contenu(BaseModel):
     competences: list[str]
     ecarts: list[str] = []
     lettre: str
+    fiche: Fiche | None = None  # None : contenu.yaml d'avant l'étape 3
+    mail: Mail | None = None
 
 
 @dataclass
@@ -240,6 +256,26 @@ def rendre_cv_humain(cv: CV, chemin: Path) -> None:
     histoire += _sections(cv, [COMPETENCES, LANGUES, QUALITES, INTERETS], st)
     histoire += [FrameBreak(), *_sections(cv, [FORMATION, EXPERIENCES, PROJETS], st)]
     doc.build(histoire)
+
+
+def rendre_lettre(texte: str, profil: Profil, chemin: Path) -> None:
+    """La lettre en PDF pour la joindre au mail. Refaite à chaque génération depuis lettre.md."""
+    st = _styles(ACCENT)
+    corps = ParagraphStyle("corps", parent=st["ligne"], fontSize=10.5, leading=14.5, spaceAfter=7)
+    ident = profil.identite
+    doc = SimpleDocTemplate(
+        str(chemin), pagesize=A4, leftMargin=22 * mm, rightMargin=22 * mm, topMargin=20 * mm, bottomMargin=20 * mm,
+        title="Lettre de motivation", author=ident.nom,
+    )
+    entete = [Paragraph(escape(ident.nom), st["entete"])]
+    entete += [Paragraph(escape(x), st["contact"]) for x in (ident.ville, ident.telephone, ident.email) if x]
+    # Espaces insécables de la typographie française : jamais « » ou : seul en début de ligne.
+    for avant, apres in (("« ", "«\u00a0"), (" »", "\u00a0»"), (" :", "\u00a0:"), (" ;", "\u00a0;"),
+                         (" !", "\u00a0!"), (" ?", "\u00a0?")):
+        texte = texte.replace(avant, apres)
+    paragraphes = [p.strip() for p in texte.split("\n\n") if p.strip()]
+    entete.append(Paragraph("", ParagraphStyle("espace", spaceAfter=10 * mm)))
+    doc.build(entete + [Paragraph(escape(p).replace("\n", "<br/>"), corps) for p in paragraphes])
 
 
 def rendre_cv_ats(cv: CV, chemin: Path) -> None:

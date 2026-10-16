@@ -12,6 +12,15 @@ ecarts:
 lettre: |
   Madame, Monsieur,
   ...
+fiche:
+  entreprise: "1 à 2 lignes sur l'entreprise, d'après offre.txt seulement"
+  missions:
+    - "Une ligne par mission, d'après offre.txt seulement (3 à 6 lignes)"
+mail:
+  objet: "Candidature : <intitulé du poste>"
+  corps: |
+    Madame, Monsieur,
+    ... (80 à 120 mots)
 ```
 
 Règles :
@@ -25,3 +34,6 @@ Règles :
 7. Une donnée utile à la lettre vaut `A_COMPLETER` (ex. `disponibilite`) : écris `[À COMPLÉTER : ...]`
    dans la lettre et ajoute un écart.
 8. Une exigence de l'offre absente des extraits va dans `ecarts`, jamais dans la lettre comme acquise.
+9. `fiche` : uniquement ce qui est écrit dans `offre.txt`. Aucune info extérieure sur l'entreprise.
+10. `mail` : court, il présente la candidature et renvoie au CV et à la lettre joints. Mêmes règles que la lettre.
+    Pas de destinataire ni de pièces jointes : le code les ajoute.

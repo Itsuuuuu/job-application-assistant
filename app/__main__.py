@@ -26,7 +26,8 @@ def main():
     p.add_argument("offre", type=Path, help="fichier texte contenant l'offre")
     p.add_argument("--entreprise", required=True)
     p.add_argument("--poste", required=True)
-    g = commandes.add_parser("generer", help="crée le CV et la lettre à partir de contenu.yaml")
+    p.add_argument("--lien", default="", help="adresse de l'offre (facultatif)")
+    g = commandes.add_parser("generer", help="crée CV, lettre, fiche et mail à partir de contenu.yaml")
     g.add_argument("dossier", type=Path)
     args = parser.parse_args()
 
@@ -37,7 +38,7 @@ def main():
         ))
         print("Paramètres enregistrés. La recherche par API arrive à l'étape 4.")
     elif args.commande == "preparer":
-        dossier = preparer_dossier(args.offre.read_text(encoding="utf-8"), args.entreprise, args.poste)
+        dossier = preparer_dossier(args.offre.read_text(encoding="utf-8"), args.entreprise, args.poste, args.lien)
         print(f"Dossier créé : {dossier}\nDis à Claude Code : {rediger_dossier(dossier)}")
     else:
         resultat = generer_documents(args.dossier)

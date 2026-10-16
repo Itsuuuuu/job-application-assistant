@@ -1,0 +1,113 @@
+"""Étape 3 : fiche.md, mail.txt, lettre.pdf, et règle n°2 (aucun envoi automatique)."""
+
+from pathlib import Path
+from urllib.parse import unquote
+
+import pytest
+import yaml
+from pypdf import PdfReader
+
+from app.dossier import (
+    ecarts_technos,
+    enregistrer_mail,
+    generer_documents,
+    lien_mailto,
+    lire_mail,
+    preparer_dossier,
+    trouver_emails,
+)
+
+OFFRE_AVEC_CONTACT = "Stage full stack. Angular et Docker. Envoyez votre CV à rh.stage@entreprise-test.fr avant mars."
+LIEN = "https://exemple.test/offre/42"
+
+
+def _dossier(tmp_path, profil, contenu, offre=OFFRE_AVEC_CONTACT):
+    dossier = preparer_dossier(offre, "Entreprise Test", "Stage full stack", LIEN, racine=tmp_path, profil=profil)
+    (dossier / "contenu.yaml").write_text(yaml.safe_dump(contenu.model_dump(), allow_unicode=True), encoding="utf-8")
+    return dossier
+
+
+def test_fiche_contient_tout(tmp_path, profil, contenu):
+    dossier = _dossier(tmp_path, profil, contenu)
+    generer_documents(dossier, profil=profil)
+    fiche = (dossier / "fiche.md").read_text(encoding="utf-8")
+    for attendu in ("Stage full stack", "Entreprise Test", LIEN, "rh.stage@entreprise-test.fr",
+                    "Entreprise industrielle", "Développer des outils internes", "Anglais courant demandé"):
+        assert attendu in fiche
+    assert "docker demandé : absent du profil" in fiche
+    assert "angular demandé : en apprentissage" in fiche
+
+
+def test_ecart_deja_signale_par_claude_pas_en_double(profil):
+    assert ecarts_technos("Angular et Docker", profil, ["Angular : en apprentissage"]) == [
+        "docker demandé : absent du profil (détecté par le code)"
+    ]
+
+
+def test_trouver_emails():
+    assert trouver_emails("a@b.fr, puis A@B.fr et a@b.fr.") == ["a@b.fr", "A@B.fr"]
+    assert trouver_emails("Candidature en ligne uniquement.") == []
+
+
+def test_mail_complet_avec_destinataire(tmp_path, profil, contenu):
+    dossier = _dossier(tmp_path, profil, contenu)
+    generer_documents(dossier, profil=profil)
+    assert lire_mail(dossier) == (
+        "rh.stage@entreprise-test.fr", "Candidature : stage full stack",
+        "Madame, Monsieur,\nVeuillez trouver mon CV.\nCamille Test",
+    )
+    assert "Pièces jointes : cv.pdf, lettre.pdf" in (dossier / "mail.txt").read_text(encoding="utf-8")
+
+
+def test_sans_adresse_le_mail_le_signale(tmp_path, profil, contenu):
+    dossier = _dossier(tmp_path, profil, contenu, offre="Stage full stack, candidature en ligne.")
+    resultat = generer_documents(dossier, profil=profil)
+    assert lire_mail(dossier)[0].startswith("[À COMPLÉTER")
+    assert any("aucune adresse" in a for a in resultat.avertissements)
+    assert lien_mailto(dossier).startswith("mailto:?subject=")
+
+
+def test_mail_modifie_jamais_ecrase(tmp_path, profil, contenu):
+    dossier = _dossier(tmp_path, profil, contenu)
+    generer_documents(dossier, profil=profil)
+    enregistrer_mail(dossier, "À : moi@test.fr\nObjet : Ma version\n\nTexte relu.")
+    generer_documents(dossier, profil=profil)
+    assert lire_mail(dossier) == ("moi@test.fr", "Ma version", "Texte relu.")
+
+
+def test_mail_verifie_comme_la_lettre(tmp_path, profil, contenu):
+    contenu.mail.corps = "Je maîtrise Kubernetes."
+    resultat = generer_documents(_dossier(tmp_path, profil, contenu), profil=profil)
+    assert any("kubernetes" in a and "mail" in a for a in resultat.avertissements)
+
+
+def test_mailto_encode_accents_et_retours_a_la_ligne(tmp_path, profil, contenu):
+    dossier = _dossier(tmp_path, profil, contenu)
+    generer_documents(dossier, profil=profil)
+    lien = lien_mailto(dossier)
+    assert lien.startswith("mailto:rh.stage@entreprise-test.fr?subject=")
+    assert " " not in lien and "\n" not in lien and "é" not in lien
+    assert unquote(lien.split("body=")[1]) == "Madame, Monsieur,\nVeuillez trouver mon CV.\nCamille Test"
+
+
+def test_lettre_pdf_suit_la_lettre_modifiee(tmp_path, profil, contenu):
+    dossier = _dossier(tmp_path, profil, contenu)
+    generer_documents(dossier, profil=profil)
+    (dossier / "lettre.md").write_text("Madame, Monsieur,\n\nVersion relue à la main.\n", encoding="utf-8")
+    generer_documents(dossier, profil=profil)
+    texte = "".join(p.extract_text() for p in PdfReader(dossier / "lettre.pdf").pages)
+    assert "Version relue à la main." in texte and "Camille Test" in texte
+
+
+def test_ancien_contenu_sans_fiche_ni_mail_accepte(tmp_path, profil, contenu):
+    ancien = contenu.model_copy(update={"fiche": None, "mail": None})
+    resultat = generer_documents(_dossier(tmp_path, profil, ancien), profil=profil)
+    assert "mail.txt" not in [f.name for f in resultat.fichiers]
+    assert sum("demande à Claude de la compléter" in a for a in resultat.avertissements) == 2
+
+
+@pytest.mark.parametrize("fichier", sorted((Path(__file__).parent.parent / "app").glob("*.py")))
+def test_regle2_aucun_module_d_envoi(fichier):
+    """Règle n°2 : rien n'est jamais envoyé automatiquement."""
+    code = fichier.read_text(encoding="utf-8")
+    assert not [m for m in ("smtplib", "yagmail", "sendgrid", "imaplib") if m in code]

@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from app.cv import Contenu
+from app.cv import Contenu, Fiche, Mail
 from app.profil import charger_profil
 
 OFFRE_FULLSTACK = "Stage développeur full stack : Angular, .NET, APIs, backend et cloud AWS."
@@ -27,7 +27,9 @@ def contenu():
         projets=["solo", "binome"],
         competences=["en_apprentissage", "developpement", "systemes"],
         ecarts=["Anglais courant demandé"],
-        lettre="Madame, Monsieur,\nJe code en Python et j'utilise Git.\nCamille Test",
+        lettre="Madame, Monsieur,\n\nJe code en Python et j'utilise Git.\n\nCamille Test",
+        fiche=Fiche(entreprise="Entreprise industrielle", missions=["Développer des outils internes"]),
+        mail=Mail(objet="Candidature : stage full stack", corps="Madame, Monsieur,\nVeuillez trouver mon CV.\nCamille Test"),
     )
 
 
