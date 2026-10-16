@@ -1,0 +1,6 @@
+pydantic
+pyyaml
+reportlab
+# tests
+pytest
+pypdf

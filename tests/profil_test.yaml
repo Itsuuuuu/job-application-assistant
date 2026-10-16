@@ -1,0 +1,73 @@
+# Faux profil pour les tests : le vrai (profil/) est privé et hors git.
+# Il reprend tous les marqueurs du vrai profil pour les tester.
+identite:
+  nom: Camille Test
+  ville: Testville
+  permis_vehicule: true
+  telephone: "00 00 00 00 00"
+  email: camille@exemple.test
+  github: https://github.com/camille-test
+
+recherche:
+  types_contrat: [stage]
+  disponibilite_stage: A_COMPLETER
+
+formation:
+  - ecole: "École Test"
+    diplome: "Diplôme Test"
+    periode: "2024 - en cours"
+
+experiences:
+  - id: normale
+    titre: "Stage Test - Entreprise Normale"
+    periode: "2023"
+    missions: ["Mission visible A", "Mission visible B"]
+  - id: secrete
+    titre: "Hackathon Secret"
+    periode: "2026"
+    missions: CONFIDENTIEL
+    confidentiel: true
+  - id: petit_boulot
+    titre: "Petit boulot"
+    periode: "2022"
+    missions: NON_DETAILLE
+    pertinence: faible
+  - id: relationnel
+    titre: "Accompagnement"
+    periode: "2021"
+    missions: ["Écoute des besoins"]
+    pertinence: soft_skills
+  - id: sans_date
+    titre: "Intérim sans date"
+    periode: NON_RENSEIGNE
+    missions: NON_DETAILLE
+    pertinence: faible
+
+projets:
+  - id: solo
+    nom: Projet Solo
+    angles: [fullstack]
+    lien: https://exemple.test/solo
+    faits: ["Fait solo 1", "Fait solo 2"]
+  - id: binome
+    nom: Projet Binôme
+    angles: [fullstack]
+    travail_en_equipe: true
+    ma_part: "Ma partie à moi"
+    faits: ["Fait binôme"]
+  - id: cyber
+    nom: Projet Cyber
+    angles: [reseaux_cyber]
+    faits: ["Fait cyber"]
+
+competences:
+  developpement: ["Python", "Git"]
+  systemes: ["Linux"]
+  en_apprentissage: ["Angular", ".NET"]
+  source: [TEST]
+
+langues:
+  - {langue: Français, niveau: "langue maternelle"}
+
+softskills: ["Autonomie"]
+hobbies: ["Musique"]

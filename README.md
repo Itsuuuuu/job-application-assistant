@@ -1,0 +1,45 @@
+# Assistant de candidature (local)
+
+Les règles du projet sont dans `CLAUDE.md`.
+
+## Où sont les fichiers
+
+```
+logiciel_cv/
+├── app/            Le code Python : toute la logique (profil, offres, CV, lettre). Aucune interface ici.
+├── interface/      L'interface graphique (conçue avec Claude Design). Elle appelle les fonctions de app/.
+├── tests/          Les tests automatiques (pytest), dont ceux de la règle n°1 : rien d'inventé.
+├── profil/         PRIVÉ, hors git. Mes données : profil.yaml (source de vérité) et resume_court.md.
+└── candidatures/   PRIVÉ, hors git. Un dossier par offre gardée :
+    └── <date>_<entreprise>_<poste>/
+        ├── offre.txt              l'offre telle que collée
+        ├── infos.yaml             entreprise, poste, date
+        ├── extraits_profil.yaml   seulement les parties du profil utiles pour cette offre (choisies par le code)
+        ├── contenu.yaml           les choix de Claude : éléments du profil à mettre, lettre, écarts
+        ├── cv.pdf  cv_ats.pdf     générés par le code à partir de profil.yaml
+        ├── lettre.md              modifiable
+        └── fiche.md  mail.txt     (étape 3)
+```
+
+## Installation et commandes
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python -m pytest                      # les tests
+.venv/bin/python -m app preparer offre.txt --entreprise Safran --poste "Stage développeur full stack"
+.venv/bin/python -m app generer candidatures/<dossier>
+```
+
+Entre les deux commandes (Mode A) : dire à Claude Code la phrase affichée. Il suit `app/consigne_redaction.md`.
+
+## Ce que l'interface devra appeler (fonctions de `app/dossier.py`)
+
+| Bouton | Fonction dans `app/` | Effet |
+|---|---|---|
+| Préparer le dossier | `preparer_dossier(texte_offre, entreprise, poste)` | crée le dossier, `offre.txt`, `infos.yaml` et `extraits_profil.yaml` |
+| Copier la consigne pour Claude Code | `consigne_claude(dossier)` | renvoie la phrase à dire à Claude Code (Mode A) |
+| (indicateur) | `contenu_pret(dossier)` | vrai quand Claude a écrit `contenu.yaml` |
+| Générer le CV et la lettre | `generer_documents(dossier)` | crée `cv.pdf`, `cv_ats.pdf`, `lettre.md` et renvoie les avertissements |
+| Enregistrer la lettre | `enregistrer_lettre(dossier, texte)` | sauvegarde la lettre modifiée |
+
+Aucun bouton n'envoie quoi que ce soit : j'envoie moi-même.
