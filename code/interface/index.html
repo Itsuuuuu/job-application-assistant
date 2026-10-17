@@ -1165,6 +1165,60 @@ input[type=range]{accent-color:var(--btn)}
 .app .u-b{align-self:flex-start;border:0;background:none;padding:0;font:inherit;font-size:12px;font-weight:500;color:var(--btn);cursor:pointer}
 .app .u-b:hover{opacity:.75}
 .app .est{font-size:12.5px;color:var(--ink2);line-height:1.4}
+
+/* V108 : Configuration, Mon profil, galerie de modèles, Envoyé ?, À relancer */
+.app .cfgpage,.app .pfpage{align-items:center}
+.app .cfgwrap,.app .pfwrap{width:100%;max-width:760px;display:flex;flex-direction:column;gap:14px;margin:0 auto}
+.app .cfgtitle{font-size:22px;font-weight:700;letter-spacing:-.022em}
+.app .cfghead{display:flex;flex-direction:column;gap:2px;padding:0 6px}
+.app .cfgrow{display:flex;align-items:center;gap:14px;padding:16px 18px;border-bottom:.5px solid rgba(60,60,67,.14)}
+.app .cfgrow:last-child{border-bottom:0}
+.app .cfgdot{flex:none;width:12px;height:12px;border-radius:50%;background:rgba(120,120,128,.35)}
+.app .cfgdot.ok{background:#7FC99A}
+.app .cfgdot.attention{background:#F0B964}
+.app .cfgtx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.app .cfgtx b{font-size:15px;font-weight:600}
+.app .cfgtx span{font-size:13px;color:var(--ink2)}
+.app .cfgrow .btn{flex:none}
+.app .cfgcle{padding:16px 18px;gap:10px}
+.app .cfgpath{font-size:12.5px;color:var(--ink2);user-select:all;word-break:break-all}
+.app .pfwarn{background:rgba(240,185,100,.18);border-radius:14px;padding:12px 16px;font-size:13.5px;color:#7A4A00}
+.app .pfwarn ul{margin:6px 0 0;padding-left:18px}
+.app .pfprep{padding:16px 18px;gap:12px}
+.app .pfdraft{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:rgba(58,148,250,.10);border-radius:14px;padding:12px 16px;font-size:13.5px}
+.app .pfgrid{display:flex;flex-wrap:wrap;gap:8px 8px;align-items:center;background:var(--glasscard);box-shadow:var(--shadow);border-radius:18px;padding:10px 16px 16px}
+.app .pfsec{flex:0 0 100%;display:flex;align-items:center;gap:8px;border:0;background:none;font:inherit;font-size:15px;font-weight:600;padding:12px 0 6px;color:var(--ink);cursor:pointer;text-align:left;border-top:.5px solid rgba(60,60,67,.14)}
+.app .pfgrid>.pfsec:first-child{border-top:0}
+.app .pfsec .chev{transition:transform .15s;color:var(--ink2)}
+.app .pfsec .chev.open{transform:rotate(90deg)}
+.app .pfbadge{font-style:normal;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(255,149,0,.15);color:#A85A00}
+.app .pfsub{flex:0 0 100%;box-sizing:border-box;font-size:12.5px;font-weight:600;color:var(--ink2);padding-top:6px}
+.app .pfitem{flex:0 0 calc(100% - 2px);box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;font-size:13.5px;font-weight:600;background:rgba(120,120,128,.08);border-radius:10px;padding:6px 10px;margin-top:6px;max-width:100%}
+.app .pff{flex:0 0 100%;box-sizing:border-box;display:flex;flex-direction:column;gap:3px}
+.app .pff span{font-size:12px;color:var(--ink2)}
+.app .pff input,.app .pff textarea{font:inherit;font-size:14px;color:var(--ink);border:.5px solid rgba(60,60,67,.2);background:rgba(120,120,128,.06);border-radius:10px;padding:8px 10px;outline:none;resize:vertical;width:100%;box-sizing:border-box}
+.app .pff input:focus,.app .pff textarea:focus{border-color:var(--btn);box-shadow:0 0 0 3px rgba(58,148,250,.18)}
+.app .pff.todo input,.app .pff.todo textarea{background:rgba(255,149,0,.10);border-color:rgba(255,149,0,.5)}
+.app .pff.todo input::placeholder,.app .pff.todo textarea::placeholder{color:#B86A00}
+.app .pfck{flex:0 0 100%;box-sizing:border-box;display:flex;align-items:center;gap:8px;font-size:14px}
+.app .pftagsh{flex:0 0 100%;box-sizing:border-box;font-size:12px;color:var(--ink2);padding-top:4px}
+.app .pfchip{display:inline-flex;align-items:center;gap:4px;font-size:13px;background:rgba(58,148,250,.12);color:#2A7FE0;border-radius:999px;padding:3px 6px 3px 11px}
+.app .pfchip button{border:0;background:none;color:inherit;font-size:15px;line-height:1;cursor:pointer;padding:0 4px}
+.app .pftagadd{font:inherit;font-size:13px;border:.5px dashed rgba(60,60,67,.3);background:none;border-radius:999px;padding:3px 11px;outline:none;min-width:110px;width:130px}
+.app .pfadd{border:0;background:none;color:var(--btn);font:inherit;font-size:13px;font-weight:500;cursor:pointer;padding:2px 0;flex:0 0 auto}
+.app .mcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px;align-items:start}
+.app .mccard{background:var(--glasscard);box-shadow:var(--shadow);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.app .mccard.on{box-shadow:var(--shadow),0 0 0 2px var(--btn)}
+.app .mcprev{aspect-ratio:210/297;border-radius:10px;background:rgba(120,120,128,.08);overflow:hidden;display:flex;align-items:center;justify-content:center}
+.app .mcprev object{width:100%;height:100%;border:0}
+.app .mcwait{font-size:13px;color:var(--ink2)}
+.app .mcfoot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.app .mcfoot b{font-size:14px}
+.app .mcok{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:#2A7FE0}
+.app .envoibar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:var(--glasscard);box-shadow:var(--shadow);border-radius:16px;padding:12px 16px;margin-bottom:12px}
+.app .envoibar span:first-child{display:flex;flex-direction:column;gap:1px;font-size:14px}
+.app .envoibar small{font-size:12.5px;color:var(--ink2)}
+.app .svc .relance{align-self:flex-start;margin-top:3px;font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:999px;background:rgba(255,149,0,.15);color:#A85A00}
 </style>
 </helmet>
 
@@ -1418,6 +1472,7 @@ input[type=range]{accent-color:var(--btn)}
           </div>
         </div>
 
+        <sc-if value="{{jugAuto}}" hint-placeholder-val="{{ false }}"><div class="est" style="padding:2px 6px">Les nouvelles offres sont jugées automatiquement.</div></sc-if>
         <!-- Jugement par Claude -->
         <sc-if value="{{showJugement}}" hint-placeholder-val="{{ true }}">
         <div>
@@ -1502,7 +1557,7 @@ input[type=range]{accent-color:var(--btn)}
             <sc-for list="{{suiviRows}}" as="r" hint-placeholder-count="4">
               <div class="svrow">
                 <span class="svd">{{r.date}}</span>
-                <div class="svc"><b>{{r.entreprise}}</b><span class="sub">{{r.poste}}</span></div>
+                <div class="svc"><b>{{r.entreprise}}</b><span class="sub">{{r.poste}}</span><sc-if value="{{r.relancer}}" hint-placeholder-val="{{ false }}"><span class="relance">À relancer</span></sc-if></div>
                 <select class="svsel" aria-label="État de la candidature pour {{r.entreprise}}" onChange="{{r.onEtat}}">
                   <option value="envoyee" selected="{{r.sel.envoyee}}">Envoyée</option>
                   <option value="relancee" selected="{{r.sel.relancee}}">Relancée</option>
@@ -1685,7 +1740,7 @@ input[type=range]{accent-color:var(--btn)}
                     </sc-if>
                   </div>
                   <span class="t2">{{d.poste}}</span>
-                  <span style="margin-top:3px"><span class="pill {{d.pillCls}}">{{d.statutLabel}}</span></span>
+                  <span style="margin-top:3px;display:flex;gap:6px;flex-wrap:wrap"><span class="pill {{d.pillCls}}">{{d.statutLabel}}</span><sc-if value="{{d.envoi}}" hint-placeholder-val="{{ false }}"><span class="pill p-peach">Envoyé ?</span></sc-if></span>
                 </button>
               </sc-for>
             </div>
@@ -1697,6 +1752,10 @@ input[type=range]{accent-color:var(--btn)}
 
           <div class="detcol">
             <sc-if value="{{det}}" hint-placeholder-val="{{ true }}">
+            <sc-if value="{{envoiBanner}}" hint-placeholder-val="{{ false }}">
+              <div class="envoibar"><span><b>As-tu envoyé ta candidature ?</b><small>Le mail a été ouvert dans ta messagerie.</small></span>
+                <span class="row" style="gap:8px;flex:none"><button class="btn btn-rose" onClick="{{envoiNon}}">Pas encore</button><button class="btn btn-green" onClick="{{envoiOui}}">Oui, c'est envoyé</button></span></div>
+            </sc-if>
             <div class="card">
               <div class="row" style="justify-content:space-between;align-items:flex-start;margin-bottom:20px">
                 <div>
@@ -1879,7 +1938,7 @@ input[type=range]{accent-color:var(--btn)}
     <div>
       <div class="toolbar">
         <div class="tl"><button class="tbtn" onClick="{{toggleMenu}}" aria-label="Afficher le menu" aria-expanded="{{menuOpen}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M9.5 5v14"/></svg><sc-if value="{{menuBadge}}" hint-placeholder-val="{{ true }}"><span class="bdg">{{menuBadge}}</span></sc-if></button><h1 class="ttl">Réglages</h1></div>
-        <div class="seg" role="group" aria-label="Section des réglages"><button onClick="{{go.reglages}}">Général</button><button class="on">Intelligence artificielle</button></div>
+        <div class="seg" role="group" aria-label="Section des réglages"><button onClick="{{go.reglages}}">Général</button><button class="on">Intelligence artificielle</button><button onClick="{{go.configuration}}">Configuration</button></div>
         <div></div>
       </div>
       <div class="page">
@@ -1941,12 +2000,133 @@ input[type=range]{accent-color:var(--btn)}
     </div>
     </sc-if>
 
+
+    <!-- ========== CONFIGURATION ========== -->
+    <sc-if value="{{isConfiguration}}" hint-placeholder-val="{{ false }}">
+    <div>
+      <div class="toolbar">
+        <div class="tl"><button class="tbtn" onClick="{{toggleMenu}}" aria-label="Afficher le menu" aria-expanded="{{menuOpen}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M9.5 5v14"/></svg><sc-if value="{{menuBadge}}" hint-placeholder-val="{{ true }}"><span class="bdg">{{menuBadge}}</span></sc-if></button><h1 class="ttl">Réglages</h1></div>
+        <div class="seg" role="group" aria-label="Section des réglages"><button onClick="{{go.reglages}}">Général</button><button onClick="{{go.ia}}">Intelligence artificielle</button><button class="on">Configuration</button></div>
+        <div></div>
+      </div>
+      <div class="page cfgpage">
+        <div class="cfgwrap">
+          <div class="cfghead">
+            <div class="cfgtitle">{{cfgTitre}}</div>
+            <sc-if value="{{cfgPret}}" hint-placeholder-val="{{ false }}"><div class="sub">Tout est en place pour chercher et préparer tes candidatures.</div></sc-if>
+          </div>
+          <div class="group">
+            <sc-for list="{{cfgEtapes}}" as="e" hint-placeholder-count="5">
+              <div class="cfgrow">
+                <span class="cfgdot {{e.cls}}" aria-label="{{e.etatTxt}}"></span>
+                <div class="cfgtx"><b>{{e.titre}}</b><span>{{e.detail}}</span></div>
+                <sc-if value="{{e.hasBtn}}" hint-placeholder-val="{{ true }}"><button class="btn" onClick="{{e.onBtn}}">{{e.btn}}</button></sc-if>
+              </div>
+            </sc-for>
+          </div>
+          <sc-if value="{{cfgCle.open}}" hint-placeholder-val="{{ false }}">
+            <div class="card stack cfgcle">
+              <label class="fl" for="cle-lba">Colle ta clé ici</label>
+              <div class="row" style="gap:10px;flex-wrap:nowrap">
+                <input id="cle-lba" class="inline grow" type="text" autocomplete="off" placeholder="Ta clé La bonne alternance" value="{{cfgCle.val}}" onInput="{{cfgCle.set}}" onKeyDown="{{cfgCle.key}}">
+                <button class="btn btn-primary" style="flex:none" onClick="{{cfgCle.save}}" disabled="{{cfgCle.busy}}">Enregistrer</button>
+              </div>
+              <sc-if value="{{cfgCle.msg}}" hint-placeholder-val="{{ false }}"><div class="sub" style="color:var(--ink)">{{cfgCle.msg}}</div></sc-if>
+              <sc-if value="{{cfgCle.err}}" hint-placeholder-val="{{ false }}"><div class="sub" style="color:#B3261E">{{cfgCle.err}}</div></sc-if>
+            </div>
+          </sc-if>
+          <div class="row" style="gap:12px;margin-top:4px">
+            <button class="btn" onClick="{{cfgDocs.open}}">Ouvrir mes documents</button>
+            <sc-if value="{{cfgDocs.show}}" hint-placeholder-val="{{ false }}"><span class="cfgpath">{{cfgDocs.path}}</span></sc-if>
+          </div>
+        </div>
+      </div>
+    </div>
+    </sc-if>
+
+    <!-- ========== MON PROFIL ========== -->
+    <sc-if value="{{isProfil}}" hint-placeholder-val="{{ false }}">
+    <div>
+      <div class="toolbar">
+        <div class="tl"><button class="tbtn" onClick="{{toggleMenu}}" aria-label="Afficher le menu" aria-expanded="{{menuOpen}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M9.5 5v14"/></svg><sc-if value="{{menuBadge}}" hint-placeholder-val="{{ true }}"><span class="bdg">{{menuBadge}}</span></sc-if></button><h1 class="ttl">Mon profil</h1></div>
+        <div></div>
+        <div class="tr"><button class="btn" onClick="{{go.configuration}}">Configuration</button></div>
+      </div>
+      <div class="page pfpage">
+        <div class="pfwrap">
+          <sc-if value="{{pf.hasManques}}" hint-placeholder-val="{{ false }}">
+            <div class="pfwarn"><b>À compléter</b><ul><sc-for list="{{pf.manques}}" as="m" hint-placeholder-count="2"><li>{{m.t}}</li></sc-for></ul></div>
+          </sc-if>
+          <div class="card stack pfprep">
+            <div class="row" style="justify-content:space-between;gap:14px;flex-wrap:nowrap;align-items:center">
+              <div><b style="font-size:15px">Préparer mon profil depuis mon CV</b><div class="sub" style="font-size:13px;margin-top:2px">Rien n'est inventé : ce qui manque reste « à compléter », à toi de le remplir.</div></div>
+              <button class="btn btn-primary" style="flex:none" onClick="{{pf.prepare}}" disabled="{{pf.busy}}">{{pf.prepareLabel}}</button>
+            </div>
+            <sc-if value="{{pf.consigne}}" hint-placeholder-val="{{ false }}">
+              <div class="copybox">{{pf.consigne}}</div>
+              <div class="row" style="gap:10px"><button class="btn" onClick="{{pf.copy}}">Copier la demande</button><button class="btn btn-primary" onClick="{{pf.done}}">J'ai fini</button></div>
+            </sc-if>
+          </div>
+          <sc-if value="{{pf.draft}}" hint-placeholder-val="{{ false }}">
+            <div class="pfdraft"><span><b>Brouillon à relire.</b> Les champs en orange restent à compléter.</span>
+              <span class="row" style="gap:8px;flex:none"><button class="btn btn-rose" onClick="{{pf.cancel}}">Annuler</button><button class="btn btn-primary" onClick="{{pf.save}}" disabled="{{pf.busy}}">Enregistrer ce profil</button></span></div>
+          </sc-if>
+          <div class="pfgrid">
+            <sc-for list="{{pf.rows}}" as="r" hint-placeholder-count="12">
+              <sc-if value="{{r.isSec}}" hint-placeholder-val="{{ false }}">
+                <button class="pfsec" aria-expanded="{{r.open}}" onClick="{{r.toggle}}"><svg class="chev {{r.chev}}" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span>{{r.label}}</span><sc-if value="{{r.todo}}" hint-placeholder-val="{{ false }}"><em class="pfbadge">{{r.todoTxt}}</em></sc-if></button>
+              </sc-if>
+              <sc-if value="{{r.isSub}}" hint-placeholder-val="{{ false }}"><div class="pfsub" style="padding-left:{{r.ind}}">{{r.label}}</div></sc-if>
+              <sc-if value="{{r.isItemHead}}" hint-placeholder-val="{{ false }}"><div class="pfitem" style="margin-left:{{r.ind}}"><span>{{r.label}}</span><button class="xbtn" aria-label="Supprimer" onClick="{{r.remove}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></sc-if>
+              <sc-if value="{{r.isField}}" hint-placeholder-val="{{ false }}"><label class="pff {{r.todoCls}}" style="padding-left:{{r.ind}}"><span>{{r.label}}</span><input value="{{r.value}}" placeholder="{{r.ph}}" onChange="{{r.onChange}}"></label></sc-if>
+              <sc-if value="{{r.isArea}}" hint-placeholder-val="{{ false }}"><label class="pff {{r.todoCls}}" style="padding-left:{{r.ind}}"><span>{{r.label}}</span><textarea rows="3" placeholder="{{r.ph}}" onChange="{{r.onChange}}">{{r.value}}</textarea></label></sc-if>
+              <sc-if value="{{r.isCheck}}" hint-placeholder-val="{{ false }}"><label class="pfck" style="padding-left:{{r.ind}}"><input type="checkbox" checked="{{r.on}}" onChange="{{r.toggle}}"><span>{{r.label}}</span></label></sc-if>
+              <sc-if value="{{r.isTagsHead}}" hint-placeholder-val="{{ false }}"><div class="pftagsh" style="padding-left:{{r.ind}}">{{r.label}}</div></sc-if>
+              <sc-if value="{{r.isChip}}" hint-placeholder-val="{{ false }}"><span class="pfchip">{{r.label}}<button aria-label="Retirer" onClick="{{r.remove}}">×</button></span></sc-if>
+              <sc-if value="{{r.isTagAdd}}" hint-placeholder-val="{{ false }}"><input class="pftagadd" placeholder="{{r.ph}}" onKeyDown="{{r.add}}"></sc-if>
+              <sc-if value="{{r.isAdd}}" hint-placeholder-val="{{ false }}"><button class="pfadd" style="margin-left:{{r.ind}}" onClick="{{r.add}}">+ Ajouter</button></sc-if>
+            </sc-for>
+          </div>
+          <div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn btn-primary" onClick="{{pf.save}}" disabled="{{pf.busy}}">Enregistrer</button></div>
+        </div>
+      </div>
+    </div>
+    </sc-if>
+
+    <!-- ========== GALERIE MODÈLES DE CV ========== -->
+    <sc-if value="{{isModeles}}" hint-placeholder-val="{{ false }}">
+    <div>
+      <div class="toolbar">
+        <div class="tl"><button class="tbtn" onClick="{{toggleMenu}}" aria-label="Afficher le menu" aria-expanded="{{menuOpen}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M9.5 5v14"/></svg><sc-if value="{{menuBadge}}" hint-placeholder-val="{{ true }}"><span class="bdg">{{menuBadge}}</span></sc-if></button><h1 class="ttl">Modèle de CV</h1></div>
+        <div></div>
+        <div class="tr"><button class="btn" onClick="{{go.configuration}}">Configuration</button></div>
+      </div>
+      <div class="page">
+        <div class="mcgrid">
+          <sc-for list="{{modeles}}" as="m" hint-placeholder-count="3">
+            <div class="mccard {{m.cls}}">
+              <div class="mcprev">
+                <sc-if value="{{m.hasApercu}}" hint-placeholder-val="{{ false }}"><object data="{{m.apercu}}" type="application/pdf" aria-label="Aperçu du modèle {{m.nom}}"><a href="{{m.apercu}}" target="_blank" rel="noopener">Ouvrir l'aperçu</a></object></sc-if>
+                <sc-if value="{{m.noApercu}}" hint-placeholder-val="{{ true }}"><div class="mcwait">Aperçu en cours…</div></sc-if>
+              </div>
+              <div class="mcfoot">
+                <b>{{m.nom}}</b>
+                <sc-if value="{{m.choisi}}" hint-placeholder-val="{{ false }}"><span class="mcok"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>Choisi</span></sc-if>
+                <sc-if value="{{m.libre}}" hint-placeholder-val="{{ true }}"><button class="btn" onClick="{{m.choisir}}">Choisir</button></sc-if>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+    </sc-if>
+
     <!-- ========== ÉCRAN 4 : RÉGLAGES ========== -->
     <sc-if value="{{isReglages}}" hint-placeholder-val="{{ false }}">
     <div>
       <div class="toolbar">
         <div class="tl"><button class="tbtn" onClick="{{toggleMenu}}" aria-label="Afficher le menu" aria-expanded="{{menuOpen}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M9.5 5v14"/></svg><sc-if value="{{menuBadge}}" hint-placeholder-val="{{ true }}"><span class="bdg">{{menuBadge}}</span></sc-if></button><h1 class="ttl">Réglages</h1></div>
-        <div class="seg" role="group" aria-label="Section des réglages"><button class="on">Général</button><button onClick="{{go.ia}}">Intelligence artificielle</button></div><div></div>
+        <div class="seg" role="group" aria-label="Section des réglages"><button class="on">Général</button><button onClick="{{go.ia}}">Intelligence artificielle</button><button onClick="{{go.configuration}}">Configuration</button></div><div></div>
       </div>
       <div class="page" style="max-width:808px">
         <div>
@@ -2054,10 +2234,17 @@ class Component extends DCLogic {
     toast: '', busy: false, menuOpen: false, offerSel: null, suivi: [], suiviFiltre: 'tous', histFiltre: 'tous', suiviAdd: false, sv: { entreprise: '', poste: '', date: '', contrat: 'alternance' },
     dispoOpen: false, dMode: 'depuis', dYear: new Date().getFullYear() + 1, dStart: null, dEnd: null, dTarget: 'start',
     cat: 'vrai', domOpen: false, domCustom: '', docs: [], docCat: 'cv', dragOver: false,
-    ia: { fournisseur: 'claude_code', modele: '', url_base: '', mode: 'api', cle_definie: false }, iaKey: '', iaTest: '', redige: false, usage: null, usageBusy: false
+    ia: { fournisseur: 'claude_code', modele: '', url_base: '', mode: 'api', cle_definie: false }, iaKey: '', iaTest: '', redige: false, usage: null, usageBusy: false, config: null, cfgCle: { open: false, val: '', msg: '', err: '', busy: false }, cfgDocs: false, pf: null, pfSaved: null, pfManques: [], pfDraft: false, pfBusy: false, pfConsigne: '', pfOpen: {}, modeles: [], envoiIgnore: {}
   };
 
-  componentDidMount() { this.refreshAll(true); }
+  componentDidMount() {
+    this.refreshAll(true);
+    this._poll = setInterval(() => {
+      const s = this.state;
+      if (s.config && s.config.ia_automatique && (s.dossiers || []).some((d) => d.statut === 'attente_claude')) this.refreshDossiers();
+    }, 10000);
+  }
+  componentWillUnmount() { if (this._poll) clearInterval(this._poll); }
 
   /* ---------- utilitaires ---------- */
   say(msg) {
@@ -2083,10 +2270,180 @@ class Component extends DCLogic {
     if (first) patch.f = Object.assign({}, this.state.f, r[0]);
     this.setState(patch);
     this.loadUsage();
+    const cfg = await this.loadConfig();
+    if (first && cfg && !cfg.pret) this.setState({ screen: 'configuration' });
     if (first && r[3].length) {
       const prem = r[3].find((d) => ['a_relire', 'modifie'].includes(d.statut)) || r[3][0];
       this.openDossier(prem.id);
     }
+  }
+  async loadConfig() {
+    try { const c = await API.configuration.get(); this.setState({ config: c }); return c; } catch (e) { return null; }
+  }
+  async saveCle() {
+    const c = this.state.cfgCle;
+    if (c.busy) return;
+    this.setState({ cfgCle: Object.assign({}, c, { busy: true, msg: '', err: '' }) });
+    try {
+      const r = await API.configuration.cleLba(c.val.trim());
+      this.setState({ cfgCle: { open: true, val: '', msg: (r && r.message) || 'Clé enregistrée.', err: '', busy: false } });
+      this.loadConfig();
+    } catch (e) {
+      this.setState({ cfgCle: Object.assign({}, this.state.cfgCle, { busy: false, err: (e && e.message) || 'Clé refusée.' }) });
+    }
+  }
+  async loadProfil() {
+    const r = await this.safe(() => API.profil.get());
+    if (!r) return;
+    const base = r.brouillon || r.profil || {};
+    this._pfTodo = new Set();
+    const scan = (v, path) => {
+      if (v === 'A_COMPLETER') this._pfTodo.add(path.join('.'));
+      else if (Array.isArray(v)) v.forEach((x, i) => scan(x, path.concat(i)));
+      else if (v && typeof v === 'object') Object.keys(v).forEach((k) => scan(v[k], path.concat(k)));
+    };
+    scan(base, []);
+    this.setState({ pf: JSON.parse(JSON.stringify(base)), pfSaved: r.profil || {}, pfManques: r.manques || [], pfDraft: !!r.brouillon, pfConsigne: '' });
+  }
+  async prepareProfil() {
+    if (this.state.pfBusy) return;
+    this.setState({ pfBusy: true, pfConsigne: '' });
+    const r = await this.safe(() => API.profil.brouillon());
+    this.setState({ pfBusy: false });
+    if (!r) return;
+    if (r.brouillon) {
+      this._pfTodo = new Set();
+      const scan = (v, path) => {
+        if (v === 'A_COMPLETER') this._pfTodo.add(path.join('.'));
+        else if (Array.isArray(v)) v.forEach((x, i) => scan(x, path.concat(i)));
+        else if (v && typeof v === 'object') Object.keys(v).forEach((k) => scan(v[k], path.concat(k)));
+      };
+      scan(r.brouillon, []);
+      this.setState({ pf: JSON.parse(JSON.stringify(r.brouillon)), pfDraft: true });
+    } else if (r.consigne) this.setState({ pfConsigne: r.consigne });
+  }
+  async saveProfil() {
+    if (this.state.pfBusy) return;
+    this.setState({ pfBusy: true });
+    const r = await this.safe(() => API.profil.put(this.state.pf));
+    this.setState({ pfBusy: false });
+    if (r) { this.say('Profil enregistré'); await this.loadProfil(); this.loadConfig(); }
+  }
+  async loadModeles(tries) {
+    const r = await this.safe(() => API.modelesCv.liste());
+    if (!r) return;
+    this.setState({ modeles: r });
+    if (r.some((m) => !m.apercu_url) && tries < 8 && this.state.screen === 'modeles') setTimeout(() => this.loadModeles(tries + 1), 3000);
+  }
+  async choisirModele(id) {
+    const r = await this.safe(() => API.modelesCv.choisir(id));
+    if (r) { this.say('Modèle choisi'); this.setState({ modeles: this.state.modeles.map((m) => Object.assign({}, m, { choisi: m.id === id })) }); this.loadConfig(); }
+  }
+  configVals(s) {
+    const c = s.config || { etapes: [], pret: false };
+    const etapes = c.etapes || [];
+    const nRest = etapes.filter((e) => (e.etat || e.statut) !== 'ok').length;
+    const ETAT = { ok: 'Fait', attention: 'À vérifier', a_faire: 'À faire' };
+    const goto = (k) => () => this.goTo(k);
+    const cfgEtapes = etapes.map((e) => {
+      const etat = e.etat || e.statut || 'a_faire';
+      let btn = '', onBtn = null;
+      if (e.id === 'profil') { btn = 'Préparer mon profil'; onBtn = goto('profil'); }
+      else if (e.id === 'cle_lba') { btn = 'Obtenir ma clé'; onBtn = () => { if (e.lien) window.open(e.lien, '_blank', 'noopener'); this.setState({ cfgCle: Object.assign({}, this.state.cfgCle, { open: true }) }); }; }
+      else if (e.id === 'ia') { btn = 'Choisir et tester mon IA'; onBtn = goto('ia'); }
+      else if (e.id === 'navigateur' && e.lien) { btn = 'Installer Chrome'; onBtn = () => window.open(e.lien, '_blank', 'noopener'); }
+      else if (e.id === 'modele_cv') { btn = 'Choisir mon modèle de CV'; onBtn = goto('modeles'); }
+      return { titre: e.titre, detail: e.detail || '', cls: etat, etatTxt: ETAT[etat] || etat, hasBtn: !!btn, btn, onBtn };
+    });
+    const cc = s.cfgCle;
+    const sel = s.sel;
+    const dl = (s.dossiers || []).find((d) => d.id === sel);
+    const pfv = this.pfView(s);
+    return {
+      cfgPret: !!c.pret, cfgTitre: c.pret ? 'Tout est prêt' : 'Encore ' + nRest + (nRest > 1 ? ' étapes' : ' étape'),
+      cfgEtapes,
+      cfgCle: { open: cc.open, val: cc.val, msg: cc.msg, err: cc.err, busy: cc.busy, set: (e) => this.setState({ cfgCle: Object.assign({}, this.state.cfgCle, { val: e.target.value, msg: '', err: '' }) }), key: (e) => { if (e.key === 'Enter') { e.preventDefault(); this.saveCle(); } }, save: () => this.saveCle() },
+      cfgDocs: { show: s.cfgDocs, path: c.dossier_documents || '', open: () => { if (c.dossier_documents) this.copy(c.dossier_documents, 'Chemin copié'); this.setState({ cfgDocs: true }); } },
+      pf: pfv,
+      modeles: (s.modeles || []).map((m) => ({ nom: m.nom, choisi: !!m.choisi, libre: !m.choisi, cls: m.choisi ? 'on' : '', apercu: m.apercu_url || '', hasApercu: !!m.apercu_url, noApercu: !m.apercu_url, choisir: () => this.choisirModele(m.id) })),
+      envoiBanner: !!(dl && dl.envoi_a_confirmer && !(s.envoiIgnore || {})[sel]),
+      envoiOui: () => this.statut('envoye', 'Candidature marquée comme envoyée'),
+      envoiNon: () => this.setState({ envoiIgnore: Object.assign({}, this.state.envoiIgnore, { [sel]: true }) })
+    };
+  }
+  pfView(s) {
+    const pf = s.pf;
+    const LAB = { identite: 'Identité', recherche: 'Ce que je cherche', ce_que_je_cherche: 'Ce que je cherche', formations: 'Formations', formation: 'Formations', experiences: 'Expériences', projets: 'Projets', competences: 'Compétences', langues: 'Langues', qualites: 'Qualités', loisirs: 'Loisirs',
+      prenom: 'Prénom', nom: 'Nom', email: 'E-mail', telephone: 'Téléphone', ville: 'Ville', permis: 'Permis', vehicule: 'Véhicule', linkedin: 'LinkedIn', github: 'GitHub', contrats: 'Contrats', rythme: 'Rythme', codes_metiers: 'Codes métiers', romes: 'Codes métiers', niveau: 'Niveau', orientations: 'Orientations', libelle: 'Libellé', mots_cles: 'Mots-clés', interet: 'Intérêt',
+      intitule: 'Intitulé', etablissement: 'Établissement', organisme: 'Organisme', entreprise: 'Entreprise', poste: 'Poste', debut: 'Début', fin: 'Fin', missions: 'Missions', confidentiel: 'Confidentiel', faits: 'Ce qui a été fait', en_equipe: 'En équipe', ma_part: 'Ma part', en_apprentissage: 'En apprentissage', reseaux: 'Réseaux', securite: 'Sécurité', systemes: 'Systèmes', developpement: 'Développement', langue: 'Langue', description: 'Description', lien: 'Lien', adresse: 'Adresse', titre: 'Titre', diplome: 'Diplôme', periode: 'Période', nom_complet: 'Nom complet' };
+    const hum = (k) => LAB[k] || String(k).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+    const ORDER = ['identite', 'recherche', 'ce_que_je_cherche', 'formations', 'formation', 'experiences', 'projets', 'competences', 'langues', 'qualites', 'loisirs'];
+    const rows = [];
+    const TODO = this._pfTodo || new Set();
+    const KINDS = ['Sec', 'Sub', 'Field', 'Area', 'Check', 'TagsHead', 'Chip', 'TagAdd', 'ItemHead', 'Add'];
+    const mk = (kind, extra) => { const o = { ind: '0px' }; KINDS.forEach((k) => { o['is' + k] = k === kind; }); return Object.assign(o, extra); };
+    const get = (path) => path.reduce((o, k) => (o == null ? o : o[k]), this.state.pf);
+    const setPath = (path, val) => {
+      const root = JSON.parse(JSON.stringify(this.state.pf));
+      let o = root; for (let i = 0; i < path.length - 1; i++) o = o[path[i]];
+      o[path[path.length - 1]] = val; this.setState({ pf: root });
+    };
+    const blank = (v) => Array.isArray(v) ? [] : (v && typeof v === 'object') ? Object.keys(v).reduce((a, k) => { a[k] = blank(v[k]); return a; }, {}) : (typeof v === 'boolean' ? false : (typeof v === 'number' ? null : ''));
+    const TK = ['nom', 'titre', 'intitule', 'libelle', 'poste', 'diplome', 'langue', 'etablissement', 'organisme', 'entreprise'];
+    const itemTitle = (x, i) => {
+      let v = null;
+      if (x && typeof x === 'object') { const k = TK.find((q) => typeof x[q] === 'string' && x[q]); v = k ? x[k] : null; }
+      return !v ? 'Élément ' + (i + 1) : (v === 'A_COMPLETER' ? 'À compléter' : v);
+    };
+    const ind = (d) => (d * 14) + 'px';
+    const build = (v, path, depth, label, noHead) => {
+      if (Array.isArray(v)) {
+        if (v.every((x) => x == null || typeof x !== 'object')) {
+          if (!noHead) rows.push(mk('TagsHead', { label, ind: ind(depth) })); 
+          v.forEach((x, i) => rows.push(mk('Chip', { label: String(x), remove: () => setPath(path, get(path).filter((_, j) => j !== i)) })));
+          rows.push(mk('TagAdd', { ph: 'Ajouter…', add: (e) => { if (e.key === 'Enter') { e.preventDefault(); const q = e.target.value.trim(); e.target.value = ''; if (q) setPath(path, (get(path) || []).concat(q)); } } }));
+        } else {
+          if (!noHead) rows.push(mk('Sub', { label, ind: ind(depth) }));
+          v.forEach((x, i) => {
+            rows.push(mk('ItemHead', { label: itemTitle(x, i), ind: ind(depth), remove: () => setPath(path, get(path).filter((_, j) => j !== i)) }));
+            if (x && typeof x === 'object') Object.keys(x).forEach((k) => build(x[k], path.concat(i, k), depth + 1, hum(k)));
+          });
+          rows.push(mk('Add', { ind: ind(depth), add: () => setPath(path, (get(path) || []).concat([blank(v[0])])) }));
+        }
+      } else if (v && typeof v === 'object') {
+        if (!noHead) rows.push(mk('Sub', { label, ind: ind(depth) }));
+        Object.keys(v).forEach((k) => build(v[k], path.concat(k), depth + (noHead ? 0 : 1), hum(k)));
+      } else if (typeof v === 'boolean') {
+        rows.push(mk('Check', { label, on: v, ind: ind(depth), toggle: () => setPath(path, !get(path)) }));
+      } else {
+        const todo = v === 'A_COMPLETER';
+        const num = typeof v === 'number';
+        const str = v == null ? '' : String(v);
+        const long = !todo && (str.length > 80 || str.indexOf('\n') >= 0);
+        const key = path.join('.');
+        rows.push(mk(long ? 'Area' : 'Field', {
+          label, ind: ind(depth), value: todo ? '' : str, ph: todo ? 'À compléter' : '', todoCls: todo ? 'todo' : '',
+          onChange: (e) => { let q = e.target.value; if (q === '' && TODO.has(key)) q = 'A_COMPLETER'; setPath(path, num ? (q === '' ? null : (isNaN(Number(q)) ? q : Number(q))) : q); }
+        }));
+      }
+    };
+    if (pf && typeof pf === 'object') {
+      const keys = Object.keys(pf).sort((a, b) => { const ia = ORDER.indexOf(a), ib = ORDER.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
+      keys.forEach((k, idx) => {
+        const n = (JSON.stringify(pf[k]).match(/"A_COMPLETER"/g) || []).length;
+        const o = (s.pfOpen || {})[k];
+        const open = o === undefined ? (idx === 0 || n > 0) : o;
+        rows.push(mk('Sec', { label: hum(k), open, chev: open ? 'open' : '', todo: n > 0, todoTxt: n + (n > 1 ? ' à compléter' : ' à compléter'), toggle: () => this.setState({ pfOpen: Object.assign({}, this.state.pfOpen, { [k]: !open }) }) }));
+        if (open) build(pf[k], [k], 0, hum(k), true);
+      });
+    }
+    return {
+      rows, manques: (s.pfManques || []).map((t) => ({ t })), hasManques: (s.pfManques || []).length > 0 && !s.pfDraft,
+      busy: s.pfBusy, prepareLabel: s.pfBusy ? 'Lecture de ton CV…' : 'Préparer mon profil depuis mon CV',
+      consigne: s.pfConsigne, draft: s.pfDraft,
+      prepare: () => this.prepareProfil(), copy: () => this.copy(s.pfConsigne, 'Copié'), done: () => this.loadProfil(),
+      save: () => this.saveProfil(), cancel: () => this.setState({ pf: JSON.parse(JSON.stringify(this.state.pfSaved || {})), pfDraft: false })
+    };
   }
   async loadUsage() {
     try { const u = await API.usage.get(); this.setState({ usage: u }); } catch (e) { /* carte facultative */ }
@@ -2237,6 +2594,9 @@ class Component extends DCLogic {
     if (s === 'documents') this.loadDocs();
     if (s === 'suivi' || s === 'historique') this.loadSuivi();
     if (s === 'offres') this.loadEcartees();
+    if (s === 'configuration') this.loadConfig();
+    if (s === 'profil') this.loadProfil();
+    if (s === 'modeles') this.loadModeles(0);
   }
 
   /* ---------- disponibilité ---------- */
@@ -2324,6 +2684,7 @@ class Component extends DCLogic {
         sel: { envoyee: x.etat === 'envoyee', relancee: x.etat === 'relancee', entretien: x.etat === 'entretien', cloturee: x.etat === 'cloturee' },
         onEtat: (e) => this.setSuivi(x.id, { etat: e.target.value }),
         non: rep('aucune'), pos: rep('positive'), neg: rep('negative'),
+        relancer: !!x.a_relancer && x.etat !== 'cloturee',
         remove: () => this.removeSuivi(x.id)
       };
     });
@@ -2398,7 +2759,7 @@ class Component extends DCLogic {
     delete body.cle_definie;
     if (this.state.iaKey) body.cle_api = this.state.iaKey;
     const r = await this.safe(() => API.ia.put(body));
-    if (r) { this.setState({ ia: r, iaKey: '' }); this.say('Connexion enregistrée'); this.loadUsage(); }
+    if (r) { this.setState({ ia: r, iaKey: '' }); this.say('Connexion enregistrée'); this.loadUsage(); this.loadConfig(); }
   }
   async testIa() {
     this.setState({ iaTest: 'Test en cours…' });
@@ -2464,7 +2825,7 @@ class Component extends DCLogic {
     const api = ia.mode === 'api';
     return {
       iaNom: this.iaInfo(s).nom,
-      isDocuments: s.screen === 'documents', isIa: s.screen === 'ia',
+      isDocuments: s.screen === 'documents', isIa: s.screen === 'ia', isConfiguration: s.screen === 'configuration', isProfil: s.screen === 'profil', isModeles: s.screen === 'modeles',
       /* domaine visé & pièces jointes */
       domTags: doms.map((label) => ({ label, remove: () => this.setDomaines(doms.filter((x) => x !== label)) })),
       attTags: docs.filter((d) => d.categorie === 'objectif').map((d) => ({ nom: d.nom, remove: () => this.removeDoc(d) })),
@@ -2588,8 +2949,8 @@ class Component extends DCLogic {
     const FILT = { traiter: ['attente_claude', 'a_generer', 'a_relire', 'modifie'], valides: ['valide'], envoyes: ['envoye'], supprimes: ['supprime'] };
 
     const nav = {}; const go = {};
-    ['recherche', 'offres', 'tri', 'suivi', 'historique', 'dossiers', 'documents', 'reglages', 'ia'].forEach((k) => { nav[k] = s.screen === k ? 'on' : ''; go[k] = () => this.goTo(k); });
-    if (s.screen === 'ia') nav.reglages = 'on';
+    ['recherche', 'offres', 'tri', 'suivi', 'historique', 'dossiers', 'documents', 'reglages', 'ia', 'configuration', 'profil', 'modeles'].forEach((k) => { nav[k] = s.screen === k ? 'on' : ''; go[k] = () => this.goTo(k); });
+    if (['ia', 'configuration', 'profil', 'modeles'].includes(s.screen)) nav.reglages = 'on';
 
     const setF = {};
     ['disponibilite', 'ville', 'rayon_km', 'mots_cles', 'age_max_jours', 'romes', 'niveau_diplome'].forEach((k) => {
@@ -2629,7 +2990,8 @@ class Component extends DCLogic {
 
     const b = s.bilanR ? Object.assign({}, s.bilanR, { hasErreurs: !!(s.bilanR.erreurs && s.bilanR.erreurs.length) }) : null;
     const nJuger = s.jug ? s.jug.nombre : (s.bilanR ? s.bilanR.nouvelles : 0);
-    const showJugement = !!(s.jug || (s.bilanR && s.bilanR.nouvelles > 0 && !s.jugRes) || s.jugRes);
+    const iaAutoCfg = !!(s.config && s.config.ia_automatique);
+    const showJugement = !iaAutoCfg && !!(s.jug || (s.bilanR && s.bilanR.nouvelles > 0 && !s.jugRes) || s.jugRes);
     const jugementTexte = s.jugRes ? 'Jugement importé.' : (nJuger + (nJuger > 1 ? ' offres à juger' : ' offre à juger'));
 
     /* tri */
@@ -2650,7 +3012,7 @@ class Component extends DCLogic {
     /* dossiers */
     const liste = s.dossiers.filter((d) => FILT[s.filtre].includes(d.statut)).map((d) => ({
       id: d.id, entreprise: d.entreprise, poste: d.poste, statutLabel: LABELS[d.statut] || d.statut, pillCls: PILLS[d.statut] || 'p-grey',
-      hasEcarts: !!(d.ecarts && d.ecarts.length), cls: s.sel === d.id ? 'on' : '', open: () => this.openDossier(d.id)
+      hasEcarts: !!(d.ecarts && d.ecarts.length), envoi: !!d.envoi_a_confirmer && !(s.envoiIgnore || {})[d.id], cls: s.sel === d.id ? 'on' : '', open: () => this.openDossier(d.id)
     }));
     const filtres = [['traiter', 'À traiter'], ['valides', 'Validés'], ['envoyes', 'Envoyés'], ['supprimes', 'Supprimés']].map(([k, label]) => ({
       label, cls: s.filtre === k ? 'on' : '', pick: () => this.setState({ filtre: k })
@@ -2744,7 +3106,9 @@ class Component extends DCLogic {
       errDispo: s.errDispo, dispoCls: s.errDispo ? 'err' : '',
       loading: s.loading, lancerLabel: s.loading ? 'Recherche en cours…' : 'Lancer la recherche', lancer: () => this.lancer(),
       bilanR: b, showEc: s.showEc, ecartees: s.ecartees, ecarteesLabel: s.showEc ? 'Masquer les écartées' : 'Voir les écartées', toggleEcartees: () => this.toggleEcartees(),
-      showJugement, jugementTexte, jug: s.jug, jugRes: s.jugRes,
+      showJugement, jugementTexte, jug: s.jug, jugRes: s.jugRes, jugAuto: iaAutoCfg && !!s.bilanR,
+      ...this.configVals(s),
+      showJugement_: showJugement,
       ...(() => {
         const u = s.usage || {}; const c = u.carte || null; const e = u.estimation || {};
         const fr = (n) => String(n).replace('.', ',');

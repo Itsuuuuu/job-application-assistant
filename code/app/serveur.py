@@ -34,6 +34,7 @@ PDF = {"cv.pdf", "cv_ats.pdf", "lettre.pdf"}
 BILAN = ("jugees", "retenues", "ecartees_claude", "gardees", "dossiers_crees", "dossiers_generes")
 
 app = Flask(__name__)
+app.json.sort_keys = False  # garde l'ordre du profil : le formulaire de l'interface le suit
 
 
 # --- Sécurité, CORS et erreurs --------------------------------------------------

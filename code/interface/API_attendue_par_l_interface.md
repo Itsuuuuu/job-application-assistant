@@ -205,7 +205,27 @@ L'interface affiche une carte de consommation en bas de la barre latérale, et l
 - L'interface relit `GET /api/usage` au chargement, après chaque tri, chaque rafraîchissement des dossiers, chaque rédaction, et après l'enregistrement ou le test de la connexion IA.
 
 
-## Configuration en un bouton
+## Configuration en un bouton, profil, modèles de CV et statuts automatiques
+
+Écrans ajoutés à l'interface : **Configuration** (dans Réglages, affiché d'office au premier chargement tant que `pret` est faux), **Mon profil**, **Modèle de CV**. Formats attendus par `api.js` (noms de champs utilisés par l'interface) :
+
+- `GET /api/configuration` → `{ "etapes": [ { "id": "profil|cle_lba|ia|navigateur|modele_cv", "titre": "…", "detail": "…", "etat": "ok|attention|a_faire", "lien": "https://… (facultatif)" } ], "pret": false, "ia_automatique": true, "dossier_documents": "/chemin/vers/documents" }`. L'interface lit `etat` (ou `statut` à défaut).
+- `PUT /api/configuration/cle-lba` `{ "cle": "…" }` → `{ "ok": true, "message": "Clé enregistrée." }`, ou erreur lisible.
+- `GET /api/profil` → `{ "profil": {…}, "manques": ["phrase", …], "brouillon": {…} | null }`.
+- `POST /api/profil/brouillon` → `{ "brouillon": {…} }` (mode automatique, peut durer une minute), ou `{ "consigne": "…" }` (mode copier-coller ; l'utilisateur colle la consigne puis clique « J'ai fini », ce qui relit `GET /api/profil`).
+- `PUT /api/profil` `{ "profil": {…} }` → `{ "ok": true }`.
+- Le formulaire du profil est **généré à partir de la structure de l'objet `profil`** (aucun champ codé en dur) : chaînes → champs, booléens → cases, listes de chaînes → étiquettes, listes d'objets → cartes à ajouter/supprimer, objets → groupes. Les clés de premier niveau deviennent des sections repliables (`identite`, `recherche`, `formations`, `experiences`, `projets`, `competences`, `langues`, `qualites`, `loisirs` sont reconnues et ordonnées ; les autres clés s'ajoutent à la suite). Les libellés français viennent d'un dictionnaire de clés courantes ; les autres sont mis en forme depuis le nom de la clé (`ma_part` → « Ma part »). La valeur `"A_COMPLETER"` s'affiche comme champ vide en orange (« À compléter ») ; si l'utilisateur la laisse vide, elle est renvoyée telle quelle.
+- `GET /api/modeles-cv` → `[ { "id": "…", "nom": "…", "choisi": true, "apercu_url": "…pdf" | null } ]`. Tant que `apercu_url` est `null`, l'interface affiche « Aperçu en cours… » et relit la liste toutes les 3 secondes (8 fois au plus). `PUT /api/modele-cv` `{ "id": "…" }` → `{ "ok": true }`.
+- **Jugement** : si `ia_automatique` est vrai, la carte « Jugement par… » est masquée et remplacée par « Les nouvelles offres sont jugées automatiquement ».
+- **Garder** : le message renvoyé dans `messages` (ex. « Dossier créé, rédaction en cours ») est affiché tel quel. Tant qu'au moins un dossier est `attente_claude` et que `ia_automatique` est vrai, l'interface relit `GET /api/dossiers` toutes les 10 secondes.
+- **Envoyé ?** : `envoi_a_confirmer: true` sur un dossier de `GET /api/dossiers` → bandeau « As-tu envoyé ta candidature ? » avec « Oui, c'est envoyé » (`POST /api/dossiers/{id}/statut` `{ "statut": "envoye" }`) et « Pas encore » (ferme le bandeau jusqu'au prochain chargement). Une pastille « Envoyé ? » apparaît aussi sur la ligne de la liste.
+- **À relancer** : `a_relancer: true` sur une entrée de `GET /api/suivi` → pastille ambre « À relancer » sur la ligne.
+- **Offre plus en ligne** : l'écart « L'offre n'est plus en ligne… » arrive en premier dans `ecarts` ; l'interface l'affiche comme les autres écarts.
+
+
+## Côté serveur : formats exacts renvoyés
+
+### Configuration, profil et modèles de CV
 
 - `GET /api/configuration` →
 ```json
@@ -226,7 +246,7 @@ L'interface affiche une carte de consommation en bas de la barre latérale, et l
 - `GET /api/modeles-cv/{id}/apercu` → le PDF d'aperçu, fait avec le vrai profil (ou un profil d'exemple).
 - `PUT /api/modele-cv` avec `{ "id": "epure" }` → `{ "ok": true }`. Le choix apparaît aussi dans `GET /api/reglages` (`modele_cv`) ; `PUT /api/reglages` ne l'écrase pas s'il ne l'envoie pas.
 
-## Statuts automatiques (IA en mode automatique)
+### Statuts automatiques (IA en mode automatique)
 
 - `POST /api/recherche` : après la recherche, les offres utiles sont revérifiées (une fois par jour) et les nouvelles offres sont **jugées automatiquement** ; un échec du jugement apparaît dans `erreurs`, les offres restent alors à juger.
 - `POST /api/jugement/preparer` en mode automatique : juge directement et renvoie `{ "nombre": 0, "consigne": "Jugement fait automatiquement : 3 retenue(s), 2 écartée(s). Rien à copier." }`.

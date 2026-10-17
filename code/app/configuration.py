@@ -8,7 +8,7 @@ import re
 import requests
 import yaml
 
-from app.cv_modele import trouver_navigateur
+from app.cv_modele import MODELES_CV, trouver_navigateur
 from app.ia import etat as etat_ia
 from app.profil import CODE, MES_DOCUMENTS, ProfilAbsent, charger_profil
 from app.reglages import charger_reglages
@@ -117,8 +117,9 @@ def etat() -> dict:
                    "detail": "Trouvé." if navigateur else "Installe Chrome, Edge ou Brave : sans eux, le CV est plus simple.",
                    "action": None, "lien": None if navigateur else "https://www.google.com/chrome/"})
 
+    modele = charger_reglages().modele_cv
     etapes.append({"id": "modele_cv", "titre": "Modèle de CV", "etat": "ok",
-                   "detail": f"Modèle choisi : {charger_reglages().modele_cv}.", "action": "Choisir mon modèle de CV"})
+                   "detail": f"Modèle choisi : {MODELES_CV.get(modele, modele)}.", "action": "Choisir mon modèle de CV"})
 
     return {"etapes": etapes, "pret": all(e["etat"] != "a_faire" for e in etapes), "ia_automatique": automatique,
             "dossier_documents": str(MES_DOCUMENTS)}

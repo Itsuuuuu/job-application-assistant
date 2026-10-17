@@ -123,3 +123,11 @@ def test_choix_du_modele_de_cv(client):
 def test_apercu_du_modele(client, profil_modifiable):
     reponse = client.get("/api/modeles-cv/epure/apercu")
     assert reponse.status_code == 200 and reponse.data[:4] == b"%PDF"
+
+
+def test_profil_garde_l_ordre_des_champs(client):
+    """Le formulaire suit l'ordre du fichier (nom avant e-mail), pas l'ordre alphabétique."""
+    import json
+    profil = json.loads(client.get("/api/profil").data, object_pairs_hook=list)[0][1]
+    cles = [k for k, _ in profil]
+    assert cles.index("identite") < cles.index("competences")

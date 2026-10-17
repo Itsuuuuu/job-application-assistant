@@ -77,7 +77,7 @@
       { id: '2026-10-16_jp-energie_administrateur-systemes', entreprise: 'JP Énergie Environnement', poste: 'Administrateur·rice Systèmes et Réseaux', type: 'offre', statut: 'attente_claude',
         ecarts: ['Caen à 50 km : prévoir un moyen de transport'], lien: 'https://exemple.fr/offre' },
       { id: '2026-10-12_sentinelle-cyber_alternance-soc', entreprise: 'Sentinelle Cyber', poste: 'Alternance analyste SOC junior', type: 'offre', statut: 'valide',
-        ecarts: [], lien: 'https://exemple.fr/offre-4' },
+        ecarts: [], lien: 'https://exemple.fr/offre-4', envoi_a_confirmer: true },
       { id: '2026-10-09_atelier-pixel_stage-web', entreprise: 'Atelier Pixel', poste: 'Stage développeur web', type: 'offre', statut: 'envoye',
         ecarts: [], lien: 'https://exemple.fr/offre-3' },
     ],
@@ -89,8 +89,8 @@
       { id: 'd4', nom: 'Ce_que_je_vise.txt', categorie: 'objectif', taille: 2048, date: '2026-10-09', utilise: true },
     ],
     suivi: [
-      { id: 's4', entreprise: 'Havre Cloud', poste: 'Stage DevOps', date_envoi: '2026-10-12', etat: 'envoyee', reponse: 'aucune', contrat: 'stage', type: 'offre' },
-      { id: 's1', entreprise: 'Atelier Pixel', poste: 'Stage développeur web', date_envoi: '2026-10-09', etat: 'relancee', reponse: 'aucune', contrat: 'stage', type: 'offre' },
+      { id: 's4', entreprise: 'Havre Cloud', poste: 'Stage DevOps', date_envoi: '2026-10-12', etat: 'envoyee', reponse: 'aucune', contrat: 'stage', type: 'offre', a_relancer: true },
+      { id: 's1', entreprise: 'Atelier Pixel', poste: 'Stage développeur web', date_envoi: '2026-10-09', etat: 'relancee', reponse: 'aucune', contrat: 'stage', type: 'offre', a_relancer: true },
       { id: 's2', entreprise: 'Sentinelle Cyber', poste: 'Alternance analyste SOC junior', date_envoi: '2026-10-02', etat: 'entretien', reponse: 'positive', contrat: 'alternance', type: 'offre' },
       { id: 's3', entreprise: 'Normandie Systèmes', poste: 'Alternance administrateur réseaux', date_envoi: '2026-09-28', etat: 'cloturee', reponse: 'negative', contrat: 'alternance', type: 'offre' },
       { id: 's5', entreprise: 'Estuaire Réseaux', poste: '', date_envoi: '2026-09-20', etat: 'relancee', reponse: 'aucune', contrat: 'alternance', type: 'entreprise' },
@@ -98,6 +98,20 @@
       { id: 's7', entreprise: 'Data Harbour', poste: 'Administrateur systèmes (CDI)', date_envoi: '2026-08-30', etat: 'cloturee', reponse: 'negative', contrat: 'cdi', type: 'offre' },
     ],
     ia: { fournisseur: 'claude_code', modele: '', url_base: '', mode: 'api', cle_definie: false },
+    config: { profil: false, cle_lba: false, navigateur: true, modele_cv: false, dossier_documents: '/Users/toi/Assistant candidature/documents' },
+    profil: {
+      identite: { prenom: 'Camille', nom: 'Martin', email: 'camille.martin@exemple.fr', telephone: '06 00 00 00 00', ville: 'Le Havre', permis: true, linkedin: 'A_COMPLETER', github: 'https://github.com/exemple' },
+      recherche: { contrats: ['alternance'], rythme: '2 semaines / 1 semaine', ville: 'Le Havre', codes_metiers: ['M1801', 'M1810'], niveau: 'Bac+5',
+        orientations: [ { libelle: 'Administration systèmes et réseaux', mots_cles: ['linux', 'réseaux', 'supervision'], interet: 'fort' }, { libelle: 'Cybersécurité', mots_cles: ['soc', 'durcissement'], interet: 'fort' } ] },
+      formations: [ { intitule: 'Master informatique (exemple)', etablissement: 'Université Exemple', debut: '2025-10', fin: 'en cours' }, { intitule: 'BTS SIO option SISR', etablissement: 'Lycée Exemple', debut: '2022', fin: '2024' } ],
+      experiences: [ { poste: 'Stage technicien support', organisme: 'Mairie Exemple', debut: '2023-02', fin: '2023-04', confidentiel: false, missions: ['Mise en service de postes Windows 10 / 11', 'Support par ticketing'] } ],
+      projets: [ { nom: 'Serveur Linux sécurisé', en_equipe: false, ma_part: 'A_COMPLETER', faits: ['Durcissement d\'un serveur Linux', 'Partitionnement chiffré LVM'] }, { nom: 'Maquette réseau', en_equipe: false, ma_part: '', faits: ['Topologies réseau', 'Subnetting'] } ],
+      competences: { reseaux: ['TCP/IP', 'Routage (notions)', 'SSH'], securite: ['Durcissement Linux', 'LVM'], en_apprentissage: ['Kubernetes'] },
+      langues: [ { langue: 'Français', niveau: 'langue maternelle' }, { langue: 'Anglais', niveau: 'intermédiaire' } ],
+      qualites: ['Autonomie', 'Esprit d\'équipe', 'Curiosité'],
+      loisirs: ['Musique', 'Voyage']
+    },
+    modeles: [ { id: 'marine', nom: 'Marine et cyan', choisi: false }, { id: 'epure', nom: 'Épuré une colonne', choisi: false }, { id: 'classique', nom: 'Classique deux colonnes', choisi: false } ],
     histo: [],
     gardesAujourdhui: 0,
     pendingJuge: 0,
@@ -216,7 +230,8 @@
           const d = { id: '2026-10-16_' + slug(nom) + '_' + slug(poste), entreprise: nom, poste, type: kind, statut: 'attente_claude', ecarts: [], lien: kind === 'offre' ? item.lien : item.url };
           db.dossiers.unshift(d);
           entry.dossier = d.id;
-          messages.push('Dossier créé');
+          messages.push(db.ia.mode === 'api' ? 'Dossier créé, rédaction en cours' : 'Dossier créé');
+          if (db.ia.mode === 'api') setTimeout(() => { if (d.statut === 'attente_claude') d.statut = 'a_relire'; }, 7000);
         }
       }
       db.histo.push(entry);
@@ -228,6 +243,49 @@
       (h.kind === 'offre' ? db.offres : db.entreprises).unshift(h.item);
       if (h.dossier) { db.dossiers = db.dossiers.filter((x) => x.id !== h.dossier); db.gardesAujourdhui = Math.max(0, db.gardesAujourdhui - 1); }
       return { message: 'Dernier choix annulé' };
+    }
+    if (path === '/api/configuration') {
+      const c = db.config;
+      const auto = db.ia.mode === 'api';
+      const etapes = [
+        { id: 'profil', titre: 'Mon profil', detail: c.profil ? 'Profil complet.' : 'À préparer à partir de ton CV.', etat: c.profil ? 'ok' : 'a_faire' },
+        { id: 'cle_lba', titre: 'Clé La bonne alternance', detail: c.cle_lba ? 'Clé enregistrée.' : 'Gratuite, elle permet de chercher des offres.', etat: c.cle_lba ? 'ok' : 'a_faire', lien: 'https://exemple.fr/cle-lba' },
+        { id: 'ia', titre: 'Mon IA', detail: auto ? 'Claude Code se lance tout seul.' : 'Mode copier-coller.', etat: 'ok' },
+        { id: 'navigateur', titre: 'Navigateur', detail: 'Chrome est installé.', etat: 'ok' },
+        { id: 'modele_cv', titre: 'Modèle de CV', detail: c.modele_cv ? 'Modèle choisi.' : 'Choisis le style de tes CV.', etat: c.modele_cv ? 'ok' : 'a_faire' }
+      ];
+      return { etapes, pret: etapes.every((e) => e.etat === 'ok'), ia_automatique: auto, dossier_documents: c.dossier_documents };
+    }
+    if (path === '/api/configuration/cle-lba') {
+      await wait(500);
+      if (!String(body && body.cle || '').trim()) throw new Error('Colle ta clé avant de l\'enregistrer.');
+      db.config.cle_lba = true;
+      return { ok: true, message: 'Clé enregistrée.' };
+    }
+    if (path === '/api/profil/brouillon') {
+      await wait(1600);
+      if (db.ia.mode !== 'api') return { consigne: 'Lis mon CV dans le dossier « documents » et prépare mon profil dans le fichier profil.brouillon.json. N\'invente rien : mets "A_COMPLETER" pour ce qui manque.' };
+      const b = clone(db.profil); b.identite.linkedin = 'A_COMPLETER'; b.projets[1].ma_part = 'A_COMPLETER';
+      db.profilBrouillon = b;
+      return { brouillon: b };
+    }
+    if (path === '/api/profil') {
+      if (method === 'PUT') {
+        await wait(400);
+        db.profil = clone(body.profil); db.profilBrouillon = null;
+        db.config.profil = !JSON.stringify(db.profil).includes('A_COMPLETER');
+        return { ok: true };
+      }
+      const manques = [];
+      if (JSON.stringify(db.profil.identite).includes('A_COMPLETER')) manques.push('Identité : un champ reste à compléter');
+      if (JSON.stringify(db.profil.projets).includes('A_COMPLETER')) manques.push('Projets : « ma part » reste à compléter');
+      return { profil: clone(db.profil), manques, brouillon: db.profilBrouillon ? clone(db.profilBrouillon) : null };
+    }
+    if (path === '/api/modeles-cv') return db.modeles.map((m) => ({ id: m.id, nom: m.nom, choisi: m.choisi, apercu_url: null }));
+    if (path === '/api/modele-cv') {
+      db.modeles.forEach((m) => { m.choisi = m.id === body.id; });
+      db.config.modele_cv = true;
+      return { ok: true };
     }
     if (path === '/api/usage' || path === '/api/usage/actualiser') {
       if (path === '/api/usage/actualiser') await wait(900);
@@ -509,6 +567,19 @@
       get: () => request('GET', '/api/ia'),
       put: (r) => request('PUT', '/api/ia', r),
       tester: () => request('POST', '/api/ia/tester'),
+    },
+    configuration: {
+      get: () => request('GET', '/api/configuration'),
+      cleLba: (cle) => request('PUT', '/api/configuration/cle-lba', { cle }),
+    },
+    profil: {
+      get: () => request('GET', '/api/profil'),
+      brouillon: () => request('POST', '/api/profil/brouillon'),
+      put: (profil) => request('PUT', '/api/profil', { profil }),
+    },
+    modelesCv: {
+      liste: () => request('GET', '/api/modeles-cv'),
+      choisir: (id) => request('PUT', '/api/modele-cv', { id }),
     },
     usage: {
       get: () => request('GET', '/api/usage'),
