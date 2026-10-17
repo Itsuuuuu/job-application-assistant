@@ -8,7 +8,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+import re
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.memoire import Memoire
 from app.offres import Entreprise, Offre, distance_km, prefiltrer
@@ -27,12 +29,32 @@ class ParametresRecherche(BaseModel):
 
     types_contrat: list[str] = Field(min_length=1)
     disponibilite: str = Field(min_length=1)  # obligatoire : ex. « dès janvier 2027, 6 mois »
+    domaines: list[str] = []  # ex. ["Réseaux", "Cybersécurité"] : donnés à Claude pour le jugement
     ville: str = "Le Havre"
-    rayon_km: int = Field(default=30, gt=0)
+    rayon_km: int = Field(default=30, ge=1, le=1000)
     mots_cles: str = ""  # séparés par des virgules ; vide = pas de filtre
     romes: str = ROMES_PAR_DEFAUT
-    niveau_diplome: str | None = "7"  # niveau visé (RNCP 7) ; l'API garde aussi les offres sans niveau précisé
+    niveau_diplome: str = "Bac+5"  # tel que saisi (Bac+2, Bac+3, Bac+5…) ; vide = pas de filtre
     age_max_jours: int = Field(default=45, gt=0)
+
+    @field_validator("romes")
+    @classmethod
+    def _romes(cls, valeur: str) -> str:
+        """« m1810, M1805 » -> « M1810,M1805 » ; vide -> codes par défaut."""
+        codes = re.findall(r"[A-Z]\d{4}", valeur.upper())
+        return ",".join(codes) or ROMES_PAR_DEFAUT
+
+    @property
+    def niveau_lba(self) -> str | None:
+        """Niveau saisi -> code attendu par La Bonne Alternance (3 = CAP … 7 = Bac+5)."""
+        texte = self.niveau_diplome.lower().replace(" ", "")
+        for motifs, code in ((("bac+5", "master", "ingénieur", "rncp7", "7"), "7"),
+                             (("bac+3", "bac+4", "licence", "bachelor", "6"), "6"),
+                             (("bac+2", "bts", "but", "dut", "5"), "5"),
+                             (("bac", "4"), "4"), (("cap", "bep", "3"), "3")):
+            if any(m in texte for m in motifs):
+                return code
+        return None
 
 
 def enregistrer_parametres(parametres: ParametresRecherche, chemin: Path | None = None) -> None:

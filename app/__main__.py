@@ -8,6 +8,7 @@
     python -m app importer                         # lit donnees/jugement.json
     python -m app trier                            # fiches à trier ; python -m app decider <id> garder|rejeter|peut_etre
     python -m app annuler | dossiers
+    python -m app serveur                          # interface graphique : http://127.0.0.1:8000
 """
 
 import argparse
@@ -46,11 +47,17 @@ def main():
     d.add_argument("decision", choices=["garder", "rejeter", "peut_etre"])
     commandes.add_parser("annuler", help="annule le dernier choix de tri")
     commandes.add_parser("dossiers", help="liste les dossiers et leur statut")
+    sv = commandes.add_parser("serveur", help="lance l'interface graphique (http://127.0.0.1:8000)")
+    sv.add_argument("--port", type=int, default=8000)
     g = commandes.add_parser("generer", help="crée CV, lettre, fiche et mail à partir de contenu.yaml")
     g.add_argument("dossier", type=Path)
     args = parser.parse_args()
 
-    if args.commande == "recherche":
+    if args.commande == "serveur":
+        from app.serveur import lancer
+
+        lancer(args.port)
+    elif args.commande == "recherche":
         bilan = lancer_recherche(ParametresRecherche(
             types_contrat=args.contrat, disponibilite=args.disponibilite, ville=args.ville,
             rayon_km=args.rayon, mots_cles=args.mots_cles, age_max_jours=args.age_max,
@@ -81,7 +88,7 @@ def main():
             print(f"⚠ {e}")
     elif args.commande == "trier":
         for f in a_trier():
-            print(f"[{f['score']}/10] {f['titre']} | {f['entreprise']} | {f['distance_km']} km | {f['statut']}\n"
+            print(f"[{f['score']}/20] {f['titre']} | {f['entreprise']} | {f['distance_km']} km | {f['statut']}\n"
                   f"   {f['raison']}\n   {f['resume'][:200]}…\n   {f['lien']}\n   id : {f['id']}")
         print(f"\nCandidatures spontanées : {len(entreprises_a_trier())} entreprises à trier")
     elif args.commande == "decider":

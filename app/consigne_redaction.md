@@ -40,3 +40,5 @@ Règles :
 11. `offre.txt` commence par « CANDIDATURE SPONTANÉE » : il n'y a pas d'offre. La lettre dit pourquoi cette
     entreprise, uniquement d'après les lignes de `offre.txt` (activité, proximité), et ce que le candidat apporte.
     `fiche.missions` : laisse la liste vide. `ecarts` : seulement ce qui découle de l'activité de l'entreprise.
+12. Offre ajoutée à la main : ajoute dans `fiche` les champs `nom_entreprise` et `poste` (intitulé exact),
+    trouvés dans `offre.txt`. Si tu ne les trouves pas, écris « À identifier ».

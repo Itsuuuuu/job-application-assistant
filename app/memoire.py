@@ -49,6 +49,15 @@ CREATE TABLE IF NOT EXISTS decisions (
     cible TEXT NOT NULL, categorie TEXT NOT NULL,   -- offre / entreprise
     ancien_statut TEXT, nouveau_statut TEXT, date TEXT NOT NULL
 );
+-- Candidatures envoyées : saisies et mises à jour par toi, jamais automatiquement
+CREATE TABLE IF NOT EXISTS suivi (
+    id TEXT PRIMARY KEY,
+    entreprise TEXT, poste TEXT, date_envoi TEXT,
+    etat TEXT NOT NULL DEFAULT 'envoyee',     -- envoyee / relancee / entretien / cloturee
+    reponse TEXT NOT NULL DEFAULT 'aucune',   -- aucune / positive / negative
+    contrat TEXT, type TEXT,
+    dossier TEXT                              -- dossier d'origine, s'il y en a un
+);
 -- Journal de l'entonnoir : jugées, retenues, gardées, dossiers créés, dossiers générés...
 CREATE TABLE IF NOT EXISTS evenements (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

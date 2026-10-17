@@ -64,7 +64,7 @@ def test_plafond_du_jour(lot, memoire):
     _, nombre = preparer_jugement(memoire, Reglages(max_jugees_par_jour=2), chemin_resume=lot["resume"],
                                   dossier=lot["dossier"])
     assert nombre == 2
-    _juger(lot, memoire, [J(1, 7), J(2, 3)])
+    _juger(lot, memoire, [J(1, 14), J(2, 6)])
     _, nombre = preparer_jugement(memoire, Reglages(max_jugees_par_jour=2), chemin_resume=lot["resume"],
                                   dossier=lot["dossier"])
     assert nombre == 0
@@ -74,23 +74,23 @@ def test_plafond_du_jour(lot, memoire):
 
 def test_seuil_et_raisons(lot, memoire):
     preparer_jugement(memoire, Reglages(), chemin_resume=lot["resume"], dossier=lot["dossier"])
-    bilan = _juger(lot, memoire, [J(1, 8), J(2, 6), J(3, 2, "Poste senior, 5 ans exigés", "senior")])
+    bilan = _juger(lot, memoire, [J(1, 16), J(2, 12), J(3, 4, "Poste senior, 5 ans exigés", "senior")])
     assert bilan.retenues == ["la_bonne_alternance:1", "la_bonne_alternance:2"]
     ecartee = memoire.ligne("offre", "la_bonne_alternance:3")
     assert ecartee["statut"] == "ecartee" and ecartee["raison"] == "Poste senior, 5 ans exigés"
-    assert ecartee["niveau_requis"] == "senior" and ecartee["score"] == 2
+    assert ecartee["niveau_requis"] == "senior" and ecartee["score"] == 4
 
 
 def test_jamais_juge_deux_fois(lot, memoire):
     preparer_jugement(memoire, Reglages(), chemin_resume=lot["resume"], dossier=lot["dossier"])
-    _juger(lot, memoire, [J(1, 8)])
-    bilan = _juger(lot, memoire, [J(1, 2)])
-    assert memoire.ligne("offre", "la_bonne_alternance:1")["score"] == 8 and bilan.ecartees == []
+    _juger(lot, memoire, [J(1, 16)])
+    bilan = _juger(lot, memoire, [J(1, 4)])
+    assert memoire.ligne("offre", "la_bonne_alternance:1")["score"] == 16 and bilan.ecartees == []
 
 
 @pytest.mark.parametrize("ligne, message", [
     (J(9, 5), "inconnu"),
-    (J(1, 11), "Ligne refusée"),
+    (J(1, 21), "Ligne refusée"),
     (J(1, 5, "x" * 200), "Ligne refusée"),
     (J(1, 5, niveau="expert"), "Ligne refusée"),
 ])
@@ -102,7 +102,7 @@ def test_lignes_invalides_refusees(lot, memoire, ligne, message):
 
 def test_offres_oubliees_restent_a_juger(lot, memoire):
     preparer_jugement(memoire, Reglages(), chemin_resume=lot["resume"], dossier=lot["dossier"])
-    bilan = _juger(lot, memoire, [J(1, 8)])
+    bilan = _juger(lot, memoire, [J(1, 16)])
     assert bilan.oubliees == ["la_bonne_alternance:2", "la_bonne_alternance:3"]
     assert {o["id"] for o in memoire.offres("a_juger")} == set(bilan.oubliees)
 
@@ -118,7 +118,7 @@ def test_json_invalide_message_clair(lot, memoire):
 
 def test_offre_retenue_mais_pourvue_passe_en_fermee(lot, memoire):
     preparer_jugement(memoire, Reglages(), chemin_resume=lot["resume"], dossier=lot["dossier"])
-    bilan = _juger(lot, memoire, [J(1, 8), J(2, 8)], verifier=lambda l: l["id"] != "la_bonne_alternance:2")
+    bilan = _juger(lot, memoire, [J(1, 16), J(2, 16)], verifier=lambda l: l["id"] != "la_bonne_alternance:2")
     assert bilan.retenues == ["la_bonne_alternance:1"] and bilan.fermees == ["la_bonne_alternance:2"]
     assert memoire.ligne("offre", "la_bonne_alternance:2")["raison"].startswith("offre pourvue")
 
@@ -146,14 +146,14 @@ def test_verification_lba_par_l_api(monkeypatch):
 @pytest.fixture
 def retenues(lot, memoire):
     preparer_jugement(memoire, Reglages(), chemin_resume=lot["resume"], dossier=lot["dossier"])
-    _juger(lot, memoire, [J(1, 7), J(2, 9), J(3, 1)])
+    _juger(lot, memoire, [J(1, 14.5), J(2, 18), J(3, 2)])
     return memoire
 
 
 def test_fiches_a_trier_par_score(retenues):
     fiches = a_trier(retenues)
     assert [f["id"] for f in fiches] == ["la_bonne_alternance:2", "la_bonne_alternance:1"]
-    assert fiches[0]["score"] == 9 and fiches[0]["raison"] and len(fiches[0]["resume"]) <= 300
+    assert fiches[0]["score"] == 18 and fiches[1]["score"] == 14.5 and fiches[0]["raison"] and len(fiches[0]["resume"]) <= 300
     assert [e["id"] for e in entreprises_a_trier(retenues)] == ["siret:35157713500087"]
 
 

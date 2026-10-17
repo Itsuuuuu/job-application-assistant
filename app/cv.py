@@ -53,6 +53,9 @@ class Fiche(BaseModel):
     model_config = ConfigDict(extra="forbid")
     entreprise: str
     missions: list[str]
+    # Offre ajoutée à la main (lien ou fichier) : le code ne connaît pas encore l'entreprise ni le poste.
+    nom_entreprise: str | None = None
+    poste: str | None = None
 
 
 class Mail(BaseModel):

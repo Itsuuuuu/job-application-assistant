@@ -28,7 +28,7 @@ class Jugement(BaseModel):
     """Une ligne de jugement.json, vérifiée avant d'être prise en compte."""
 
     n: int
-    score: int = Field(ge=0, le=10)
+    score: float = Field(ge=0, le=20)  # note sur 20, décimales autorisées (ex. 12.5)
     raison: str = Field(min_length=1, max_length=150)
     niveau_requis: Literal["junior", "confirmé", "senior"]
 
@@ -47,7 +47,11 @@ def preparer_jugement(memoire: Memoire | None = None, reglages: Reglages | None 
 
     resume = Path(chemin_resume or CHEMIN_RESUME).read_text(encoding="utf-8").strip()
     lignes = [f"# Lot à juger ({datetime.now().date().isoformat()}) : {len(offres)} offres", f"Consigne : {CONSIGNE}",
-              "", "## Profil", resume, "", "## Offres"]
+              "", "## Profil", resume]
+    vise = _ce_que_je_vise()
+    if vise:
+        lignes += ["", "## Ce que je vise", vise]
+    lignes += ["", "## Offres"]
     for n, o in enumerate(offres, 1):
         distance = f"{o['distance_km']} km" if o["distance_km"] is not None else "distance ?"
         lignes += ["", f"{n} | {o['titre']} | {o['entreprise']} | {o['ville']} | {distance} | {o['contrat']}",
@@ -56,6 +60,17 @@ def preparer_jugement(memoire: Memoire | None = None, reglages: Reglages | None 
     lot.write_text("\n".join(lignes) + "\n", encoding="utf-8")
     correspondance.write_text(json.dumps({n: o["id"] for n, o in enumerate(offres, 1)}), encoding="utf-8")
     return lot, len(offres)
+
+
+def _ce_que_je_vise() -> str:
+    """Domaines de la dernière recherche + extrait des documents « objectif » (quelques dizaines de tokens)."""
+    from app.documents import objectifs
+    from app.recherche import charger_parametres
+
+    parametres = charger_parametres()
+    morceaux = [f"Domaines : {', '.join(parametres.domaines)}."] if parametres and parametres.domaines else []
+    extrait = objectifs()
+    return " ".join(morceaux + ([extrait] if extrait else []))
 
 
 @dataclass

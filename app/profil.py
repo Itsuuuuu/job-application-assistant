@@ -97,8 +97,8 @@ class Profil(Souple):
     hobbies: list[str] = []
 
 
-def charger_profil(chemin: Path = CHEMIN_PROFIL) -> Profil:
-    donnees = yaml.safe_load(Path(chemin).read_text(encoding="utf-8"))
+def charger_profil(chemin: Path | None = None) -> Profil:
+    donnees = yaml.safe_load(Path(chemin or CHEMIN_PROFIL).read_text(encoding="utf-8"))
     donnees["competences"].pop("source", None)  # une source n'est pas une compétence
     return Profil.model_validate(donnees)
 

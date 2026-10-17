@@ -7,7 +7,10 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-from app.dossier import RACINE_CANDIDATURES, preparer_candidature_spontanee, preparer_dossier
+import yaml
+
+from app import dossier as _dossier
+from app.dossier import preparer_candidature_spontanee, preparer_dossier
 from app.memoire import Memoire
 from app.reglages import Reglages, charger_reglages
 
@@ -23,7 +26,8 @@ def a_trier(memoire: Memoire | None = None) -> list[dict]:
     ).fetchall()
     return [{
         "id": o["id"], "titre": o["titre"], "entreprise": o["entreprise"], "ville": o["ville"],
-        "distance_km": o["distance_km"], "resume": o["description_courte"][:300], "score": o["score"],
+        "distance_km": o["distance_km"], "contrat": o["contrat"], "resume": o["description_courte"][:300],
+        "score": o["score"],
         "raison": o["raison"], "lien": o["url"], "statut": o["statut"],
     } for o in lignes]
 
@@ -65,10 +69,11 @@ def decider(id_: str, decision: str, memoire: Memoire | None = None, **options) 
 
 
 def creer_dossiers_gardes(memoire: Memoire | None = None, reglages: Reglages | None = None,
-                          racine: Path = RACINE_CANDIDATURES, **options) -> list[str]:
+                          racine: Path | None = None, **options) -> list[str]:
     """Crée les dossiers des offres et entreprises gardées qui n'en ont pas encore, dans la limite du jour."""
     memoire = memoire or Memoire()
     reglages = reglages or charger_reglages()
+    racine = Path(racine or _dossier.RACINE_CANDIDATURES)
     messages = []
     for categorie, table in (("offre", "offres"), ("entreprise", "entreprises")):
         for ligne in memoire.connexion.execute(f"SELECT * FROM {table} WHERE statut = 'gardee' AND dossier IS NULL"):
@@ -88,6 +93,10 @@ def creer_dossiers_gardes(memoire: Memoire | None = None, reglages: Reglages | N
             else:
                 dossier = preparer_candidature_spontanee(ligne["id"], racine=Path(racine) / "spontanees",
                                                          memoire=memoire, **options)
+            infos = yaml.safe_load((dossier / "infos.yaml").read_text(encoding="utf-8"))
+            contrat = ligne["contrat"] if categorie == "offre" else "alternance"
+            (dossier / "infos.yaml").write_text(yaml.safe_dump(infos | {"contrat": contrat, "id_source": ligne["id"]},
+                                                               allow_unicode=True, sort_keys=False), encoding="utf-8")
             memoire.modifier(categorie, ligne["id"], dossier=str(dossier))
             memoire.noter("dossiers_crees", 1)
             messages.append(f"Dossier créé : {dossier.name}")

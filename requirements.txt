@@ -1,7 +1,8 @@
 pydantic
 pyyaml
 requests
+flask
+pypdf
 reportlab
 # tests
 pytest
-pypdf

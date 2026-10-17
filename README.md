@@ -23,6 +23,16 @@ logiciel_cv/
         └── mail.txt               brouillon modifiable (À, Objet, Pièces jointes, texte) : rien n'est envoyé
 ```
 
+## Interface graphique
+
+```bash
+.venv/bin/python -m app serveur        # ouvre http://127.0.0.1:8000 dans le navigateur
+```
+
+L'interface (`interface/index.html` + `interface/api.js`, conçue avec Claude Design) appelle le serveur local
+`app/serveur.py`. Les routes sont décrites dans `interface/API_attendue_par_l_interface.md`.
+Le serveur n'écoute que ce Mac (127.0.0.1), refuse les requêtes venant d'autres sites, et n'envoie jamais rien.
+
 ## Installation et commandes
 
 ```bash

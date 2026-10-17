@@ -4,7 +4,8 @@ from pathlib import Path
 
 import yaml
 
-from app.dossier import CONSIGNE, RACINE_CANDIDATURES
+from app import dossier as _dossier
+from app.dossier import CONSIGNE
 from app.profil import RACINE
 
 # Statuts que tu choisis. « modifié », « à générer »... sont calculés à partir des fichiers.
@@ -32,17 +33,19 @@ def statut(dossier: Path) -> str:
         return "attente_claude"
     if not (dossier / "cv.pdf").exists():
         return "a_generer"
+    if infos.get("modifie"):
+        return "modifie"
     genere_le = infos.get("genere_le", 0)
     modifies = [f for f in ("lettre.md", "mail.txt") if (dossier / f).exists() and (dossier / f).stat().st_mtime > genere_le + 1]
     return "modifie" if modifies else "a_relire"
 
 
-def tous_les_dossiers(racine: Path = RACINE_CANDIDATURES) -> list[Path]:
-    racine = Path(racine)
+def tous_les_dossiers(racine: Path | None = None) -> list[Path]:
+    racine = Path(racine or _dossier.RACINE_CANDIDATURES)
     return sorted({p.parent for p in racine.glob("*/infos.yaml")} | {p.parent for p in racine.glob("spontanees/*/infos.yaml")})
 
 
-def lister_dossiers(racine: Path = RACINE_CANDIDATURES) -> list[dict]:
+def lister_dossiers(racine: Path | None = None) -> list[dict]:
     """Pour la liste de gauche de l'écran de validation."""
     resultat = []
     for dossier in tous_les_dossiers(racine):
@@ -64,12 +67,12 @@ def marquer(dossier: Path, nouveau: str) -> None:
     chemin.write_text(yaml.safe_dump(infos, allow_unicode=True, sort_keys=False), encoding="utf-8")
 
 
-def dossiers_en_attente(racine: Path = RACINE_CANDIDATURES) -> list[Path]:
+def dossiers_en_attente(racine: Path | None = None) -> list[Path]:
     """Dossiers créés par le tri qui attendent la rédaction par Claude (pas encore de contenu.yaml)."""
     return [d for d in tous_les_dossiers(racine) if statut(d) == "attente_claude"]
 
 
-def consigne_dossiers_en_attente(racine: Path = RACINE_CANDIDATURES) -> str:
+def consigne_dossiers_en_attente(racine: Path | None = None) -> str:
     """La phrase à dire à Claude Code pour « traite mes offres gardées » (Mode A)."""
     attente = dossiers_en_attente(racine)
     if not attente:

@@ -15,6 +15,11 @@ def parametres_isoles(tmp_path, monkeypatch):
     monkeypatch.setattr("app.recherche.CHEMIN_PARAMETRES", tmp_path / "donnees" / "recherche.yaml")
     monkeypatch.setattr("app.memoire.CHEMIN_BASE", tmp_path / "donnees" / "offres.db")
     monkeypatch.setattr("app.reglages.CHEMIN_REGLAGES", tmp_path / "donnees" / "reglages.yaml")
+    monkeypatch.setattr("app.ia.CHEMIN_IA", tmp_path / "donnees" / "ia.yaml")
+    monkeypatch.setattr("app.documents.DOSSIER_DOCUMENTS", tmp_path / "profil" / "documents")
+    monkeypatch.setattr("app.dossier.RACINE_CANDIDATURES", tmp_path / "candidatures")
+    monkeypatch.setattr("app.jugement.DONNEES", tmp_path / "donnees")
+    monkeypatch.setattr("app.profil.CHEMIN_PROFIL", Path(__file__).parent / "profil_test.yaml")
 
 
 @pytest.fixture

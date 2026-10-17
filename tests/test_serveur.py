@@ -1,0 +1,261 @@
+"""Le serveur de l'interface : chaque route décrite dans interface/API_attendue_par_l_interface.md. Sans réseau ni Claude."""
+
+import io
+import json
+from urllib.parse import unquote
+
+import pytest
+import yaml
+
+from app import sources
+from app.serveur import app
+from tests.test_recherche import FausseSource, offre
+from tests.test_spontanees import entreprise
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    resume = tmp_path / "resume_court.md"
+    resume.write_text("- Profil de test, junior.", encoding="utf-8")
+    monkeypatch.setattr("app.jugement.CHEMIN_RESUME", resume)
+    monkeypatch.setattr("app.villes._communes",
+                        lambda: [("Le Havre", "76", 166000, "le havre"), ("Le Mans", "72", 145000, "le mans"),
+                                 ("Saint-Lô", "50", 19000, "saint lo"), ("Havrincourt", "62", 300, "havrincourt")])
+    monkeypatch.setitem(sources.SOURCES, "la_bonne_alternance",
+                        FausseSource([offre(id_="1", titre="Admin réseau"), offre(id_="2", titre="Dev web")],
+                                     [entreprise()]))
+    monkeypatch.setattr("app.sources.geocoder", lambda ville: (49.4958, 0.1312))
+    return app.test_client()
+
+
+RECHERCHE = {"types_contrat": ["alternance"], "disponibilite": "dès janvier 2027", "domaines": ["Réseaux"],
+             "ville": "Le Havre", "rayon_km": 50, "mots_cles": "", "age_max_jours": 30, "romes": "M1810, M1805",
+             "niveau_diplome": "Bac+5"}
+
+
+def _ok(reponse, code=200):
+    assert reponse.status_code == code, reponse.get_json()
+    return reponse.get_json()
+
+
+def _jusqu_au_tri(client):
+    _ok(client.post("/api/recherche", json=RECHERCHE))
+    _ok(client.post("/api/jugement/preparer"))
+    jugement = [{"n": 1, "score": 15.5, "raison": "Réseau, junior", "niveau_requis": "junior"},
+                {"n": 2, "score": 6, "raison": "Développement web pur", "niveau_requis": "junior"}]
+    from app import jugement as module  # la fausse source n'a pas de vérification niveau 2 : aucun appel réseau
+
+    (module.DONNEES / "jugement.json").write_text(json.dumps(jugement), encoding="utf-8")
+    return _ok(client.post("/api/jugement/importer"))
+
+
+# --- Interface et sécurité ----------------------------------------------------------
+
+def test_page_servie(client):
+    reponse = client.get("/")
+    assert reponse.status_code == 200 and b"Assistant de candidature" in reponse.data
+    assert b"demo: false" in reponse.data
+
+
+def test_un_autre_site_ne_peut_rien_declencher(client):
+    assert client.post("/api/tri/annuler", headers={"Origin": "https://site-malveillant.example"}).status_code == 403
+    reponse = client.get("/api/reglages", headers={"Origin": "http://localhost:5500"})
+    assert reponse.headers["Access-Control-Allow-Origin"] == "http://localhost:5500"
+
+
+# --- Recherche ----------------------------------------------------------------------
+
+def test_recherche_sans_disponibilite_refusee(client):
+    assert _ok(client.get("/api/recherche"))["disponibilite"] == ""
+    erreur = _ok(client.post("/api/recherche", json=RECHERCHE | {"disponibilite": "  "}), 400)["erreur"]
+    assert "disponibilité" in erreur
+
+
+def test_recherche_complete(client):
+    bilan = _ok(client.post("/api/recherche", json=RECHERCHE))
+    assert bilan == {"vues": 2, "deja_connues": 0, "ecartees": 0, "nouvelles": 2, "entreprises": 1, "erreurs": []}
+    sauve = _ok(client.get("/api/recherche"))
+    assert sauve["romes"] == "M1810,M1805" and sauve["domaines"] == ["Réseaux"] and sauve["niveau_diplome"] == "Bac+5"
+
+
+def test_villes(client):
+    assert _ok(client.get("/api/villes?q=le")) == [{"nom": "Le Havre", "dep": "76"}, {"nom": "Le Mans", "dep": "72"}]
+    noms = [v["nom"] for v in _ok(client.get("/api/villes?q=havr"))]
+    assert noms == ["Havrincourt", "Le Havre"]  # d'abord « commence par », puis « un mot commence par »
+    assert _ok(client.get("/api/villes?q=saint lo")) == []  # nom déjà exact : rien à proposer
+    assert _ok(client.get("/api/villes?q=LÔ")) == [{"nom": "Saint-Lô", "dep": "50"}]
+
+
+# --- Jugement, écartées, tri ------------------------------------------------------------
+
+def test_jugement_puis_ecartees_et_reprise(client):
+    assert _ok(client.post("/api/jugement/importer"), 400)["erreur"].startswith("Claude n'a pas encore")
+    bilan = _jusqu_au_tri(client)
+    assert bilan == {"retenues": 1, "ecartees": 1, "fermees": 0, "oubliees": 0, "erreurs": []}
+    ecartees = _ok(client.get("/api/ecartees"))
+    assert [e["raison"] for e in ecartees] == ["Développement web pur"]
+    _ok(client.post(f"/api/ecartees/{ecartees[0]['id']}/reprendre"))
+    assert len(_ok(client.get("/api/tri/offres"))) == 2
+
+
+def test_tri_garder_annuler(client):
+    _jusqu_au_tri(client)
+    offre_ = _ok(client.get("/api/tri/offres"))[0]
+    assert offre_["score"] == 15.5 and offre_["contrat"] == "alternance"
+    assert _ok(client.get("/api/tri/entreprises"))[0]["nom"] == "L'AUTRE INFORMATIQUE"
+    messages = _ok(client.post("/api/tri/decision", json={"id": offre_["id"], "decision": "garder"}))["messages"]
+    assert messages[0].startswith("Dossier créé")
+    dossiers = _ok(client.get("/api/dossiers"))
+    assert [d["statut"] for d in dossiers] == ["attente_claude"] and dossiers[0]["type"] == "offre"
+    assert _ok(client.get("/api/dossiers/consigne"))["nombre"] == 1
+    _ok(client.post("/api/tri/annuler"))
+    assert _ok(client.get("/api/dossiers")) == []
+    assert _ok(client.post("/api/tri/annuler"), 400)["erreur"] == "Rien à annuler."
+
+
+# --- Dossiers ----------------------------------------------------------------------
+
+@pytest.fixture
+def dossier_id(client, contenu):
+    _jusqu_au_tri(client)
+    offre_ = _ok(client.get("/api/tri/offres"))[0]
+    _ok(client.post("/api/tri/decision", json={"id": offre_["id"], "decision": "garder"}))
+    id_ = _ok(client.get("/api/dossiers"))[0]["id"]
+    from app import dossier
+
+    (dossier.RACINE_CANDIDATURES / id_ / "contenu.yaml").write_text(
+        yaml.safe_dump(contenu.model_dump(), allow_unicode=True), encoding="utf-8")
+    return id_
+
+
+def test_detail_et_generation_partielle(client, dossier_id):
+    detail = _ok(client.get(f"/api/dossiers/{dossier_id}"))
+    assert detail["statut"] == "a_generer" and detail["cv_url"] is None and detail["lettre"] == ""
+    resultat = _ok(client.post(f"/api/dossiers/{dossier_id}/generer", json={"elements": ["cv"]}))
+    assert resultat["fichiers"] == ["cv.pdf", "fiche.md"]
+    assert resultat["avertissements"][0] == "1 écart(s) avec ton profil à relire"
+    detail = _ok(client.get(f"/api/dossiers/{dossier_id}"))
+    assert detail["cv_url"].endswith(f"/fichiers/{dossier_id}/cv.pdf") and detail["cv_ats_url"] is None
+    assert detail["fiche_markdown"].startswith("## Poste\n\n- **Entreprise** :") and "Écarts" not in detail["fiche_markdown"]
+    assert detail["ecarts"] == ["Anglais courant demandé"]
+    assert client.get(f"/fichiers/{dossier_id}/cv.pdf").data[:4] == b"%PDF"
+    assert client.get(f"/fichiers/{dossier_id}/contenu.yaml").status_code == 404
+
+
+def test_modifier_lettre_et_mail(client, dossier_id):
+    _ok(client.post(f"/api/dossiers/{dossier_id}/generer"))
+    assert _ok(client.get(f"/api/dossiers/{dossier_id}"))["statut"] == "a_relire"
+    _ok(client.put(f"/api/dossiers/{dossier_id}/lettre", json={"texte": "Lettre relue."}))
+    detail = _ok(client.get(f"/api/dossiers/{dossier_id}"))
+    assert detail["statut"] == "modifie" and detail["lettre"] == "Lettre relue.\n"
+    _ok(client.put(f"/api/dossiers/{dossier_id}/mail",
+                   json={"destinataire": "rh@exemple.fr", "objet": "Candidature", "corps": "Bonjour,\nMerci."}))
+    assert _ok(client.get(f"/api/dossiers/{dossier_id}"))["mail"]["destinataire"] == "rh@exemple.fr"
+    lien = _ok(client.get(f"/api/dossiers/{dossier_id}/mailto"))["lien"]
+    assert lien.startswith("mailto:rh@exemple.fr?subject=Candidature") and unquote(lien).endswith("Bonjour,\nMerci.")
+
+
+def test_envoye_ajoute_au_suivi_une_seule_fois(client, dossier_id):
+    _ok(client.post(f"/api/dossiers/{dossier_id}/statut", json={"statut": "envoye"}))
+    _ok(client.post(f"/api/dossiers/{dossier_id}/statut", json={"statut": "envoye"}))
+    suivi = _ok(client.get("/api/suivi"))
+    assert len(suivi) == 1 and suivi[0]["etat"] == "envoyee" and suivi[0]["contrat"] == "alternance"
+    assert _ok(client.post(f"/api/dossiers/{dossier_id}/statut", json={"statut": "expedie"}), 400)
+
+
+def test_redaction_automatique(client, dossier_id, contenu, monkeypatch):
+    from app import dossier
+
+    (dossier.RACINE_CANDIDATURES / dossier_id / "contenu.yaml").unlink()
+    reponse = "```yaml\n" + yaml.safe_dump(contenu.model_dump(), allow_unicode=True) + "```"
+    monkeypatch.setattr("app.redaction.lancer_claude", lambda consigne, modele: (reponse, {"entree": 900, "sortie": 400}))
+    assert _ok(client.post("/api/dossiers/rediger")) == {"ok": True, "nombre": 1, "erreurs": []}
+    assert _ok(client.get("/api/dossiers"))[0]["statut"] == "a_relire"
+
+
+def test_redaction_automatique_refuse_un_identifiant_invente(client, dossier_id, contenu, monkeypatch):
+    from app import dossier
+
+    (dossier.RACINE_CANDIDATURES / dossier_id / "contenu.yaml").unlink()
+    faux = contenu.model_dump() | {"projets": ["projet_invente"]}
+    monkeypatch.setattr("app.redaction.lancer_claude", lambda c, modele: (yaml.safe_dump(faux), {"entree": 1, "sortie": 1}))
+    assert "absents du profil" in _ok(client.post("/api/dossiers/rediger"), 400)["erreur"]
+    assert _ok(client.get("/api/dossiers"))[0]["statut"] == "attente_claude"
+
+
+# --- Offre ajoutée à la main ----------------------------------------------------------
+
+def test_offre_manuelle_par_fichier(client):
+    texte = "Stage administrateur réseau chez Exemple SA au Havre. " * 5
+    reponse = _ok(client.post("/api/offre-manuelle", content_type="multipart/form-data",
+                              data={"fichier": (io.BytesIO(texte.encode()), "stage_reseau.txt")}))
+    assert "Traite le dossier" in reponse["consigne"]
+    dossier = _ok(client.get("/api/dossiers"))[0]
+    assert dossier["id"] == reponse["dossier"] and dossier["statut"] == "attente_claude"
+
+
+def test_offre_manuelle_refuse_linkedin_et_formats_inconnus(client):
+    assert "LinkedIn" in _ok(client.post("/api/offre-manuelle", json={"lien": "https://www.linkedin.com/jobs/1"}), 400)["erreur"]
+    erreur = _ok(client.post("/api/offre-manuelle", content_type="multipart/form-data",
+                             data={"fichier": (io.BytesIO(b"x"), "offre.exe")}), 400)["erreur"]
+    assert "Format non pris en charge" in erreur
+    assert _ok(client.post("/api/offre-manuelle", json={}), 400)["erreur"] == "Donne un lien ou un fichier."
+
+
+# --- Suivi, réglages, bilan, documents, IA ------------------------------------------------
+
+def test_suivi_crud(client):
+    cree = _ok(client.post("/api/suivi", json={"entreprise": "Havre Cloud", "poste": "Stage DevOps",
+                                              "date_envoi": "2026-10-12", "contrat": "stage", "type": "offre"}))
+    assert cree["etat"] == "envoyee" and cree["reponse"] == "aucune"
+    maj = _ok(client.put(f"/api/suivi/{cree['id']}", json={"etat": "entretien", "reponse": "positive"}))
+    assert (maj["etat"], maj["reponse"]) == ("entretien", "positive")
+    _ok(client.delete(f"/api/suivi/{cree['id']}"))
+    assert _ok(client.get("/api/suivi")) == []
+
+
+def test_reglages_sur_20(client):
+    assert _ok(client.get("/api/reglages")) == {"seuil": 12, "max_jugees_par_jour": 50, "max_dossiers_par_jour": 5}
+    assert _ok(client.put("/api/reglages", json={"seuil": 13.5, "max_jugees_par_jour": 20, "max_dossiers_par_jour": 3}))["seuil"] == 13.5
+    assert _ok(client.put("/api/reglages", json={"seuil": 25, "max_jugees_par_jour": 20, "max_dossiers_par_jour": 3}), 400)
+
+
+def test_bilan(client):
+    _jusqu_au_tri(client)
+    assert _ok(client.get("/api/bilan")) == {"jugees": 2, "retenues": 1, "ecartees_claude": 1, "gardees": 0,
+                                             "dossiers_crees": 0, "dossiers_generes": 0}
+
+
+def test_documents_et_objectifs_dans_le_jugement(client):
+    texte = "Je vise l'administration réseau et la cybersécurité, en alternance, près du Havre. " * 2
+    _ok(client.post("/api/documents", content_type="multipart/form-data",
+                    data={"categorie": "objectif", "fichiers": [(io.BytesIO(texte.encode()), "Ce_que_je_vise.txt")]}))
+    document = _ok(client.get("/api/documents"))[0]
+    assert document["categorie"] == "objectif" and document["utilise"] is True and document["taille"] == len(texte.encode())
+    _ok(client.post("/api/recherche", json=RECHERCHE))
+    _ok(client.post("/api/jugement/preparer"))
+    from app import jugement
+
+    lot = (jugement.DONNEES / "lot_a_juger.md").read_text(encoding="utf-8")
+    assert "## Ce que je vise" in lot and "Domaines : Réseaux." in lot and "cybersécurité" in lot
+    _ok(client.put(f"/api/documents/{document['id']}", json={"utilise": False}))
+    _ok(client.delete(f"/api/documents/{document['id']}"))
+    assert _ok(client.get("/api/documents")) == []
+
+
+def test_ia_mode_manuel(client, monkeypatch):
+    monkeypatch.setattr("app.ia.cle_definie", lambda fournisseur: False)  # pas d'accès au vrai Trousseau
+    assert _ok(client.get("/api/ia")) == {"fournisseur": "claude_code", "modele": "", "url_base": "", "mode": "api",
+                                          "cle_definie": False}
+    assert _ok(client.put("/api/ia", json={"fournisseur": "claude_code", "mode": "manuel"}))["mode"] == "manuel"
+    assert _ok(client.post("/api/ia/tester"))["message"] == "Mode copier-coller : rien à tester ici."
+    assert "automatique" in _ok(client.post("/api/dossiers/rediger"), 400)["erreur"]
+
+
+def test_ia_cle_jamais_renvoyee(client, monkeypatch):
+    cles = {}
+    monkeypatch.setattr("app.serveur.enregistrer_cle", lambda f, c: cles.update({f: c}))
+    monkeypatch.setattr("app.ia.cle_definie", lambda f: f in cles)
+    etat = _ok(client.put("/api/ia", json={"fournisseur": "mistral", "mode": "api", "cle_api": "secret-123"}))
+    assert etat["cle_definie"] is True and "secret-123" not in json.dumps(etat) and cles == {"mistral": "secret-123"}
+    assert "pas encore branché" in _ok(client.post("/api/ia/tester"), 400)["erreur"]

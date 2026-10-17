@@ -1,0 +1,79 @@
+"""Rédaction automatique (Claude Code en mode « api ») : le programme fait lui-même ce que tu fais en Mode A.
+
+Pour chaque dossier en attente : la consigne, offre.txt et les extraits du profil sont envoyés à `claude -p`
+(sans aucun outil : Claude ne lit ni n'écrit rien sur ton disque), sa réponse YAML est vérifiée exactement
+comme en Mode A (identifiants du profil, format), puis les documents sont générés. Rien n'est envoyé.
+"""
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+from pydantic import ValidationError
+
+from app.cv import Contenu, construire_cv
+from app.dossier import generer_documents
+from app.ia import ErreurIA, charger_ia, lancer_claude
+from app.memoire import Memoire
+from app.profil import RACINE, Profil, charger_profil
+from app.validation import dossiers_en_attente
+
+CONSIGNE = RACINE / "app" / "consigne_redaction.md"
+MODELE_REDACTION = "sonnet"  # CLAUDE.md : le modèle léger pour juger, un modèle plus capable pour rédiger
+
+
+def consigne_automatique(dossier: Path) -> str:
+    """Tout le nécessaire en un seul message : consigne + offre + extraits ciblés (jamais le profil entier)."""
+    lire = lambda nom: (dossier / nom).read_text(encoding="utf-8")  # noqa: E731
+    return (f"{CONSIGNE.read_text(encoding='utf-8')}\n\n"
+            "Ici, tu n'as accès à aucun fichier : les deux fichiers sont recopiés ci-dessous. "
+            "Réponds UNIQUEMENT par le contenu YAML de contenu.yaml, sans bloc de code ni texte autour.\n\n"
+            f"=== offre.txt ===\n{lire('offre.txt')}\n\n=== extraits_profil.yaml ===\n{lire('extraits_profil.yaml')}")
+
+
+def lire_reponse(texte: str, profil: Profil, poste: str) -> Contenu:
+    """La réponse de Claude -> Contenu vérifié. Lève ValueError avec un message lisible si elle est invalide."""
+    texte = re.sub(r"^```(?:ya?ml)?\s*|\s*```$", "", texte.strip())
+    try:
+        contenu = Contenu.model_validate(yaml.safe_load(texte))
+    except (yaml.YAMLError, ValidationError, TypeError) as e:
+        raise ValueError(f"Réponse de Claude illisible : {str(e).splitlines()[0][:200]}") from e
+    construire_cv(profil, contenu, poste)  # refuse tout identifiant absent du profil (règle n°1)
+    return contenu
+
+
+@dataclass
+class BilanRedaction:
+    rediges: list[str] = field(default_factory=list)
+    erreurs: list[str] = field(default_factory=list)
+
+
+def rediger_tous(racine: Path | None = None, profil: Profil | None = None, memoire: Memoire | None = None,
+                 lancer=None) -> BilanRedaction:
+    """Rédige tous les dossiers en attente, un appel par dossier. S'arrête proprement si la limite d'usage est atteinte."""
+    profil = profil or charger_profil()
+    memoire = memoire or Memoire()
+    lancer = lancer or lancer_claude
+    modele = charger_ia().modele or MODELE_REDACTION
+    bilan = BilanRedaction()
+    for dossier in dossiers_en_attente(racine):
+        poste = yaml.safe_load((dossier / "infos.yaml").read_text(encoding="utf-8"))["poste"]
+        try:
+            reponse, consommation = lancer(consigne_automatique(dossier), modele=modele)
+            contenu = lire_reponse(reponse, profil, poste)
+        except ErreurIA as e:
+            bilan.erreurs.append(str(e))
+            if "Limite" in str(e) or "connecté" in str(e) or "introuvable" in str(e):
+                break  # inutile d'insister sur les dossiers suivants
+            continue
+        except ValueError as e:
+            bilan.erreurs.append(f"{dossier.name} : {e}")
+            continue
+        (dossier / "contenu.yaml").write_text(
+            yaml.safe_dump(contenu.model_dump(exclude_none=True), allow_unicode=True, sort_keys=False, width=120),
+            encoding="utf-8")
+        generer_documents(dossier, profil=profil)
+        memoire.noter("tokens_redaction", consommation["entree"] + consommation["sortie"])
+        bilan.rediges.append(dossier.name)
+    return bilan

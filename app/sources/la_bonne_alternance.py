@@ -80,8 +80,8 @@ def chercher(parametres, lat: float, lon: float) -> tuple[list[Offre], list[Entr
     if "alternance" not in parametres.types_contrat:
         return [], []
     params = {"latitude": lat, "longitude": lon, "radius": min(parametres.rayon_km, 200), "romes": parametres.romes}
-    if parametres.niveau_diplome:
-        params["target_diploma_level"] = parametres.niveau_diplome
+    if parametres.niveau_lba:
+        params["target_diploma_level"] = parametres.niveau_lba
     try:
         reponse = requests.get(
             URL, params=params, headers={"Authorization": f"Bearer {cle_api('LBA_API_KEY')}"}, timeout=30
