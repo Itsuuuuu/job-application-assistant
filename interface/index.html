@@ -1212,19 +1212,16 @@ input[type=range]{accent-color:var(--btn)}
       
     </button>
     <div style="flex:1 1 auto; min-height:24px"></div>
-    <div class="usagebox" aria-label="Utilisation de ton abonnement Claude">
-      <div class="ub-t">Abonnement Claude</div>
-      <sc-if value="{{usageConnu}}" hint-placeholder-val="{{ true }}">
-        <div class="ub-row"><span>Session (5 h)</span><b>{{usageSessionTxt}}</b></div>
-        <progress class="{{usageSessionCls}}" value="{{usageSessionPct}}" max="100"></progress>
-        <div class="ub-row"><span>Semaine</span><b>{{usageSemaineTxt}}</b></div>
-        <progress class="{{usageSemaineCls}}" value="{{usageSemainePct}}" max="100"></progress>
-        <div class="ub-s">{{usageInfo}}</div>
+    <div class="usagebox" aria-label="Consommation de l'IA">
+      <div class="ub-t">{{usageTitre}}</div>
+      <sc-for list="{{usageJauges}}" as="j" hint-placeholder-count="2">
+        <div class="ub-row"><span>{{j.libelle}}</span><b>{{j.texte}}</b></div>
+        <progress class="{{j.cls}}" value="{{j.pct}}" max="100"></progress>
+      </sc-for>
+      <sc-for list="{{usageLignes}}" as="l" hint-placeholder-count="2"><div class="ub-s">{{l}}</div></sc-for>
+      <sc-if value="{{usageActualisable}}" hint-placeholder-val="{{ true }}">
+        <button class="ub-btn" onClick="{{actualiserUsage}}" disabled="{{usageBusy}}">{{usageBtn}}</button>
       </sc-if>
-      <sc-if value="{{usageInconnu}}" hint-placeholder-val="{{ false }}">
-        <div class="ub-s">Pas encore mesuré : la jauge se remplit à la première rédaction, ou avec « Mettre à jour ».</div>
-      </sc-if>
-      <button class="ub-btn" onClick="{{actualiserUsage}}" disabled="{{usageBusy}}">{{usageBtn}}</button>
     </div>
     <button class="nav {{nav.reglages}}" onClick="{{go.reglages}}">
       <span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.9"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z" transform="translate(1.8 1.8) scale(.85)"/></svg></span>
@@ -2388,13 +2385,13 @@ class Component extends DCLogic {
     const heure = (iso) => { if (!iso) return ''; const d = new Date(iso); return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h '); };
     const jour = (iso) => (iso ? new Date(iso).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : '');
     const cout = (e) => (e && e.tokens ? 'Coût estimé : ~' + nb(e.tokens) + ' tokens' + (e.pct_session != null ? ' (≈ ' + String(e.pct_session).replace('.', ',') + ' % de ta session)' : '') : '');
-    const connu = u.session_pct != null;
+    /* Carte générique : le serveur dit quoi afficher selon l'IA choisie (titre, jauges éventuelles, lignes). */
+    const c = u.carte || { titre: 'Consommation de l\'IA', jauges: [], lignes: ['Chargement…'], actualiser: null };
     return {
-      usageConnu: connu, usageInconnu: !connu,
-      usageSessionPct: u.session_pct || 0, usageSessionTxt: (u.session_pct || 0) + ' %', usageSessionCls: (u.session_pct || 0) >= 80 ? 'haut' : '',
-      usageSemainePct: u.semaine_pct || 0, usageSemaineTxt: (u.semaine_pct || 0) + ' %', usageSemaineCls: (u.semaine_pct || 0) >= 80 ? 'haut' : '',
-      usageInfo: connu ? (u.limite_atteinte ? 'Limite atteinte. ' : '') + 'Session : repart à zéro à ' + heure(u.session_fin) + '. Semaine : ' + jour(u.semaine_fin) + '. Mesuré à ' + heure(u.mesure_le) + '.' : '',
-      usageBusy: !!s.usageBusy, usageBtn: s.usageBusy ? 'Mesure en cours…' : 'Mettre à jour (≈ 400 tokens)',
+      usageTitre: c.titre,
+      usageJauges: (c.jauges || []).map((j) => ({ libelle: j.libelle, pct: j.pct, texte: j.pct + ' %', cls: j.alerte ? 'haut' : '' })),
+      usageLignes: c.lignes || [], usageActualisable: !!c.actualiser,
+      usageBusy: !!s.usageBusy, usageBtn: s.usageBusy ? 'Mesure en cours…' : (c.actualiser || ''),
       actualiserUsage: () => this.actualiserUsage(),
       coutRedaction: cout(est.redaction), coutJugement: cout(est.jugement)
     };
@@ -2420,7 +2417,7 @@ class Component extends DCLogic {
     delete body.cle_definie;
     if (this.state.iaKey) body.cle_api = this.state.iaKey;
     const r = await this.safe(() => API.ia.put(body));
-    if (r) { this.setState({ ia: r, iaKey: '' }); this.say('Connexion enregistrée'); }
+    if (r) { this.setState({ ia: r, iaKey: '' }); this.say('Connexion enregistrée'); this.refreshUsage(); }
   }
   async testIa() {
     this.setState({ iaTest: 'Test en cours…' });
@@ -2432,6 +2429,7 @@ class Component extends DCLogic {
       this.setState({ ia: saved, iaKey: '' });
       const r = await API.ia.tester();
       this.setState({ iaTest: (r && r.message) || 'Connexion réussie.' });
+      this.refreshUsage();
     } catch (e) { this.setState({ iaTest: (e && e.message) || 'Le test a échoué.' }); }
   }
   extraVals(s) {

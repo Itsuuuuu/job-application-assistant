@@ -4,24 +4,20 @@ Ces ajouts existent déjà dans l'export actuel (`index.html` et `api.js`), mais
 Merci de les intégrer au design source pour qu'ils ne disparaissent pas au prochain export.
 Garde le style actuel : épuré, façon macOS, tons pastel, aucune décoration en plus.
 
-## 1. Carte « Abonnement Claude » dans la barre latérale
+## 1. Carte de consommation de l'IA dans la barre latérale (générique, pour toutes les IA)
 
 **Où :** en bas de la barre latérale, juste au-dessus de « Réglages », après l'espace flexible.
 
-**Contenu :**
-- titre « Abonnement Claude » (petit, en gras) ;
-- ligne « Session (5 h) » avec le pourcentage aligné à droite, puis une fine jauge (6 px de haut, coins arrondis) ;
-- ligne « Semaine » avec son pourcentage, puis une seconde jauge ;
-- la jauge passe en ambre doux quand elle atteint 80 % ou plus ;
-- en petit gris : « Session : repart à zéro à 16 h 50. Semaine : jeudi 22 octobre. Mesuré à 12 h 45. »
-  (préfixer « Limite atteinte. » si `limite_atteinte` est vrai) ;
-- un bouton texte discret « Mettre à jour (≈ 400 tokens) », qui devient « Mesure en cours… » pendant l'appel ;
-- tant qu'aucune mesure n'existe (pas de `session_pct`), afficher à la place des jauges :
-  « Pas encore mesuré : la jauge se remplit à la première rédaction, ou avec « Mettre à jour ». »
+**Tout vient de `carte` dans `GET /api/usage`** : la carte ne connaît aucune IA en particulier.
+- titre : `carte.titre` (petit, en gras), par exemple « Abonnement Claude », « API Mistral », « Ollama (sur ton Mac) » ;
+- pour chaque élément de `carte.jauges` : une ligne `libelle` avec `pct` + « % » aligné à droite, puis une fine jauge
+  (6 px de haut, coins arrondis), qui passe en ambre doux si `alerte` est vrai ;
+- chaque texte de `carte.lignes`, en petit gris, l'un sous l'autre ;
+- si `carte.actualiser` n'est pas `null` : un bouton texte discret avec ce libellé (ex. « Mettre à jour (≈ 400 tokens) »),
+  qui devient « Mesure en cours… » pendant l'appel `POST /api/usage/actualiser`, puis on relit `GET /api/usage`.
 
-**Données :**
-- `GET /api/usage` au chargement, puis après chaque rédaction, chaque tri et chaque rafraîchissement des dossiers ;
-- `POST /api/usage/actualiser` au clic sur « Mettre à jour », puis relire `GET /api/usage`.
+**Quand recharger :** au chargement, après chaque rédaction, chaque tri, chaque rafraîchissement des dossiers,
+et après l'enregistrement ou le test de la connexion à l'IA (la carte change avec l'IA choisie).
 
 ## 2. Coût estimé avant de lancer Claude
 
@@ -38,13 +34,18 @@ Garde le style actuel : épuré, façon macOS, tons pastel, aucune décoration e
 
 ```json
 GET /api/usage
-{ "session_pct": 43, "session_fin": "2026-10-17T16:50", "semaine_pct": 28, "semaine_fin": "2026-10-22T14:00",
+{ "carte": { "titre": "Abonnement Claude",
+             "jauges": [ { "libelle": "Session (5 h)", "pct": 49, "alerte": false }, { "libelle": "Semaine", "pct": 29, "alerte": false } ],
+             "lignes": [ "Session : repart à zéro à 16 h 50. Semaine : jeudi 22 octobre. Mesuré à 12 h 49.",
+                         "Utilisés par l'assistant : 18 200 tokens aujourd'hui, 41 500 ce mois-ci." ],
+             "actualiser": "Mettre à jour (≈ 400 tokens)", "limite_atteinte": false },
+  "session_pct": 43, "session_fin": "2026-10-17T16:50", "semaine_pct": 28, "semaine_fin": "2026-10-22T14:00",
   "limite_atteinte": false, "mesure_le": "2026-10-17T12:45",
   "estimation": {
     "redaction": { "dossiers": 2, "tokens": 9800, "pct_session": 1.9, "base": "moyenne de 3 rédaction(s) mesurée(s)" },
     "jugement":  { "offres": 5, "tokens": 2100, "pct_session": 0.4 } } }
 
-POST /api/usage/actualiser  → même forme, sans "estimation"
+POST /api/usage/actualiser  → même forme (avec "carte"), sans "estimation"
 ```
 
 Dans `api.js`, ajouter à `window.API` :

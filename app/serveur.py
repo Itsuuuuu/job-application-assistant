@@ -363,7 +363,9 @@ def usage_get():
     """% réel de ton abonnement (dernière mesure) et coût estimé des prochaines actions. Aucun appel à Claude."""
     from app import redaction, usage
 
-    return jsonify(usage.lire() | {"estimation": {"redaction": redaction.estimer(), "jugement": _jugement.estimer()}})
+    config = charger_ia()
+    return jsonify(usage.lire() | {"carte": usage.carte(config.fournisseur, config.mode),
+                                   "estimation": {"redaction": redaction.estimer(), "jugement": _jugement.estimer()}})
 
 
 @app.post("/api/usage/actualiser")
@@ -372,8 +374,11 @@ def usage_actualiser():
     from app import usage
     from app.ia import lancer_claude
 
+    config = charger_ia()
+    if config.fournisseur != "claude_code" or config.mode != "api":
+        raise ValueError("Rien à mesurer ici pour ce fournisseur : sa consommation se suit sur son propre site.")
     lancer_claude("Réponds uniquement par : OK", modele="haiku", delai=120)
-    return jsonify(usage.lire())
+    return jsonify(usage.lire() | {"carte": usage.carte(config.fournisseur, config.mode)})
 
 
 @app.get("/api/documents")

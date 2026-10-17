@@ -301,7 +301,13 @@
     if (path === '/api/bilan') return clone(db.stats);
     if (path === '/api/usage' || path === '/api/usage/actualiser') {
       const n = db.dossiers.filter((d) => d.statut === 'attente_claude').length;
-      return { session_pct: 43, session_fin: '2026-10-17T16:50', semaine_pct: 28, semaine_fin: '2026-10-22T14:00', limite_atteinte: false,
+      const claude = db.ia.fournisseur === 'claude_code' && db.ia.mode === 'api';
+      const carte = claude
+        ? { titre: 'Abonnement Claude', jauges: [{ libelle: 'Session (5 h)', pct: 43, alerte: false }, { libelle: 'Semaine', pct: 28, alerte: false }],
+            lignes: ['Session : repart à zéro à 16 h 50. Semaine : jeudi 22 octobre. Mesuré à 12 h 45.', 'Utilisés par l\'assistant : 18 200 tokens aujourd\'hui, 41 500 ce mois-ci.'],
+            actualiser: 'Mettre à jour (≈ 400 tokens)', limite_atteinte: false }
+        : { titre: 'Consommation de l\'IA', jauges: [], lignes: [db.ia.mode === 'manuel' ? 'Mode copier-coller : l\'assistant ne voit pas ta consommation.' : 'Facturation à l\'usage : pas de jauge d\'abonnement.', 'Utilisés par l\'assistant : 0 tokens aujourd\'hui, 0 ce mois-ci.'], actualiser: null, limite_atteinte: false };
+      return { carte, session_pct: 43, session_fin: '2026-10-17T16:50', semaine_pct: 28, semaine_fin: '2026-10-22T14:00', limite_atteinte: false,
         mesure_le: '2026-10-17T12:45', estimation: { redaction: { dossiers: n, tokens: n * 9800, pct_session: n ? +(n * 1.9).toFixed(1) : null },
           jugement: { offres: db.pendingJuge, tokens: db.pendingJuge * 420, pct_session: db.pendingJuge ? +(db.pendingJuge * 0.1).toFixed(1) : null } } };
     }

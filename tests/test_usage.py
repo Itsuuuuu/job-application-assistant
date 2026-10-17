@@ -50,3 +50,34 @@ def test_lancer_claude_lit_le_pourcentage_dans_le_flux(monkeypatch):
 
 def test_estimation_en_tokens():
     assert usage.estimer_tokens("x" * 3500, 100) == usage.SYSTEME_TOKENS + 1000 + 100
+
+
+def test_compteur_local_par_fournisseur():
+    from datetime import datetime
+
+    usage.compter("mistral", 1000, 200, quand=datetime(2026, 10, 17, 9))
+    usage.compter("mistral", 500, 100, quand=datetime(2026, 10, 3, 9))
+    usage.compter("claude_code", 9, 9, quand=datetime(2026, 10, 17, 9))
+    assert usage.tokens_utilises("mistral", datetime(2026, 10, 17, 20)) == (1200, 1800)
+
+
+def test_carte_claude_avec_jauges():
+    usage.enregistrer(info(0.49, 0.29))
+    c = usage.carte("claude_code", "api")
+    assert c["titre"] == "Abonnement Claude" and c["actualiser"]
+    assert [(j["libelle"], j["pct"]) for j in c["jauges"]] == [("Session (5 h)", 49), ("Semaine", 29)]
+    assert c["lignes"][0].startswith("Session : repart à zéro à ")
+
+
+def test_carte_claude_jamais_mesuree():
+    c = usage.carte("claude_code", "api")
+    assert c["jauges"] == [] and c["lignes"][0].startswith("Pas encore mesuré")
+
+
+def test_carte_autres_ia_sans_jauge_mais_avec_tokens():
+    usage.compter("openai", 300, 50)
+    c = usage.carte("openai", "api")
+    assert c["titre"] == "API OpenAI" and c["jauges"] == [] and c["actualiser"] is None
+    assert "Facturation à l'usage" in c["lignes"][0] and "350 tokens aujourd'hui" in c["lignes"][-1]
+    assert usage.carte("ollama", "api")["lignes"][0].startswith("Modèle sur ton Mac")
+    assert usage.carte("claude_code", "manuel")["lignes"][0].startswith("Mode copier-coller")

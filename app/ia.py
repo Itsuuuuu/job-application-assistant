@@ -150,6 +150,7 @@ def lancer_claude(consigne: str, modele: str = "", delai: int = 900, systeme: st
         + tokens.get("cache_creation_input_tokens", 0),
         "sortie": tokens.get("output_tokens", 0),
     }
+    usage.compter("claude_code", consommation["entree"], consommation["sortie"])
     if abonnement:  # % réel de ta session de 5 h et de ta semaine, gardé pour l'interface
         usage.enregistrer(abonnement, consommation["entree"] + consommation["sortie"])
     return texte.strip(), consommation
