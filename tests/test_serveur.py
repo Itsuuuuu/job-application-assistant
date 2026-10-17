@@ -304,3 +304,20 @@ def test_reponse_claude_lue_malgre_les_lignes_de_journal(monkeypatch):
     commande, options = appels[-1]
     assert "--system-prompt" in commande and "--strict-mcp-config" in commande and commande[commande.index("--tools") + 1] == ""
     assert "logiciel_cv" not in options["cwd"]  # dossier neutre : le CLAUDE.md du projet n'est pas chargé
+
+
+def test_usage_et_estimations(client, dossier_id, monkeypatch):
+    from app import dossier, usage
+
+    (dossier.RACINE_CANDIDATURES / dossier_id / "contenu.yaml").unlink()  # le dossier attend la rédaction
+    etat = _ok(client.get("/api/usage"))
+    assert etat["estimation"]["redaction"]["dossiers"] == 1 and etat["estimation"]["redaction"]["tokens"] > 4000
+    assert etat["estimation"]["redaction"]["pct_session"] is None  # rien mesuré encore
+    assert etat["estimation"]["jugement"] == {"offres": 0, "tokens": 0, "pct_session": None}
+
+    def fausse_question(consigne, modele, delai):
+        usage.enregistrer({"status": "allowed", "unifiedWindows": {"five_hour": {"utilization": 0.41, "resetsAt": 1}}})
+        return "OK", {"entree": 386, "sortie": 5}
+
+    monkeypatch.setattr("app.ia.lancer_claude", fausse_question)
+    assert _ok(client.post("/api/usage/actualiser"))["session_pct"] == 41

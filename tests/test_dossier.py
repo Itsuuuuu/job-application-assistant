@@ -105,3 +105,8 @@ def test_generer_puis_lettre_modifiee_jamais_ecrasee(dossier_pret, profil):
     enregistrer_lettre(dossier_pret, "Ma version relue.")
     generer_documents(dossier_pret, profil=profil)
     assert (dossier_pret / "lettre.md").read_text(encoding="utf-8") == "Ma version relue.\n"
+
+
+def test_extraits_contiennent_nom_et_ville_pour_signer(tmp_path, profil):
+    extraits = yaml.safe_load(_extraits(tmp_path, profil))
+    assert extraits["candidat"] == {"nom": "Camille Test", "ville": "Testville", "permis_vehicule": True}

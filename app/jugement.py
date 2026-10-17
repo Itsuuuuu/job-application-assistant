@@ -73,6 +73,25 @@ def _ce_que_je_vise() -> str:
     return " ".join(morceaux + ([extrait] if extrait else []))
 
 
+def estimer(memoire: Memoire | None = None, reglages: Reglages | None = None,
+            chemin_resume: Path | None = None) -> dict:
+    """Coût estimé du prochain lot (calcul local, 0 token). En copier-coller, Claude Code ajoute ses propres
+    instructions par-dessus : le coût réel dans ta session est donc un peu plus élevé."""
+    from app import usage
+
+    memoire = memoire or Memoire()
+    reglages = reglages or charger_reglages()
+    restant = max(0, reglages.max_jugees_par_jour - memoire.compte_du_jour("jugees"))
+    offres = list(memoire.offres("a_juger"))[:restant]
+    if not offres:
+        return {"offres": 0, "tokens": 0, "pct_session": None}
+    chemin = Path(chemin_resume or CHEMIN_RESUME)
+    texte = (chemin.read_text(encoding="utf-8") if chemin.exists() else "") + _ce_que_je_vise()
+    texte += "".join(f"{o['titre']}{o['entreprise']}{o['ville']}{o['description_courte']}{' ' * 30}" for o in offres)
+    tokens = usage.estimer_tokens(texte, usage.SORTIE_JUGEMENT_PAR_OFFRE * len(offres))
+    return {"offres": len(offres), "tokens": tokens, "pct_session": usage.en_pourcentage(tokens)}
+
+
 @dataclass
 class BilanJugement:
     retenues: list[str] = field(default_factory=list)

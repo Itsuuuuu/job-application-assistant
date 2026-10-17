@@ -18,6 +18,7 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel
 
+from app import usage
 from app.profil import RACINE
 
 CHEMIN_IA = RACINE / "donnees" / "ia.yaml"
@@ -95,16 +96,21 @@ def verifier_connexion() -> None:
 SYSTEME = "Tu suis strictement la consigne fournie et tu réponds uniquement par ce qu'elle demande, sans texte autour."
 
 
-def _lire_sortie(stdout: str) -> dict | None:
-    """La ligne JSON du résultat, même si des lignes de journal l'entourent."""
+def _lire_flux(stdout: str) -> tuple[dict | None, dict | None]:
+    """(ligne du résultat, état de l'abonnement) dans le flux JSON, même entouré de lignes de journal."""
+    resultat = abonnement = None
     for ligne in stdout.splitlines():
         try:
             donnees = json.loads(ligne)
         except json.JSONDecodeError:
             continue
-        if isinstance(donnees, dict) and "result" in donnees:
-            return donnees
-    return None
+        if not isinstance(donnees, dict):
+            continue
+        if donnees.get("type") == "rate_limit_event":
+            abonnement = donnees.get("rate_limit_info")
+        elif "result" in donnees:
+            resultat = donnees
+    return resultat, abonnement
 
 
 def lancer_claude(consigne: str, modele: str = "", delai: int = 900, systeme: str = SYSTEME) -> tuple[str, dict]:
@@ -119,7 +125,7 @@ def lancer_claude(consigne: str, modele: str = "", delai: int = 900, systeme: st
     if not shutil.which("claude"):
         raise ErreurIA("La commande « claude » est introuvable : installe Claude Code ou passe en mode copier-coller.")
     verifier_connexion()
-    commande = ["claude", "-p", "--output-format", "json", "--no-session-persistence", "--tools", "",
+    commande = ["claude", "-p", "--output-format", "stream-json", "--verbose", "--no-session-persistence", "--tools", "",
                 "--system-prompt", systeme, "--strict-mcp-config", "--disable-slash-commands"]
     if modele:
         commande += ["--model", modele]
@@ -128,21 +134,25 @@ def lancer_claude(consigne: str, modele: str = "", delai: int = 900, systeme: st
                                   cwd=tempfile.gettempdir(), env=env_propre())
     except subprocess.TimeoutExpired as e:
         raise ErreurIA(f"Claude Code n'a pas répondu en {delai // 60} minutes.") from e
-    sortie = _lire_sortie(resultat.stdout) or {"is_error": True, "result": (resultat.stdout or resultat.stderr).strip()}
+    sortie, abonnement = _lire_flux(resultat.stdout)
+    sortie = sortie or {"is_error": True, "result": (resultat.stdout or resultat.stderr).strip()[-500:]}
     texte = str(sortie.get("result", ""))
     if resultat.returncode != 0 or sortie.get("is_error"):
-        if LIMITE.search(texte + resultat.stderr):
+        if LIMITE.search(texte + resultat.stderr) or (abonnement or {}).get("status") == "rejected":
             raise ErreurIA("Limite d'usage de ton abonnement atteinte : réessaie plus tard ou passe en copier-coller.")
         if re.search(r"authenticat|log ?in|oauth", texte + resultat.stderr, re.I):
             raise ErreurIA("Claude Code n'est pas connecté à ton compte : ouvre le Terminal, tape "
                            "« claude auth login », connecte-toi, puis réessaie.")
         raise ErreurIA(f"Claude Code a renvoyé une erreur : {(texte or resultat.stderr).strip()[:300]}")
-    usage = sortie.get("usage") or {}
-    return texte.strip(), {
-        "entree": usage.get("input_tokens", 0) + usage.get("cache_read_input_tokens", 0)
-        + usage.get("cache_creation_input_tokens", 0),
-        "sortie": usage.get("output_tokens", 0),
+    tokens = sortie.get("usage") or {}
+    consommation = {
+        "entree": tokens.get("input_tokens", 0) + tokens.get("cache_read_input_tokens", 0)
+        + tokens.get("cache_creation_input_tokens", 0),
+        "sortie": tokens.get("output_tokens", 0),
     }
+    if abonnement:  # % réel de ta session de 5 h et de ta semaine, gardé pour l'interface
+        usage.enregistrer(abonnement, consommation["entree"] + consommation["sortie"])
+    return texte.strip(), consommation
 
 
 def tester(config: ConfigIA | None = None) -> str:

@@ -19,6 +19,7 @@ def parametres_isoles(tmp_path, monkeypatch):
     monkeypatch.setattr("app.documents.DOSSIER_DOCUMENTS", tmp_path / "profil" / "documents")
     monkeypatch.setattr("app.dossier.RACINE_CANDIDATURES", tmp_path / "candidatures")
     monkeypatch.setattr("app.jugement.DONNEES", tmp_path / "donnees")
+    monkeypatch.setattr("app.usage.CHEMIN_USAGE", tmp_path / "donnees" / "usage.json")
     monkeypatch.setattr("app.profil.CHEMIN_PROFIL", Path(__file__).parent / "profil_test.yaml")
 
 

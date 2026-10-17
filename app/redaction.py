@@ -43,6 +43,20 @@ def lire_reponse(texte: str, profil: Profil, poste: str) -> Contenu:
     return contenu
 
 
+def estimer(racine: Path | None = None, memoire: Memoire | None = None) -> dict:
+    """Coût estimé de « Lancer la rédaction » pour les dossiers en attente (calcul local, 0 token)."""
+    from app import usage
+
+    memoire = memoire or Memoire()
+    totaux = memoire.bilan()
+    n = totaux.get("redactions_auto", 0)
+    sortie = round(totaux.get("tokens_redaction_sortie", 0) / n) if n else usage.SORTIE_REDACTION_DEFAUT
+    attente = dossiers_en_attente(racine)
+    tokens = sum(usage.estimer_tokens(consigne_automatique(d), sortie) for d in attente)
+    return {"dossiers": len(attente), "tokens": tokens, "pct_session": usage.en_pourcentage(tokens),
+            "base": f"moyenne de {n} rédaction(s) mesurée(s)" if n else "estimation par défaut, avant toute mesure"}
+
+
 @dataclass
 class BilanRedaction:
     rediges: list[str] = field(default_factory=list)
@@ -74,6 +88,8 @@ def rediger_tous(racine: Path | None = None, profil: Profil | None = None, memoi
             yaml.safe_dump(contenu.model_dump(exclude_none=True), allow_unicode=True, sort_keys=False, width=120),
             encoding="utf-8")
         generer_documents(dossier, profil=profil)
-        memoire.noter("tokens_redaction", consommation["entree"] + consommation["sortie"])
+        memoire.noter("tokens_redaction_entree", consommation["entree"])
+        memoire.noter("tokens_redaction_sortie", consommation["sortie"])
+        memoire.noter("redactions_auto", 1)
         bilan.rediges.append(dossier.name)
     return bilan

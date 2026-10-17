@@ -42,3 +42,5 @@ Règles :
     `fiche.missions` : laisse la liste vide. `ecarts` : seulement ce qui découle de l'activité de l'entreprise.
 12. Offre ajoutée à la main : ajoute dans `fiche` les champs `nom_entreprise` et `poste` (intitulé exact),
     trouvés dans `offre.txt`. Si tu ne les trouves pas, écris « À identifier ».
+13. Signe la lettre et le mail avec `candidat.nom`, seul sur la dernière ligne. La ville du candidat est
+    `candidat.ville` : n'en invente pas d'autre.

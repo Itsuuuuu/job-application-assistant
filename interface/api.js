@@ -299,6 +299,12 @@
       return clone(s || {});
     }
     if (path === '/api/bilan') return clone(db.stats);
+    if (path === '/api/usage' || path === '/api/usage/actualiser') {
+      const n = db.dossiers.filter((d) => d.statut === 'attente_claude').length;
+      return { session_pct: 43, session_fin: '2026-10-17T16:50', semaine_pct: 28, semaine_fin: '2026-10-22T14:00', limite_atteinte: false,
+        mesure_le: '2026-10-17T12:45', estimation: { redaction: { dossiers: n, tokens: n * 9800, pct_session: n ? +(n * 1.9).toFixed(1) : null },
+          jugement: { offres: db.pendingJuge, tokens: db.pendingJuge * 420, pct_session: db.pendingJuge ? +(db.pendingJuge * 0.1).toFixed(1) : null } } };
+    }
     /* Documents de la bibliothèque (enrichissent la recherche) */
     if (path === '/api/documents' && method === 'GET') return clone(db.documents);
     if (path === '/api/documents' && method === 'POST') {
@@ -495,5 +501,9 @@
       tester: () => request('POST', '/api/ia/tester'),
     },
     bilan: () => request('GET', '/api/bilan'),
+    usage: {
+      get: () => request('GET', '/api/usage'),
+      actualiser: () => request('POST', '/api/usage/actualiser'),
+    },
   };
 })();

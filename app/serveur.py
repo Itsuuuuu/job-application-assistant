@@ -358,6 +358,24 @@ def bilan():
     return jsonify({k: totaux.get(k, 0) for k in BILAN})
 
 
+@app.get("/api/usage")
+def usage_get():
+    """% réel de ton abonnement (dernière mesure) et coût estimé des prochaines actions. Aucun appel à Claude."""
+    from app import redaction, usage
+
+    return jsonify(usage.lire() | {"estimation": {"redaction": redaction.estimer(), "jugement": _jugement.estimer()}})
+
+
+@app.post("/api/usage/actualiser")
+def usage_actualiser():
+    """Mesure à jour du % : une question minuscule à Haiku (environ 400 tokens)."""
+    from app import usage
+    from app.ia import lancer_claude
+
+    lancer_claude("Réponds uniquement par : OK", modele="haiku", delai=120)
+    return jsonify(usage.lire())
+
+
 @app.get("/api/documents")
 def documents_liste():
     return jsonify(documents.lister())

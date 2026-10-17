@@ -165,6 +165,21 @@ Saisi et mis à jour par l'utilisateur, jamais automatique.
 ```
 Affichées dans les Réglages. Cliquer sur `ecartees_claude` ouvre la liste des offres écartées.
 
+### Consommation (abonnement Claude)
+- `GET /api/usage` → dernière mesure réelle, sans appeler Claude :
+```json
+{ "session_pct": 43, "session_fin": "2026-10-17T16:50", "semaine_pct": 28, "semaine_fin": "2026-10-22T14:00",
+  "limite_atteinte": false, "mesure_le": "2026-10-17T12:45",
+  "estimation": {
+    "redaction": { "dossiers": 2, "tokens": 9800, "pct_session": 1.9, "base": "moyenne de 3 rédaction(s) mesurée(s)" },
+    "jugement":  { "offres": 5, "tokens": 2100, "pct_session": 0.4 } } }
+```
+  - `session_pct` : % utilisé de la session de 5 heures de l'abonnement ; `semaine_pct` : % de la semaine. Les `*_fin` disent quand ils repartent à zéro.
+  - Avant toute mesure, l'objet ne contient que `estimation`.
+  - `pct_session` vaut `null` tant que le programme n'a pas encore appris combien de % coûtent 1 000 tokens (il l'apprend à chaque rédaction automatique).
+  - Idée d'affichage : une jauge discrète « Session 43 % · semaine 28 % » dans la barre latérale, et sous « Lancer la rédaction » : « Coût estimé : ~9 800 tokens (≈ 1,9 % de ta session) ».
+- `POST /api/usage/actualiser` → même forme que `GET` (sans `estimation`). Pose une question minuscule à Claude (environ 400 tokens) pour avoir un % à jour.
+
 ## Ce que l'interface calcule elle-même
 
 - Les pastilles de notification du menu : offres à trier (`/api/tri/offres`), tri total (offres + entreprises), dossiers à relire (`a_relire` ou `modifie`).

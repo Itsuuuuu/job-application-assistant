@@ -1154,6 +1154,20 @@ input[type=range]{accent-color:var(--btn)}
 .app .catwrap .catlist .crow:not(#_),.app .catwrap .catlist .crow:not(#_):last-child,.app .catwrap .catlist .crow:not(#_):first-child,.app .catwrap .catlist .crow:not(#_):not(:last-child){background:rgba(120,120,128,.08)!important;border:0!important;border-bottom:0!important;border-radius:16px!important;box-shadow:none!important;padding:18px 20px!important;margin:0!important}
 .app .catwrap .catlist .crow:not(#_):hover{background:rgba(120,120,128,.13)!important}
 </style>
+<style>
+/* Consommation de l'abonnement Claude (ajout : % réel lu dans les réponses de Claude) */
+.usagebox{margin:6px 6px 10px;padding:12px;border-radius:12px;background:color-mix(in srgb,var(--card) 70%,transparent);border:.5px solid var(--line);display:flex;flex-direction:column;gap:6px;font-size:12px}
+.usagebox .ub-t{font-weight:600;font-size:12.5px}
+.usagebox .ub-row{display:flex;justify-content:space-between;color:var(--ink2)}
+.usagebox .ub-row b{color:var(--ink);font-weight:600}
+.usagebox progress{appearance:none;-webkit-appearance:none;width:100%;height:6px;border:0;border-radius:3px;overflow:hidden;background:color-mix(in srgb,var(--line) 70%,transparent)}
+.usagebox progress::-webkit-progress-bar{background:color-mix(in srgb,var(--line) 70%,transparent);border-radius:3px}
+.usagebox progress::-webkit-progress-value{background:color-mix(in srgb,var(--tint) 55%,var(--accent));border-radius:3px}
+.usagebox progress.haut::-webkit-progress-value{background:#E2A23B}
+.usagebox .ub-s{color:var(--ink2);font-size:11px;line-height:1.35}
+.usagebox .ub-btn{align-self:flex-start;border:0;background:transparent;color:var(--tint);padding:0;font-size:11.5px}
+.cout{font-size:12.5px;color:var(--ink2)}
+</style>
 </helmet>
 
 <div class="app {{themeClass}}" style="--accent: {{accent}}">
@@ -1198,6 +1212,20 @@ input[type=range]{accent-color:var(--btn)}
       
     </button>
     <div style="flex:1 1 auto; min-height:24px"></div>
+    <div class="usagebox" aria-label="Utilisation de ton abonnement Claude">
+      <div class="ub-t">Abonnement Claude</div>
+      <sc-if value="{{usageConnu}}" hint-placeholder-val="{{ true }}">
+        <div class="ub-row"><span>Session (5 h)</span><b>{{usageSessionTxt}}</b></div>
+        <progress class="{{usageSessionCls}}" value="{{usageSessionPct}}" max="100"></progress>
+        <div class="ub-row"><span>Semaine</span><b>{{usageSemaineTxt}}</b></div>
+        <progress class="{{usageSemaineCls}}" value="{{usageSemainePct}}" max="100"></progress>
+        <div class="ub-s">{{usageInfo}}</div>
+      </sc-if>
+      <sc-if value="{{usageInconnu}}" hint-placeholder-val="{{ false }}">
+        <div class="ub-s">Pas encore mesuré : la jauge se remplit à la première rédaction, ou avec « Mettre à jour ».</div>
+      </sc-if>
+      <button class="ub-btn" onClick="{{actualiserUsage}}" disabled="{{usageBusy}}">{{usageBtn}}</button>
+    </div>
     <button class="nav {{nav.reglages}}" onClick="{{go.reglages}}">
       <span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.9"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z" transform="translate(1.8 1.8) scale(.85)"/></svg></span>
       <span class="lbl"><b>Réglages</b><small>Application et IA</small></span>
@@ -1399,6 +1427,7 @@ input[type=range]{accent-color:var(--btn)}
           <div class="groupcap">Jugement par {{iaNom}}</div>
           <div class="card stack" style="background:color-mix(in srgb,var(--accent) 22%,var(--card))">
             <div style="font-size:15px;font-weight:600">{{jugementTexte}}</div>
+            <sc-if value="{{coutJugement}}" hint-placeholder-val="{{ true }}"><div class="cout">{{coutJugement}}</div></sc-if>
             <sc-if value="{{jug}}" hint-placeholder-val="{{ false }}">
               <div class="copybox">{{jug.consigne}}</div>
             </sc-if>
@@ -1632,6 +1661,7 @@ input[type=range]{accent-color:var(--btn)}
               <div class="notice stack redbox">
                 <div class="rb-t">{{consigneTexte}}</div>
                 <div class="sub" style="font-size:13.5px">{{iaNom}} écrit la lettre et le mail tout seul. Tu relis ensuite ici, rien n'est envoyé.</div>
+                <sc-if value="{{coutRedaction}}" hint-placeholder-val="{{ true }}"><div class="cout">{{coutRedaction}}</div></sc-if>
                 <button class="btn" style="white-space:nowrap" onClick="{{lancerRedaction}}">{{redigeLabel}}</button>
               </div>
               </sc-if>
@@ -2027,7 +2057,7 @@ class Component extends DCLogic {
     toast: '', busy: false, menuOpen: false, offerSel: null, suivi: [], suiviFiltre: 'tous', histFiltre: 'tous', suiviAdd: false, sv: { entreprise: '', poste: '', date: '', contrat: 'alternance' },
     dispoOpen: false, dMode: 'depuis', dYear: new Date().getFullYear() + 1, dStart: null, dEnd: null, dTarget: 'start',
     cat: 'vrai', domOpen: false, domCustom: '', docs: [], docCat: 'cv', dragOver: false,
-    ia: { fournisseur: 'claude_code', modele: '', url_base: '', mode: 'api', cle_definie: false }, iaKey: '', iaTest: '', redige: false
+    ia: { fournisseur: 'claude_code', modele: '', url_base: '', mode: 'api', cle_definie: false }, iaKey: '', iaTest: '', redige: false, usage: null, usageBusy: false
   };
 
   componentDidMount() { this.refreshAll(true); }
@@ -2055,6 +2085,7 @@ class Component extends DCLogic {
     const patch = { offres: r[1], entreprises: r[2], dossiers: r[3], consigneD: r[4], reg: r[5], bilan: r[6], docs: r[7], ia: r[8] };
     if (first) patch.f = Object.assign({}, this.state.f, r[0]);
     this.setState(patch);
+    this.refreshUsage();
     if (first && r[3].length) {
       const prem = r[3].find((d) => ['a_relire', 'modifie'].includes(d.statut)) || r[3][0];
       this.openDossier(prem.id);
@@ -2063,10 +2094,23 @@ class Component extends DCLogic {
   async refreshTri() {
     const r = await this.safe(() => Promise.all([API.tri.offres(), API.tri.entreprises(), API.dossiers.liste(), API.dossiers.consigne(), API.bilan()]));
     if (r) this.setState({ offres: r[0], entreprises: r[1], dossiers: r[2], consigneD: r[3], bilan: r[4] });
+    this.refreshUsage();
+  }
+  async refreshUsage() {
+    const u = await this.safe(() => API.usage.get());
+    if (u) this.setState({ usage: u });
+  }
+  async actualiserUsage() {
+    if (this.state.usageBusy) return;
+    this.setState({ usageBusy: true });
+    await this.safe(() => API.usage.actualiser());
+    await this.refreshUsage();
+    this.setState({ usageBusy: false });
   }
   async refreshDossiers() {
     const r = await this.safe(() => Promise.all([API.dossiers.liste(), API.dossiers.consigne(), API.bilan()]));
     if (r) this.setState({ dossiers: r[0], consigneD: r[1], bilan: r[2] });
+    this.refreshUsage();
     if (this.state.sel) this.loadDet(this.state.sel, true);
   }
   async loadDet(id, keepTab) {
@@ -2337,6 +2381,24 @@ class Component extends DCLogic {
     const d = await this.safe(() => Promise.all([API.dossiers.liste(), API.dossiers.consigne(), API.bilan()]));
     if (d) this.setState({ dossiers: d[0], consigneD: d[1], bilan: d[2] });
   }
+  usageVals(s) {
+    const u = s.usage || {};
+    const est = u.estimation || {};
+    const nb = (n) => Number(n || 0).toLocaleString('fr-FR');
+    const heure = (iso) => { if (!iso) return ''; const d = new Date(iso); return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h '); };
+    const jour = (iso) => (iso ? new Date(iso).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : '');
+    const cout = (e) => (e && e.tokens ? 'Coût estimé : ~' + nb(e.tokens) + ' tokens' + (e.pct_session != null ? ' (≈ ' + String(e.pct_session).replace('.', ',') + ' % de ta session)' : '') : '');
+    const connu = u.session_pct != null;
+    return {
+      usageConnu: connu, usageInconnu: !connu,
+      usageSessionPct: u.session_pct || 0, usageSessionTxt: (u.session_pct || 0) + ' %', usageSessionCls: (u.session_pct || 0) >= 80 ? 'haut' : '',
+      usageSemainePct: u.semaine_pct || 0, usageSemaineTxt: (u.semaine_pct || 0) + ' %', usageSemaineCls: (u.semaine_pct || 0) >= 80 ? 'haut' : '',
+      usageInfo: connu ? (u.limite_atteinte ? 'Limite atteinte. ' : '') + 'Session : repart à zéro à ' + heure(u.session_fin) + '. Semaine : ' + jour(u.semaine_fin) + '. Mesuré à ' + heure(u.mesure_le) + '.' : '',
+      usageBusy: !!s.usageBusy, usageBtn: s.usageBusy ? 'Mesure en cours…' : 'Mettre à jour (≈ 400 tokens)',
+      actualiserUsage: () => this.actualiserUsage(),
+      coutRedaction: cout(est.redaction), coutJugement: cout(est.jugement)
+    };
+  }
   async rediger() {
     if (this.state.redige) return;
     this.setState({ redige: true });
@@ -2344,6 +2406,7 @@ class Component extends DCLogic {
     const d = await this.safe(() => Promise.all([API.dossiers.liste(), API.dossiers.consigne(), API.bilan()]));
     if (d) this.setState({ dossiers: d[0], consigneD: d[1], bilan: d[2] });
     this.setState({ redige: false });
+    this.refreshUsage();
   }
   pickIaProvider(id) {
     const cur = this.state.ia;
@@ -2714,6 +2777,7 @@ class Component extends DCLogic {
       /* dossiers */
       filtres, liD: liste.length <= 4 ? 'd1' : (liste.length <= 7 ? 'd2' : 'd3'), listeDossiers: liste, listeHas: liste.length > 0, listeVide: liste.length === 0,
       consigneD: s.consigneD || {}, consigneTexte: nAttente + (nAttente > 1 ? ' candidatures à faire rédiger' : ' candidature à faire rédiger') + ' par ' + this.iaInfo(s).court,
+      ...this.usageVals(s),
       lancerRedaction: () => this.rediger(), redigeLabel: s.redige ? 'Rédaction en cours…' : 'Lancer la rédaction', copierConsigneD: () => s.consigneD && this.copy(s.consigneD.consigne, 'Copié'),
       det, noDet: !dt, tabs, tabFiche: s.tab === 'fiche', tabCv: s.tab === 'cv' || s.tab === 'cvats', tabLettre: s.tab === 'lettre', tabMail: s.tab === 'mail',
       ficheBlocs, cvUrl: cvUrl || '', noCv: !cvUrl, cvLabel: s.tab === 'cvats' ? 'cv_ats.pdf' : 'cv.pdf',

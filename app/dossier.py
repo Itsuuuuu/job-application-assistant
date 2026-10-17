@@ -84,8 +84,11 @@ def extraits_profil(profil: Profil, angles: list[str], disponibilite: str = "") 
                 item["ma_part"] = p.ma_part or "A_COMPLETER"
             projets.append(item)
 
+    ident = profil.identite
     return {
         "angles": angles,
+        # Pour signer et situer le candidat. Téléphone et mail restent hors des extraits : le CV les ajoute lui-même.
+        "candidat": {"nom": ident.nom, "ville": ident.ville, "permis_vehicule": ident.permis_vehicule},
         "recherche": {
             "types_contrat": r.types_contrat,
             "disponibilite": disponibilite.strip() or "A_COMPLETER",
