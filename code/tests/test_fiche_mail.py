@@ -4,10 +4,12 @@ from pathlib import Path
 from urllib.parse import unquote
 
 import pytest
+
 import yaml
 from pypdf import PdfReader
 
 from app.dossier import (
+    fichier,
     ecarts_technos,
     enregistrer_mail,
     generer_documents,
@@ -23,14 +25,14 @@ LIEN = "https://exemple.test/offre/42"
 
 def _dossier(tmp_path, profil, contenu, offre=OFFRE_AVEC_CONTACT):
     dossier = preparer_dossier(offre, "Entreprise Test", "Stage full stack", LIEN, racine=tmp_path, profil=profil)
-    (dossier / "contenu.yaml").write_text(yaml.safe_dump(contenu.model_dump(), allow_unicode=True), encoding="utf-8")
+    fichier(dossier, "contenu.yaml").write_text(yaml.safe_dump(contenu.model_dump(), allow_unicode=True), encoding="utf-8")
     return dossier
 
 
 def test_fiche_contient_tout(tmp_path, profil, contenu):
     dossier = _dossier(tmp_path, profil, contenu)
     generer_documents(dossier, profil=profil)
-    fiche = (dossier / "fiche.md").read_text(encoding="utf-8")
+    fiche = fichier(dossier, "fiche.md").read_text(encoding="utf-8")
     for attendu in ("Stage full stack", "Entreprise Test", LIEN, "rh.stage@entreprise-test.fr",
                     "Entreprise industrielle", "Développer des outils internes", "Anglais courant demandé"):
         assert attendu in fiche
@@ -56,7 +58,7 @@ def test_mail_complet_avec_destinataire(tmp_path, profil, contenu):
         "rh.stage@entreprise-test.fr", "Candidature : stage full stack",
         "Madame, Monsieur,\nVeuillez trouver mon CV.\nCamille Test",
     )
-    assert "Pièces jointes : cv.pdf, lettre.pdf" in (dossier / "mail.txt").read_text(encoding="utf-8")
+    assert "Pièces jointes : cv.pdf, lettre.pdf" in fichier(dossier, "mail.txt").read_text(encoding="utf-8")
 
 
 def test_sans_adresse_le_mail_le_signale(tmp_path, profil, contenu):
@@ -93,9 +95,9 @@ def test_mailto_encode_accents_et_retours_a_la_ligne(tmp_path, profil, contenu):
 def test_lettre_pdf_suit_la_lettre_modifiee(tmp_path, profil, contenu):
     dossier = _dossier(tmp_path, profil, contenu)
     generer_documents(dossier, profil=profil)
-    (dossier / "lettre.md").write_text("Madame, Monsieur,\n\nVersion relue à la main.\n", encoding="utf-8")
+    fichier(dossier, "lettre.md").write_text("Madame, Monsieur,\n\nVersion relue à la main.\n", encoding="utf-8")
     generer_documents(dossier, profil=profil)
-    texte = "".join(p.extract_text() for p in PdfReader(dossier / "lettre.pdf").pages)
+    texte = "".join(p.extract_text() for p in PdfReader(fichier(dossier, "lettre.pdf")).pages)
     assert "Version relue à la main." in texte and "Camille Test" in texte
 
 

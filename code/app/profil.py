@@ -9,7 +9,9 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict
 
-RACINE = Path(__file__).resolve().parent.parent
+CODE = Path(__file__).resolve().parent.parent  # le dossier code/
+RACINE = CODE.parent  # le dossier du projet : profil/ et candidatures/ y sont, à portée de main
+DONNEES = CODE / "donnees"  # données internes du logiciel (base, paramètres), hors git
 CHEMIN_PROFIL = RACINE / "profil" / "profil.yaml"
 
 # Valeurs posées pendant l'étape 1 : ce ne sont pas des faits, on ne les écrit jamais.

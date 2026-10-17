@@ -165,30 +165,6 @@ Saisi et mis à jour par l'utilisateur, jamais automatique.
 ```
 Affichées dans les Réglages. Cliquer sur `ecartees_claude` ouvre la liste des offres écartées.
 
-### Consommation (abonnement Claude)
-- `GET /api/usage` → dernière mesure réelle, sans appeler Claude :
-```json
-{ "session_pct": 43, "session_fin": "2026-10-17T16:50", "semaine_pct": 28, "semaine_fin": "2026-10-22T14:00",
-  "limite_atteinte": false, "mesure_le": "2026-10-17T12:45",
-  "estimation": {
-    "redaction": { "dossiers": 2, "tokens": 9800, "pct_session": 1.9, "base": "moyenne de 3 rédaction(s) mesurée(s)" },
-    "jugement":  { "offres": 5, "tokens": 2100, "pct_session": 0.4 } } }
-```
-  - **`carte` (à utiliser pour l'affichage, valable pour toutes les IA)** :
-```json
-"carte": { "titre": "Abonnement Claude",
-           "jauges": [ { "libelle": "Session (5 h)", "pct": 49, "alerte": false }, { "libelle": "Semaine", "pct": 29, "alerte": false } ],
-           "lignes": [ "Session : repart à zéro à 16 h 50. Semaine : jeudi 22 octobre. Mesuré à 12 h 49.",
-                       "Utilisés par l'assistant : 18 200 tokens aujourd'hui, 41 500 ce mois-ci." ],
-           "actualiser": "Mettre à jour (≈ 400 tokens)", "limite_atteinte": false }
-```
-    Le titre et le contenu dépendent de l'IA choisie : Claude Code a deux jauges ; une API payante (OpenAI, Mistral…) n'a pas de jauge mais une ligne « Facturation à l'usage » ; Ollama « ni limite ni coût » ; en copier-coller, une ligne d'explication. La dernière ligne compte toujours les tokens envoyés par l'assistant. `actualiser` vaut `null` quand il n'y a rien à mesurer : pas de bouton. Les anciens champs `session_pct`… restent présents mais ne sont plus nécessaires.
-  - `session_pct` : % utilisé de la session de 5 heures de l'abonnement ; `semaine_pct` : % de la semaine. Les `*_fin` disent quand ils repartent à zéro.
-  - Avant toute mesure, l'objet ne contient que `estimation`.
-  - `pct_session` vaut `null` tant que le programme n'a pas encore appris combien de % coûtent 1 000 tokens (il l'apprend à chaque rédaction automatique).
-  - Idée d'affichage : une jauge discrète « Session 43 % · semaine 28 % » dans la barre latérale, et sous « Lancer la rédaction » : « Coût estimé : ~9 800 tokens (≈ 1,9 % de ta session) ».
-- `POST /api/usage/actualiser` → même forme que `GET` (avec `carte`, sans `estimation`). Pose une question minuscule à Claude (environ 400 tokens) pour avoir un % à jour. Erreur 400 si l'IA choisie n'a rien à mesurer.
-
 ## Ce que l'interface calcule elle-même
 
 - Les pastilles de notification du menu : offres à trier (`/api/tri/offres`), tri total (offres + entreprises), dossiers à relire (`a_relire` ou `modifie`).
@@ -199,3 +175,31 @@ Affichées dans les Réglages. Cliquer sur `ecartees_claude` ouvre la liste des 
 ## Pour brancher le vrai serveur
 
 Dans la page, mettre `window.API_CONFIG = { demo: false, base: 'http://127.0.0.1:8000' }`. Aucune autre modification n'est nécessaire côté interface.
+
+
+## Consommation de l'IA et coût estimé
+
+L'interface affiche une carte de consommation en bas de la barre latérale, et le coût estimé avant de lancer la rédaction ou le jugement. Elle ne connaît aucune IA en particulier : tout vient de `carte`.
+
+- `GET /api/usage` :
+
+```json
+{ "carte": { "titre": "Abonnement Claude",
+             "jauges": [ { "libelle": "Session (5 h)", "pct": 49, "alerte": false }, { "libelle": "Semaine", "pct": 29, "alerte": false } ],
+             "lignes": [ "Session : repart à zéro à 16 h 50. Semaine : jeudi 22 octobre. Mesuré à 12 h 49.",
+                         "Utilisés par l'assistant : 18 200 tokens aujourd'hui, 41 500 ce mois-ci." ],
+             "actualiser": "Mettre à jour (≈ 400 tokens)", "limite_atteinte": false },
+  "session_pct": 43, "session_fin": "2026-10-17T16:50", "semaine_pct": 28, "semaine_fin": "2026-10-22T14:00",
+  "limite_atteinte": false, "mesure_le": "2026-10-17T12:45",
+  "estimation": {
+    "redaction": { "dossiers": 2, "tokens": 9800, "pct_session": 1.9, "base": "moyenne de 3 rédaction(s) mesurée(s)" },
+    "jugement":  { "offres": 5, "tokens": 2100, "pct_session": 0.4 } } }
+```
+
+- `POST /api/usage/actualiser` : même forme (avec `carte`), sans `estimation`.
+- `carte.titre` : par exemple « Abonnement Claude », « API Mistral », « Ollama (sur ton Mac) ».
+- `carte.jauges` : une ligne par jauge (6 px de haut) ; elle passe en ambre doux si `alerte` est vrai.
+- `carte.lignes` : textes courts, affichés l'un sous l'autre en petit gris.
+- `carte.actualiser` : libellé du bouton texte ; `null` si rien à mesurer. Le bouton devient « Mesure en cours… » pendant l'appel.
+- `estimation.*.tokens` à 0 ou absent : la ligne de coût estimé n'est pas affichée. `pct_session` à `null` : la partie « (≈ … % de ta session) » est omise.
+- L'interface relit `GET /api/usage` au chargement, après chaque tri, chaque rafraîchissement des dossiers, chaque rédaction, et après l'enregistrement ou le test de la connexion IA.

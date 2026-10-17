@@ -4,7 +4,7 @@ import os
 
 import requests
 
-from app.profil import RACINE
+from app.profil import CODE
 
 
 class ErreurSource(Exception):
@@ -15,7 +15,7 @@ def cle_api(nom: str) -> str:
     """Lit une clé dans les variables d'environnement, sinon dans .env (hors git)."""
     if os.environ.get(nom):
         return os.environ[nom]
-    env = RACINE / ".env"
+    env = CODE / ".env"
     if env.exists():
         for ligne in env.read_text(encoding="utf-8").splitlines():
             cle, _, valeur = ligne.partition("=")

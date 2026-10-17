@@ -3,9 +3,10 @@
 import sqlite3
 
 import pytest
+
 import yaml
 
-from app.dossier import POSTE_SPONTANE, generer_documents, preparer_candidature_spontanee
+from app.dossier import POSTE_SPONTANE, fichier, generer_documents, preparer_candidature_spontanee
 from app.memoire import Memoire
 from app.recherche import ParametresRecherche, lancer_recherche
 from app.sources import la_bonne_alternance
@@ -102,17 +103,17 @@ def test_dossier_spontane_dans_son_propre_dossier(tmp_path, parametres, memoire,
     dossier = preparer_candidature_spontanee("siret:35157713500087", racine=tmp_path / "spontanees",
                                              memoire=memoire, profil=profil, parametres=parametres)
     assert dossier.parent.name == "spontanees"
-    offre_txt = (dossier / "offre.txt").read_text(encoding="utf-8")
+    offre_txt = fichier(dossier, "offre.txt").read_text(encoding="utf-8")
     assert offre_txt.startswith("CANDIDATURE SPONTANÉE")
     assert "Programmation informatique (62.01Z)" in offre_txt and "51 RUE D IENA" in offre_txt
-    infos = yaml.safe_load((dossier / "infos.yaml").read_text(encoding="utf-8"))
+    infos = yaml.safe_load(fichier(dossier, "infos.yaml").read_text(encoding="utf-8"))
     assert infos["type"] == "candidature_spontanee" and infos["poste"] == POSTE_SPONTANE
     assert infos["disponibilite"] == "dès janvier 2027"
 
     sans_missions = contenu.model_copy(update={"fiche": contenu.fiche.model_copy(update={"missions": []})})
-    (dossier / "contenu.yaml").write_text(yaml.safe_dump(sans_missions.model_dump(), allow_unicode=True), encoding="utf-8")
+    fichier(dossier, "contenu.yaml").write_text(yaml.safe_dump(sans_missions.model_dump(), allow_unicode=True), encoding="utf-8")
     generer_documents(dossier, profil=profil)
-    assert "aucune mission publiée" in (dossier / "fiche.md").read_text(encoding="utf-8")
+    assert "aucune mission publiée" in fichier(dossier, "fiche.md").read_text(encoding="utf-8")
 
 
 def test_entreprise_inconnue(memoire):

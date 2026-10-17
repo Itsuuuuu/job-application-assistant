@@ -5,7 +5,7 @@ from pathlib import Path
 import yaml
 
 from app import dossier as _dossier
-from app.dossier import CONSIGNE
+from app.dossier import CONSIGNE, TRAVAIL, fichier
 from app.profil import RACINE
 
 # Statuts que tu choisis. « modifié », « à générer »... sont calculés à partir des fichiers.
@@ -13,11 +13,11 @@ STATUTS_CHOISIS = {"a_relire", "valide", "envoye", "supprime"}
 
 
 def _infos(dossier: Path) -> dict:
-    return yaml.safe_load((dossier / "infos.yaml").read_text(encoding="utf-8"))
+    return yaml.safe_load(fichier(dossier, "infos.yaml").read_text(encoding="utf-8"))
 
 
 def _ecarts(dossier: Path) -> list[str]:
-    fiche = dossier / "fiche.md"
+    fiche = fichier(dossier, "fiche.md")
     if not fiche.exists():
         return []
     section = fiche.read_text(encoding="utf-8").partition("## Écarts avec mon profil")[2]
@@ -29,20 +29,22 @@ def statut(dossier: Path) -> str:
     infos = _infos(dossier)
     if infos.get("statut") in STATUTS_CHOISIS - {"a_relire"}:
         return infos["statut"]
-    if not (dossier / "contenu.yaml").exists():
+    if not fichier(dossier, "contenu.yaml").exists():
         return "attente_claude"
-    if not (dossier / "cv.pdf").exists():
+    if not fichier(dossier, "cv.pdf").exists():
         return "a_generer"
     if infos.get("modifie"):
         return "modifie"
     genere_le = infos.get("genere_le", 0)
-    modifies = [f for f in ("lettre.md", "mail.txt") if (dossier / f).exists() and (dossier / f).stat().st_mtime > genere_le + 1]
+    modifies = [f for f in ("lettre.md", "mail.txt") if fichier(dossier, f).exists() and fichier(dossier, f).stat().st_mtime > genere_le + 1]
     return "modifie" if modifies else "a_relire"
 
 
 def tous_les_dossiers(racine: Path | None = None) -> list[Path]:
     racine = Path(racine or _dossier.RACINE_CANDIDATURES)
-    return sorted({p.parent for p in racine.glob("*/infos.yaml")} | {p.parent for p in racine.glob("spontanees/*/infos.yaml")})
+    # candidatures/offres/<dossier>/.travail/infos.yaml et candidatures/spontanees/<dossier>/.travail/infos.yaml
+    trouves = list(racine.glob(f"*/{TRAVAIL}/infos.yaml")) + list(racine.glob(f"*/*/{TRAVAIL}/infos.yaml"))
+    return sorted({p.parent.parent for p in trouves})
 
 
 def lister_dossiers(racine: Path | None = None) -> list[dict]:
@@ -62,7 +64,7 @@ def marquer(dossier: Path, nouveau: str) -> None:
     """Valider, marquer envoyé, supprimer (simple statut, aucun fichier effacé), ou remettre à relire."""
     if nouveau not in STATUTS_CHOISIS:
         raise ValueError(f"Statut inconnu : {nouveau} ({', '.join(sorted(STATUTS_CHOISIS))})")
-    chemin = Path(dossier) / "infos.yaml"
+    chemin = fichier(dossier, "infos.yaml")
     infos = _infos(Path(dossier)) | {"statut": nouveau}
     chemin.write_text(yaml.safe_dump(infos, allow_unicode=True, sort_keys=False), encoding="utf-8")
 
@@ -80,7 +82,7 @@ def consigne_dossiers_en_attente(racine: Path | None = None) -> str:
     chemins = []
     for d in attente:
         try:
-            chemins.append(str(d.resolve().relative_to(RACINE)))
+            chemins.append(str((d / TRAVAIL).resolve().relative_to(RACINE)))
         except ValueError:
             chemins.append(str(d))
     return f"Traite mes offres gardées : pour chacun de ces dossiers, suis {CONSIGNE} :\n" + "\n".join(f"- {c}" for c in chemins)

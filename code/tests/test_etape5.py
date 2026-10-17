@@ -6,6 +6,7 @@ import time
 
 import pytest
 
+from app.dossier import fichier
 from app.jugement import importer_jugement, preparer_jugement
 from app.memoire import Memoire
 from app.reglages import Reglages
@@ -162,7 +163,7 @@ def test_garder_cree_le_dossier(retenues, tmp_path, profil):
     assert messages[0].startswith("Dossier créé")
     ligne = retenues.ligne("offre", "la_bonne_alternance:2")
     assert ligne["statut"] == "gardee" and os.path.isdir(ligne["dossier"])
-    assert "Poste 2" in open(os.path.join(ligne["dossier"], "offre.txt"), encoding="utf-8").read()
+    assert "Poste 2" in open(fichier(ligne["dossier"], "offre.txt"), encoding="utf-8").read()
 
 
 def test_garder_une_entreprise_va_dans_spontanees(retenues, tmp_path, profil):
@@ -191,7 +192,7 @@ def test_annuler_le_dernier_choix(retenues, tmp_path, profil):
 def test_annuler_garde_un_dossier_deja_redige(retenues, tmp_path, profil):
     decider("la_bonne_alternance:2", "garder", retenues, racine=tmp_path / "c", profil=profil)
     dossier = retenues.ligne("offre", "la_bonne_alternance:2")["dossier"]
-    open(os.path.join(dossier, "contenu.yaml"), "w").close()
+    open(fichier(dossier, "contenu.yaml"), "w").close()
     assert "conservé" in annuler(retenues) and os.path.exists(dossier)
 
 
@@ -203,18 +204,18 @@ def test_decision_inconnue(retenues):
 # --- Validation ---------------------------------------------------------------
 
 def test_statuts_de_validation(dossier_pret, profil):
-    racine = dossier_pret.parent
-    (dossier_pret / "contenu.yaml").rename(dossier_pret / "contenu.tmp")
+    racine = dossier_pret.parent.parent  # candidatures/ (offres/ est dedans)
+    fichier(dossier_pret, "contenu.yaml").rename(fichier(dossier_pret, "contenu.tmp"))
     assert statut(dossier_pret) == "attente_claude"
     assert "Traite mes offres gardées" in consigne_dossiers_en_attente(racine)
-    (dossier_pret / "contenu.tmp").rename(dossier_pret / "contenu.yaml")
+    fichier(dossier_pret, "contenu.tmp").rename(fichier(dossier_pret, "contenu.yaml"))
     assert statut(dossier_pret) == "a_generer"
 
     from app.dossier import generer_documents
     generer_documents(dossier_pret, profil=profil)
     assert statut(dossier_pret) == "a_relire"
     futur = time.time() + 10
-    os.utime(dossier_pret / "lettre.md", (futur, futur))
+    os.utime(fichier(dossier_pret, "lettre.md"), (futur, futur))
     assert statut(dossier_pret) == "modifie"
     marquer(dossier_pret, "valide")
     assert lister_dossiers(racine)[0]["statut"] == "valide"
@@ -222,9 +223,9 @@ def test_statuts_de_validation(dossier_pret, profil):
 
 
 def test_supprime_n_efface_aucun_fichier(dossier_pret):
-    avant = sorted(f.name for f in dossier_pret.iterdir())
+    avant = sorted(str(f.relative_to(dossier_pret)) for f in dossier_pret.rglob("*"))
     marquer(dossier_pret, "supprime")
-    assert statut(dossier_pret) == "supprime" and sorted(f.name for f in dossier_pret.iterdir()) == avant
+    assert statut(dossier_pret) == "supprime" and sorted(str(f.relative_to(dossier_pret)) for f in dossier_pret.rglob("*")) == avant
     with pytest.raises(ValueError):
         marquer(dossier_pret, "envoye_automatiquement")
 

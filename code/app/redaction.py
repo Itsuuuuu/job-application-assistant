@@ -13,19 +13,19 @@ import yaml
 from pydantic import ValidationError
 
 from app.cv import Contenu, construire_cv
-from app.dossier import generer_documents
+from app.dossier import fichier, generer_documents
 from app.ia import ErreurIA, charger_ia, lancer_claude
 from app.memoire import Memoire
-from app.profil import RACINE, Profil, charger_profil
+from app.profil import CODE, Profil, charger_profil
 from app.validation import dossiers_en_attente
 
-CONSIGNE = RACINE / "app" / "consigne_redaction.md"
+CONSIGNE = CODE / "app" / "consigne_redaction.md"
 MODELE_REDACTION = "sonnet"  # CLAUDE.md : le modèle léger pour juger, un modèle plus capable pour rédiger
 
 
 def consigne_automatique(dossier: Path) -> str:
     """Tout le nécessaire en un seul message : consigne + offre + extraits ciblés (jamais le profil entier)."""
-    lire = lambda nom: (dossier / nom).read_text(encoding="utf-8")  # noqa: E731
+    lire = lambda nom: fichier(dossier, nom).read_text(encoding="utf-8")  # noqa: E731
     return (f"{CONSIGNE.read_text(encoding='utf-8')}\n\n"
             "Ici, tu n'as accès à aucun fichier : les deux fichiers sont recopiés ci-dessous. "
             "Réponds UNIQUEMENT par le contenu YAML de contenu.yaml, sans bloc de code ni texte autour.\n\n"
@@ -72,7 +72,7 @@ def rediger_tous(racine: Path | None = None, profil: Profil | None = None, memoi
     modele = charger_ia().modele or MODELE_REDACTION
     bilan = BilanRedaction()
     for dossier in dossiers_en_attente(racine):
-        poste = yaml.safe_load((dossier / "infos.yaml").read_text(encoding="utf-8"))["poste"]
+        poste = yaml.safe_load(fichier(dossier, "infos.yaml").read_text(encoding="utf-8"))["poste"]
         try:
             reponse, consommation = lancer(consigne_automatique(dossier), modele=modele)
             contenu = lire_reponse(reponse, profil, poste)
@@ -84,7 +84,7 @@ def rediger_tous(racine: Path | None = None, profil: Profil | None = None, memoi
         except ValueError as e:
             bilan.erreurs.append(f"{dossier.name} : {e}")
             continue
-        (dossier / "contenu.yaml").write_text(
+        fichier(dossier, "contenu.yaml").write_text(
             yaml.safe_dump(contenu.model_dump(exclude_none=True), allow_unicode=True, sort_keys=False, width=120),
             encoding="utf-8")
         generer_documents(dossier, profil=profil)

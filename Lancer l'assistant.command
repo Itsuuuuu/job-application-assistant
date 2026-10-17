@@ -15,10 +15,10 @@ fi
 # Premier lancement : préparation de Python (une seule fois, environ une minute).
 if [ ! -x .venv/bin/python ]; then
   echo "Première installation…"
-  python3 -m venv .venv && .venv/bin/pip install -q -r requirements.txt || {
+  python3 -m venv .venv && .venv/bin/pip install -q -r code/requirements.txt || {
     echo "Installation impossible : vérifie que Python 3 est installé."; read -r; exit 1; }
 fi
 
 echo "Assistant de candidature : $ADRESSE"
 echo "Ferme cette fenêtre pour l'arrêter."
-.venv/bin/python -m app serveur
+cd code && ../.venv/bin/python -m app serveur

@@ -12,9 +12,9 @@ from pathlib import Path
 
 import requests
 
-from app.profil import RACINE
+from app.profil import DONNEES
 
-CHEMIN_COMMUNES = RACINE / "donnees" / "communes.json"
+CHEMIN_COMMUNES = DONNEES / "communes.json"
 URL = "https://geo.api.gouv.fr/communes"
 
 

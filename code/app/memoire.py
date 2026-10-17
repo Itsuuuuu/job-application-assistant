@@ -10,9 +10,9 @@ from datetime import datetime
 from pathlib import Path
 
 from app.offres import Entreprise, Offre
-from app.profil import RACINE
+from app.profil import DONNEES
 
-CHEMIN_BASE = RACINE / "donnees" / "offres.db"
+CHEMIN_BASE = DONNEES / "offres.db"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS offres (

@@ -14,9 +14,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.memoire import Memoire
 from app.offres import Entreprise, Offre, distance_km, prefiltrer
-from app.profil import RACINE
+from app.profil import DONNEES
 
-CHEMIN_PARAMETRES = RACINE / "donnees" / "recherche.yaml"
+CHEMIN_PARAMETRES = DONNEES / "recherche.yaml"
 
 # Codes métiers ROME (France Travail) utilisés par La Bonne Alternance. Modifiables dans le formulaire.
 # M1801 administration de SI, M1802 expertise et support en SI,

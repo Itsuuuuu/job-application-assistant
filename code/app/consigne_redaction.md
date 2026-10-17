@@ -1,7 +1,7 @@
 # Consigne : rédiger un dossier de candidature (Mode A)
 
-Lis **uniquement** `offre.txt` et `extraits_profil.yaml` dans le dossier indiqué. Ne lis pas `profil/`.
-Écris `contenu.yaml` dans ce dossier, exactement dans ce format, puis arrête-toi :
+Lis **uniquement** `offre.txt` et `extraits_profil.yaml` dans le dossier indiqué (son sous-dossier `.travail`). Ne lis pas `profil/`.
+Écris `contenu.yaml` dans ce même dossier `.travail`, exactement dans ce format, puis arrête-toi :
 
 ```yaml
 experiences: [id, ...]        # de la plus utile à la moins utile pour cette offre

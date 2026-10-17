@@ -4,7 +4,10 @@
     {
       "name": "interface",
       "runtimeExecutable": ".venv/bin/python",
-      "runtimeArgs": ["-c", "from app.serveur import lancer; lancer(8000, ouvrir=False)"],
+      "runtimeArgs": [
+        "-c",
+        "import sys; sys.path.insert(0, 'code'); from app.serveur import lancer; lancer(8000, ouvrir=False)"
+      ],
       "port": 8000
     }
   ]

@@ -13,9 +13,9 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from app.profil import RACINE
+from app.profil import DONNEES
 
-CHEMIN_USAGE = RACINE / "donnees" / "usage.json"
+CHEMIN_USAGE = DONNEES / "usage.json"
 NOMS = {"claude_code": "Abonnement Claude", "anthropic": "API Anthropic", "openai": "API OpenAI",
         "google": "API Google Gemini", "mistral": "API Mistral", "ollama": "Ollama (sur ton Mac)",
         "custom": "Service compatible OpenAI"}

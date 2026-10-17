@@ -18,9 +18,19 @@ from app.memoire import Memoire
 from app.profil import MARQUEURS, RACINE, Profil, charger_profil, textes_du_profil
 from app.recherche import ParametresRecherche, charger_parametres
 
-RACINE_CANDIDATURES = RACINE / "candidatures"
+RACINE_CANDIDATURES = RACINE / "candidatures"  # offres/ et spontanees/ dedans
+
+# Dans chaque dossier de candidature, seuls les documents à envoyer sont visibles ;
+# tout le reste (offre, choix de Claude, fiche…) va dans le sous-dossier caché .travail.
+TRAVAIL = ".travail"
+PUBLICS = {"cv.pdf", "cv_ats.pdf", "lettre.pdf", "mail.txt"}
+
+
+def fichier(dossier: Path, nom: str) -> Path:
+    dossier = Path(dossier)
+    return dossier / nom if nom in PUBLICS else dossier / TRAVAIL / nom
 POSTE_SPONTANE = "Candidature spontanée en alternance"
-CONSIGNE = "app/consigne_redaction.md"
+CONSIGNE = "code/app/consigne_redaction.md"
 
 # Mots qui orientent une offre vers un angle du profil. Compter coûte 0 token.
 MOTS_ANGLES = {
@@ -129,16 +139,16 @@ def preparer_dossier(texte_offre: str, entreprise: str, poste: str, lien: str = 
     profil = profil or charger_profil()
     parametres = parametres or charger_parametres()
     disponibilite = parametres.disponibilite if parametres else ""
-    racine = Path(racine or RACINE_CANDIDATURES)  # lu à l'appel : les tests peuvent le rediriger
+    racine = Path(racine or RACINE_CANDIDATURES / "offres")  # lu à l'appel : les tests peuvent le rediriger
     dossier = racine / f"{date.today().isoformat()}_{_slug(entreprise)}_{_slug(poste)}"
     if dossier.exists():
         raise FileExistsError(f"Ce dossier existe déjà : {dossier.name}")
-    dossier.mkdir(parents=True)
-    (dossier / "offre.txt").write_text(texte_offre.strip() + "\n", encoding="utf-8")
+    (dossier / TRAVAIL).mkdir(parents=True)
+    fichier(dossier, "offre.txt").write_text(texte_offre.strip() + "\n", encoding="utf-8")
     infos = {"entreprise": entreprise, "poste": poste, "lien": lien.strip(), "disponibilite": disponibilite,
              "contrat": deviner_contrat(texte_offre, poste), "date": date.today().isoformat()}
-    _ecrire_yaml(dossier / "infos.yaml", infos)
-    _ecrire_yaml(dossier / "extraits_profil.yaml", extraits_profil(profil, detecter_angles(texte_offre), disponibilite))
+    _ecrire_yaml(fichier(dossier, "infos.yaml"), infos)
+    _ecrire_yaml(fichier(dossier, "extraits_profil.yaml"), extraits_profil(profil, detecter_angles(texte_offre), disponibilite))
     return dossier
 
 
@@ -165,8 +175,8 @@ def preparer_candidature_spontanee(id_entreprise: str, racine: Path | None = Non
     ]
     dossier = preparer_dossier("\n".join(lignes), e["nom"], POSTE_SPONTANE, e["url"], racine=racine,
                                profil=profil, parametres=parametres)
-    infos = yaml.safe_load((dossier / "infos.yaml").read_text(encoding="utf-8"))
-    _ecrire_yaml(dossier / "infos.yaml", infos | {"type": "candidature_spontanee", "id_entreprise": id_entreprise})
+    infos = yaml.safe_load(fichier(dossier, "infos.yaml").read_text(encoding="utf-8"))
+    _ecrire_yaml(fichier(dossier, "infos.yaml"), infos | {"type": "candidature_spontanee", "id_entreprise": id_entreprise})
     return dossier
 
 
@@ -182,8 +192,8 @@ def preparer_offre_manuelle(titre: str, texte: str, lien: str = "", racine: Path
     except FileExistsError:
         dossier = preparer_dossier(texte, A_IDENTIFIER, f"{poste} {int(time.time()) % 10000}", lien, racine=racine,
                                    profil=profil, parametres=parametres)
-    infos = yaml.safe_load((dossier / "infos.yaml").read_text(encoding="utf-8"))
-    _ecrire_yaml(dossier / "infos.yaml", infos | {"a_identifier": True})
+    infos = yaml.safe_load(fichier(dossier, "infos.yaml").read_text(encoding="utf-8"))
+    _ecrire_yaml(fichier(dossier, "infos.yaml"), infos | {"a_identifier": True})
     return dossier
 
 
@@ -194,11 +204,11 @@ def consigne_claude(dossier: Path) -> str:
         chemin = chemin.relative_to(RACINE)
     except ValueError:
         pass
-    return f"Traite le dossier {chemin} en suivant {CONSIGNE}"
+    return f"Traite le dossier {chemin / TRAVAIL} en suivant {CONSIGNE}"
 
 
 def contenu_pret(dossier: Path) -> bool:
-    return (Path(dossier) / "contenu.yaml").exists()
+    return fichier(dossier, "contenu.yaml").exists()
 
 
 def verifier_lettre(texte: str, profil: Profil, nom: str = "lettre", max_mots: int = 400) -> list[str]:
@@ -286,7 +296,7 @@ def _ecrire_mail(chemin: Path, contenu: Contenu, contacts: list[str]) -> None:
 
 def lire_mail(dossier: Path) -> tuple[str, str, str]:
     """(destinataire, objet, corps) depuis mail.txt, même modifié à la main."""
-    entete, _, corps = (Path(dossier) / "mail.txt").read_text(encoding="utf-8").partition("\n\n")
+    entete, _, corps = fichier(dossier, "mail.txt").read_text(encoding="utf-8").partition("\n\n")
     champs = dict(ligne.split(" : ", 1) for ligne in entete.splitlines() if " : " in ligne)
     return champs.get("À", ""), champs.get("Objet", ""), corps.strip()
 
@@ -323,11 +333,11 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
     inconnus = elements - set(ELEMENTS)
     if inconnus:
         raise ValueError(f"Éléments inconnus : {', '.join(sorted(inconnus))} (cv, cvats, lettre, mail)")
-    if not (dossier / "contenu.yaml").exists():
+    if not fichier(dossier, "contenu.yaml").exists():
         raise ValueError("Claude n'a pas encore rédigé ce dossier : rien à générer.")
     profil = profil or charger_profil()
-    contenu = Contenu.model_validate(yaml.safe_load((dossier / "contenu.yaml").read_text(encoding="utf-8")))
-    infos = yaml.safe_load((dossier / "infos.yaml").read_text(encoding="utf-8"))
+    contenu = Contenu.model_validate(yaml.safe_load(fichier(dossier, "contenu.yaml").read_text(encoding="utf-8")))
+    infos = yaml.safe_load(fichier(dossier, "infos.yaml").read_text(encoding="utf-8"))
     if infos.get("a_identifier") and contenu.fiche:  # offre ajoutée à la main : Claude a trouvé l'entreprise et le poste
         infos["entreprise"] = contenu.fiche.nom_entreprise or infos["entreprise"]
         infos["poste"] = contenu.fiche.poste or infos["poste"]
@@ -338,30 +348,30 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
     avertissements_cv = []
     if "cv" in elements:
         avertissements_cv = _rendre_cv(profil, contenu, infos, cv, dossier)
-        fichiers.append(dossier / "cv.pdf")
+        fichiers.append(fichier(dossier, "cv.pdf"))
     if "cvats" in elements:
-        rendre_cv_ats(cv, dossier / "cv_ats.pdf")
-        fichiers.append(dossier / "cv_ats.pdf")
+        rendre_cv_ats(cv, fichier(dossier, "cv_ats.pdf"))
+        fichiers.append(fichier(dossier, "cv_ats.pdf"))
 
-    lettre = dossier / "lettre.md"
+    lettre = fichier(dossier, "lettre.md")
     if "lettre" in elements:
         if not lettre.exists():
             lettre.write_text(contenu.lettre.strip() + "\n", encoding="utf-8")
-        rendre_lettre(lettre.read_text(encoding="utf-8"), profil, dossier / "lettre.pdf")
-        fichiers += [lettre, dossier / "lettre.pdf"]
+        rendre_lettre(lettre.read_text(encoding="utf-8"), profil, fichier(dossier, "lettre.pdf"))
+        fichiers += [lettre, fichier(dossier, "lettre.pdf")]
 
-    texte_offre = (dossier / "offre.txt").read_text(encoding="utf-8")
+    texte_offre = fichier(dossier, "offre.txt").read_text(encoding="utf-8")
     contacts = trouver_emails(texte_offre)
     ecarts = contenu.ecarts + ecarts_technos(texte_offre, profil, contenu.ecarts)
-    _ecrire_fiche(dossier / "fiche.md", infos, contenu, ecarts, contacts)
-    fichiers.append(dossier / "fiche.md")
+    _ecrire_fiche(fichier(dossier, "fiche.md"), infos, contenu, ecarts, contacts)
+    fichiers.append(fichier(dossier, "fiche.md"))
 
     avertissements = [f"Écart : {e}" for e in ecarts]
     avertissements += cv.avertissements + avertissements_cv
     if lettre.exists():
         avertissements += verifier_lettre(lettre.read_text(encoding="utf-8"), profil)
 
-    mail = dossier / "mail.txt"
+    mail = fichier(dossier, "mail.txt")
     if "mail" in elements and not mail.exists() and contenu.mail:
         _ecrire_mail(mail, contenu, contacts)
     if mail.exists():
@@ -377,7 +387,7 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
     if "genere_le" not in infos:  # première génération : sert à détecter tes modifications ensuite
         infos["genere_le"] = time.time()
         Memoire().noter("dossiers_generes", 1)
-    _ecrire_yaml(dossier / "infos.yaml", infos)
+    _ecrire_yaml(fichier(dossier, "infos.yaml"), infos)
     return Resultat(fichiers=fichiers, avertissements=avertissements)
 
 
@@ -386,15 +396,15 @@ def _rendre_cv(profil: Profil, contenu: Contenu, infos: dict, cv, dossier: Path)
     from app.cv_modele import chrome_disponible, rendre_cv_modele
 
     if not chrome_disponible():
-        rendre_cv_humain(cv, dossier / "cv.pdf")
+        rendre_cv_humain(cv, fichier(dossier, "cv.pdf"))
         return ["Google Chrome introuvable : CV mis en forme simplifié, pas celui du modèle."]
-    extraits = yaml.safe_load((dossier / "extraits_profil.yaml").read_text(encoding="utf-8")) or {}
+    extraits = yaml.safe_load(fichier(dossier, "extraits_profil.yaml").read_text(encoding="utf-8")) or {}
     angle = (extraits.get("angles") or ["reseaux_cyber"])[0]
-    return rendre_cv_modele(profil, contenu, infos, dossier / "cv.pdf", angle=angle)
+    return rendre_cv_modele(profil, contenu, infos, fichier(dossier, "cv.pdf"), angle=angle)
 
 
 def _marquer_modifie(dossier: Path) -> None:
-    chemin = Path(dossier) / "infos.yaml"
+    chemin = fichier(dossier, "infos.yaml")
     infos = yaml.safe_load(chemin.read_text(encoding="utf-8"))
     _ecrire_yaml(chemin, infos | {"modifie": True})
 
@@ -402,15 +412,15 @@ def _marquer_modifie(dossier: Path) -> None:
 def enregistrer_lettre(dossier: Path, texte: str, profil: Profil | None = None) -> None:
     """Sauvegarde la lettre modifiée et refait lettre.pdf si elle existait déjà."""
     dossier = Path(dossier)
-    (dossier / "lettre.md").write_text(texte.strip() + "\n", encoding="utf-8")
-    if (dossier / "lettre.pdf").exists():
-        rendre_lettre(texte, profil or charger_profil(), dossier / "lettre.pdf")
+    fichier(dossier, "lettre.md").write_text(texte.strip() + "\n", encoding="utf-8")
+    if fichier(dossier, "lettre.pdf").exists():
+        rendre_lettre(texte, profil or charger_profil(), fichier(dossier, "lettre.pdf"))
     _marquer_modifie(dossier)
 
 
 def enregistrer_mail(dossier: Path, texte: str) -> None:
     """Sauvegarde mail.txt modifié (garder les lignes « À : » et « Objet : » en tête)."""
-    (Path(dossier) / "mail.txt").write_text(texte.strip() + "\n", encoding="utf-8")
+    fichier(dossier, "mail.txt").write_text(texte.strip() + "\n", encoding="utf-8")
     _marquer_modifie(dossier)
 
 

@@ -1,10 +1,12 @@
 """Préparation du dossier (Mode A), extraits ciblés et vérification de la lettre."""
 
 import pytest
+
 import yaml
 from pydantic import ValidationError
 
 from app.dossier import (
+    fichier,
     consigne_claude,
     contenu_pret,
     detecter_angles,
@@ -20,13 +22,14 @@ from tests.conftest import OFFRE_FULLSTACK
 def test_preparer_dossier_cree_les_fichiers(tmp_path, profil):
     dossier = preparer_dossier(OFFRE_FULLSTACK, "Safran", "Stage développeur full stack", racine=tmp_path, profil=profil)
     assert dossier.name.endswith("_safran_stage-developpeur-full-stack")
-    assert {f.name for f in dossier.iterdir()} == {"offre.txt", "infos.yaml", "extraits_profil.yaml"}
+    assert {f.name for f in dossier.iterdir()} == {".travail"}  # rien de technique à côté des documents
+    assert {f.name for f in (dossier / ".travail").iterdir()} == {"offre.txt", "infos.yaml", "extraits_profil.yaml"}
     assert not contenu_pret(dossier)
     assert dossier.name in consigne_claude(dossier)
 
 
 def _disponibilite_des_extraits(dossier):
-    return yaml.safe_load((dossier / "extraits_profil.yaml").read_text(encoding="utf-8"))["recherche"]["disponibilite"]
+    return yaml.safe_load(fichier(dossier, "extraits_profil.yaml").read_text(encoding="utf-8"))["recherche"]["disponibilite"]
 
 
 def test_disponibilite_reprise_de_la_derniere_recherche(tmp_path, profil):
@@ -54,7 +57,7 @@ def test_meme_dossier_refuse(tmp_path, profil):
 
 def _extraits(tmp_path, profil):
     dossier = preparer_dossier(OFFRE_FULLSTACK, "E", "P", racine=tmp_path, profil=profil)
-    return (dossier / "extraits_profil.yaml").read_text(encoding="utf-8")
+    return fichier(dossier, "extraits_profil.yaml").read_text(encoding="utf-8")
 
 
 def test_extraits_sans_coordonnees(tmp_path, profil):
@@ -104,7 +107,7 @@ def test_generer_puis_lettre_modifiee_jamais_ecrasee(dossier_pret, profil):
     assert "Écart : Anglais courant demandé" in resultat.avertissements
     enregistrer_lettre(dossier_pret, "Ma version relue.")
     generer_documents(dossier_pret, profil=profil)
-    assert (dossier_pret / "lettre.md").read_text(encoding="utf-8") == "Ma version relue.\n"
+    assert fichier(dossier_pret, "lettre.md").read_text(encoding="utf-8") == "Ma version relue.\n"
 
 
 def test_extraits_contiennent_nom_et_ville_pour_signer(tmp_path, profil):

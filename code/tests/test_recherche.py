@@ -197,7 +197,7 @@ def test_cle_absente_message_clair(monkeypatch, tmp_path):
     from app.sources import commun
 
     monkeypatch.delenv("LBA_API_KEY", raising=False)
-    monkeypatch.setattr(commun, "RACINE", tmp_path)
+    monkeypatch.setattr(commun, "CODE", tmp_path)
     with pytest.raises(ErreurSource, match=".env.exemple"):
         commun.cle_api("LBA_API_KEY")
 

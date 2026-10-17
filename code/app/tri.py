@@ -10,7 +10,7 @@ from pathlib import Path
 import yaml
 
 from app import dossier as _dossier
-from app.dossier import preparer_candidature_spontanee, preparer_dossier
+from app.dossier import TRAVAIL, fichier, preparer_candidature_spontanee, preparer_dossier
 from app.memoire import Memoire
 from app.reglages import Reglages, charger_reglages
 
@@ -86,16 +86,16 @@ def creer_dossiers_gardes(memoire: Memoire | None = None, reglages: Reglages | N
                          f"{ligne['description']}")
                 try:
                     dossier = preparer_dossier(texte, ligne["entreprise"], ligne["titre"], ligne["url"],
-                                               racine=racine, **options)
+                                               racine=racine / "offres", **options)
                 except FileExistsError:  # même entreprise et même intitulé le même jour
                     dossier = preparer_dossier(texte, ligne["entreprise"], f"{ligne['titre']} {ligne['id'][-6:]}",
-                                               ligne["url"], racine=racine, **options)
+                                               ligne["url"], racine=racine / "offres", **options)
             else:
-                dossier = preparer_candidature_spontanee(ligne["id"], racine=Path(racine) / "spontanees",
+                dossier = preparer_candidature_spontanee(ligne["id"], racine=racine / "spontanees",
                                                          memoire=memoire, **options)
-            infos = yaml.safe_load((dossier / "infos.yaml").read_text(encoding="utf-8"))
+            infos = yaml.safe_load(fichier(dossier, "infos.yaml").read_text(encoding="utf-8"))
             contrat = ligne["contrat"] if categorie == "offre" else "alternance"
-            (dossier / "infos.yaml").write_text(yaml.safe_dump(infos | {"contrat": contrat, "id_source": ligne["id"]},
+            fichier(dossier, "infos.yaml").write_text(yaml.safe_dump(infos | {"contrat": contrat, "id_source": ligne["id"]},
                                                                allow_unicode=True, sort_keys=False), encoding="utf-8")
             memoire.modifier(categorie, ligne["id"], dossier=str(dossier))
             memoire.noter("dossiers_crees", 1)
@@ -114,7 +114,9 @@ def annuler(memoire: Memoire | None = None) -> str:
     dossier = memoire.ligne(categorie, id_)["dossier"]
     if derniere["nouveau_statut"] == "gardee" and dossier:
         chemin = Path(dossier)
-        if chemin.exists() and {f.name for f in chemin.iterdir()} <= FICHIERS_AUTOMATIQUES:
+        intact = chemin.exists() and {f.name for f in chemin.iterdir()} <= {TRAVAIL, ".DS_Store"} \
+            and {f.name for f in (chemin / TRAVAIL).iterdir()} <= FICHIERS_AUTOMATIQUES
+        if intact:
             shutil.rmtree(chemin)  # seulement les 3 fichiers créés automatiquement, rien de rédigé
             memoire.noter("dossiers_crees", -1)
             memoire.modifier(categorie, id_, dossier=None)

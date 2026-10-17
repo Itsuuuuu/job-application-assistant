@@ -13,15 +13,14 @@ from typing import Literal
 from pydantic import BaseModel, Field, ValidationError
 
 from app.memoire import Memoire
-from app.profil import RACINE
+from app.profil import DONNEES, RACINE
 from app.reglages import Reglages, charger_reglages
 
-DONNEES = RACINE / "donnees"
 CHEMIN_LOT = DONNEES / "lot_a_juger.md"
 CHEMIN_CORRESPONDANCE = DONNEES / "lot_correspondance.json"
 CHEMIN_JUGEMENT = DONNEES / "jugement.json"
 CHEMIN_RESUME = RACINE / "profil" / "resume_court.md"
-CONSIGNE = "app/consigne_jugement.md"
+CONSIGNE = "code/app/consigne_jugement.md"
 
 
 class Jugement(BaseModel):

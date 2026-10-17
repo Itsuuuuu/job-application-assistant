@@ -5,9 +5,9 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, Field
 
-from app.profil import RACINE
+from app.profil import DONNEES
 
-CHEMIN_REGLAGES = RACINE / "donnees" / "reglages.yaml"
+CHEMIN_REGLAGES = DONNEES / "reglages.yaml"
 
 
 class Reglages(BaseModel):

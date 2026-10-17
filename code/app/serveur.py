@@ -13,14 +13,14 @@ from flask import Flask, abort, jsonify, request, send_from_directory
 from pydantic import ValidationError
 
 from app import documents, suivi
-from app.dossier import (A_IDENTIFIER, consigne_claude, enregistrer_lettre, enregistrer_mail_champs,
+from app.dossier import (A_IDENTIFIER, consigne_claude, fichier, enregistrer_lettre, enregistrer_mail_champs,
                          generer_documents, lien_mailto, lire_mail, preparer_offre_manuelle)
 from app.ia import ConfigIA, ErreurIA, charger_ia, enregistrer_cle, enregistrer_ia, etat, tester
 from app import jugement as _jugement
 from app.jugement import CONSIGNE as CONSIGNE_JUGEMENT, importer_jugement, preparer_jugement
 from app.lecture import ErreurLecture, lire_fichier, lire_lien
 from app.memoire import Memoire
-from app.profil import RACINE
+from app.profil import CODE
 from app.recherche import ParametresRecherche, charger_parametres, lancer_recherche
 from app.reglages import Reglages, charger_reglages, enregistrer_reglages
 from app.tri import a_trier, annuler, decider, entreprises_a_trier
@@ -28,7 +28,7 @@ from app.validation import (STATUTS_CHOISIS, consigne_dossiers_en_attente, dossi
                             marquer, tous_les_dossiers)
 from app.villes import suggerer
 
-INTERFACE = RACINE / "interface"
+INTERFACE = CODE / "interface"
 ORIGINES = re.compile(r"^(null|https?://(127\.0\.0\.1|localhost|\[::1\])(:\d+)?)$")
 PDF = {"cv.pdf", "cv_ats.pdf", "lettre.pdf"}
 BILAN = ("jugees", "retenues", "ecartees_claude", "gardees", "dossiers_crees", "dossiers_generes")
@@ -94,10 +94,10 @@ def _dossier(id_: str) -> Path:
 
 
 @app.get("/fichiers/<id_>/<nom>")
-def fichier(id_, nom):
+def fichier_pdf(id_, nom):
     if nom not in PDF:
         abort(404)
-    return send_from_directory(_dossier(id_), nom)
+    return send_from_directory(fichier(_dossier(id_), nom).parent, nom)
 
 
 # --- Recherche ------------------------------------------------------------------
@@ -167,7 +167,7 @@ def offre_manuelle():
 @app.post("/api/jugement/preparer")
 def jugement_preparer():
     _, nombre = preparer_jugement()
-    consigne = (f"Juge les nouvelles offres : {nombre} offre(s) dans donnees/lot_a_juger.md, en suivant {CONSIGNE_JUGEMENT}"
+    consigne = (f"Juge les nouvelles offres : {nombre} offre(s) dans code/donnees/lot_a_juger.md, en suivant {CONSIGNE_JUGEMENT}"
                 if nombre else "Aucune offre à juger (ou plafond du jour atteint).")
     return jsonify(nombre=nombre, consigne=consigne)
 
@@ -175,7 +175,7 @@ def jugement_preparer():
 @app.post("/api/jugement/importer")
 def jugement_importer():
     if not (_jugement.DONNEES / "jugement.json").exists():
-        raise ValueError("Claude n'a pas encore écrit donnees/jugement.json.")
+        raise ValueError("Claude n'a pas encore écrit code/donnees/jugement.json.")
     b = importer_jugement()
     return jsonify(retenues=len(b.retenues), ecartees=len(b.ecartees), fermees=len(b.fermees),
                    oubliees=len(b.oubliees), erreurs=b.erreurs)
@@ -240,7 +240,7 @@ def dossiers_rediger():
 
 
 def _fiche_markdown(dossier: Path, infos: dict) -> str:
-    fiche = dossier / "fiche.md"
+    fiche = fichier(dossier, "fiche.md")
     if fiche.exists():  # les écarts sont affichés à part par l'interface
         return fiche.read_text(encoding="utf-8").split("## Écarts avec mon profil")[0].strip() + "\n"
     return (f"## Poste\n\n- **Entreprise** : {infos['entreprise']}\n- **Poste** : {infos['poste']}\n"
@@ -251,15 +251,15 @@ def _fiche_markdown(dossier: Path, infos: dict) -> str:
 @app.get("/api/dossiers/<id_>")
 def dossier_detail(id_):
     dossier = _dossier(id_)
-    infos = yaml.safe_load((dossier / "infos.yaml").read_text(encoding="utf-8"))
+    infos = yaml.safe_load(fichier(dossier, "infos.yaml").read_text(encoding="utf-8"))
     resume = next(d for d in lister_dossiers() if d["chemin"] == dossier)
-    if (dossier / "mail.txt").exists():
+    if fichier(dossier, "mail.txt").exists():
         destinataire, objet, texte = lire_mail(dossier)
         mail = {"destinataire": "" if destinataire.startswith("[") else destinataire, "objet": objet, "corps": texte}
     else:
         mail = {"destinataire": "", "objet": "", "corps": ""}
-    url = lambda nom: f"{request.host_url}fichiers/{id_}/{nom}" if (dossier / nom).exists() else None  # noqa: E731
-    lettre = dossier / "lettre.md"
+    url = lambda nom: f"{request.host_url}fichiers/{id_}/{nom}" if fichier(dossier, nom).exists() else None  # noqa: E731
+    lettre = fichier(dossier, "lettre.md")
     return jsonify(statut=resume["statut"], ecarts=resume["ecarts"], fiche_markdown=_fiche_markdown(dossier, infos),
                    lettre=lettre.read_text(encoding="utf-8") if lettre.exists() else "", mail=mail,
                    cv_url=url("cv.pdf"), cv_ats_url=url("cv_ats.pdf"))
@@ -290,7 +290,7 @@ def dossier_mail(id_):
 @app.get("/api/dossiers/<id_>/mailto")
 def dossier_mailto(id_):
     dossier = _dossier(id_)
-    if not (dossier / "mail.txt").exists():
+    if not fichier(dossier, "mail.txt").exists():
         raise ValueError("Pas encore de mail : génère-le d'abord.")
     return jsonify(lien=lien_mailto(dossier))
 
@@ -303,7 +303,7 @@ def dossier_statut(id_):
     dossier = _dossier(id_)
     marquer(dossier, nouveau)
     if nouveau == "envoye" and not suivi.deja_suivi(dossier.name):  # ligne ajoutée au suivi, pour t'éviter de la saisir
-        infos = yaml.safe_load((dossier / "infos.yaml").read_text(encoding="utf-8"))
+        infos = yaml.safe_load(fichier(dossier, "infos.yaml").read_text(encoding="utf-8"))
         spontanee = infos.get("type") == "candidature_spontanee"
         suivi.ajouter(infos["entreprise"] if infos["entreprise"] != A_IDENTIFIER else dossier.name,
                       "" if spontanee else infos["poste"], contrat=infos.get("contrat", "alternance"),

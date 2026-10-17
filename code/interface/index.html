@@ -1153,20 +1153,18 @@ input[type=range]{accent-color:var(--btn)}
 /* V105 : toutes les lignes ont la même tuile grise (spécificité renforcée) */
 .app .catwrap .catlist .crow:not(#_),.app .catwrap .catlist .crow:not(#_):last-child,.app .catwrap .catlist .crow:not(#_):first-child,.app .catwrap .catlist .crow:not(#_):not(:last-child){background:rgba(120,120,128,.08)!important;border:0!important;border-bottom:0!important;border-radius:16px!important;box-shadow:none!important;padding:18px 20px!important;margin:0!important}
 .app .catwrap .catlist .crow:not(#_):hover{background:rgba(120,120,128,.13)!important}
-</style>
-<style>
-/* Consommation de l'abonnement Claude (ajout : % réel lu dans les réponses de Claude) */
-.usagebox{margin:6px 6px 10px;padding:12px;border-radius:12px;background:color-mix(in srgb,var(--card) 70%,transparent);border:.5px solid var(--line);display:flex;flex-direction:column;gap:6px;font-size:12px}
-.usagebox .ub-t{font-weight:600;font-size:12.5px}
-.usagebox .ub-row{display:flex;justify-content:space-between;color:var(--ink2)}
-.usagebox .ub-row b{color:var(--ink);font-weight:600}
-.usagebox progress{appearance:none;-webkit-appearance:none;width:100%;height:6px;border:0;border-radius:3px;overflow:hidden;background:color-mix(in srgb,var(--line) 70%,transparent)}
-.usagebox progress::-webkit-progress-bar{background:color-mix(in srgb,var(--line) 70%,transparent);border-radius:3px}
-.usagebox progress::-webkit-progress-value{background:color-mix(in srgb,var(--tint) 55%,var(--accent));border-radius:3px}
-.usagebox progress.haut::-webkit-progress-value{background:#E2A23B}
-.usagebox .ub-s{color:var(--ink2);font-size:11px;line-height:1.35}
-.usagebox .ub-btn{align-self:flex-start;border:0;background:transparent;color:var(--tint);padding:0;font-size:11.5px}
-.cout{font-size:12.5px;color:var(--ink2)}
+
+/* V107 : carte de consommation de l'IA (barre latérale) et coût estimé */
+.app .usage{margin:0 10px 8px;padding:12px 14px;border-radius:14px;background:rgba(120,120,128,.08);display:flex;flex-direction:column;gap:8px;text-align:left}
+.app .u-t{font-size:12.5px;font-weight:600;color:var(--ink)}
+.app .u-l{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);margin-bottom:4px}
+.app .u-bar{height:6px;border-radius:999px;background:rgba(120,120,128,.18);overflow:hidden}
+.app .u-bar i{display:block;height:100%;border-radius:999px;background:var(--btn)}
+.app .u-bar i.warn{background:#F0A44B}
+.app .u-s{font-size:11.5px;line-height:1.35;color:var(--ink2)}
+.app .u-b{align-self:flex-start;border:0;background:none;padding:0;font:inherit;font-size:12px;font-weight:500;color:var(--btn);cursor:pointer}
+.app .u-b:hover{opacity:.75}
+.app .est{font-size:12.5px;color:var(--ink2);line-height:1.4}
 </style>
 </helmet>
 
@@ -1212,17 +1210,19 @@ input[type=range]{accent-color:var(--btn)}
       
     </button>
     <div style="flex:1 1 auto; min-height:24px"></div>
-    <div class="usagebox" aria-label="Consommation de l'IA">
-      <div class="ub-t">{{usageTitre}}</div>
-      <sc-for list="{{usageJauges}}" as="j" hint-placeholder-count="2">
-        <div class="ub-row"><span>{{j.libelle}}</span><b>{{j.texte}}</b></div>
-        <progress class="{{j.cls}}" value="{{j.pct}}" max="100"></progress>
+    <sc-if value="{{uHas}}" hint-placeholder-val="{{ true }}">
+    <div class="usage" aria-label="Consommation de l'IA">
+      <div class="u-t">{{uTitre}}</div>
+      <sc-for list="{{uJauges}}" as="j" hint-placeholder-count="2">
+        <div class="u-j">
+          <div class="u-l"><span>{{j.libelle}}</span><span>{{j.pctTxt}}</span></div>
+          <div class="u-bar"><i class="{{j.cls}}" style="width:{{j.w}}"></i></div>
+        </div>
       </sc-for>
-      <sc-for list="{{usageLignes}}" as="l" hint-placeholder-count="2"><div class="ub-s">{{l}}</div></sc-for>
-      <sc-if value="{{usageActualisable}}" hint-placeholder-val="{{ true }}">
-        <button class="ub-btn" onClick="{{actualiserUsage}}" disabled="{{usageBusy}}">{{usageBtn}}</button>
-      </sc-if>
+      <sc-for list="{{uLignes}}" as="l" hint-placeholder-count="2"><div class="u-s">{{l.t}}</div></sc-for>
+      <sc-if value="{{uAct}}" hint-placeholder-val="{{ true }}"><button class="u-b" onClick="{{uActualiser}}">{{uActLabel}}</button></sc-if>
     </div>
+    </sc-if>
     <button class="nav {{nav.reglages}}" onClick="{{go.reglages}}">
       <span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.9"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z" transform="translate(1.8 1.8) scale(.85)"/></svg></span>
       <span class="lbl"><b>Réglages</b><small>Application et IA</small></span>
@@ -1424,7 +1424,7 @@ input[type=range]{accent-color:var(--btn)}
           <div class="groupcap">Jugement par {{iaNom}}</div>
           <div class="card stack" style="background:color-mix(in srgb,var(--accent) 22%,var(--card))">
             <div style="font-size:15px;font-weight:600">{{jugementTexte}}</div>
-            <sc-if value="{{coutJugement}}" hint-placeholder-val="{{ true }}"><div class="cout">{{coutJugement}}</div></sc-if>
+            <sc-if value="{{estJug}}" hint-placeholder-val="{{ true }}"><div class="est">{{estJug}}</div></sc-if>
             <sc-if value="{{jug}}" hint-placeholder-val="{{ false }}">
               <div class="copybox">{{jug.consigne}}</div>
             </sc-if>
@@ -1658,7 +1658,7 @@ input[type=range]{accent-color:var(--btn)}
               <div class="notice stack redbox">
                 <div class="rb-t">{{consigneTexte}}</div>
                 <div class="sub" style="font-size:13.5px">{{iaNom}} écrit la lettre et le mail tout seul. Tu relis ensuite ici, rien n'est envoyé.</div>
-                <sc-if value="{{coutRedaction}}" hint-placeholder-val="{{ true }}"><div class="cout">{{coutRedaction}}</div></sc-if>
+                <sc-if value="{{estRedac}}" hint-placeholder-val="{{ true }}"><div class="est">{{estRedac}}</div></sc-if>
                 <button class="btn" style="white-space:nowrap" onClick="{{lancerRedaction}}">{{redigeLabel}}</button>
               </div>
               </sc-if>
@@ -2082,32 +2082,31 @@ class Component extends DCLogic {
     const patch = { offres: r[1], entreprises: r[2], dossiers: r[3], consigneD: r[4], reg: r[5], bilan: r[6], docs: r[7], ia: r[8] };
     if (first) patch.f = Object.assign({}, this.state.f, r[0]);
     this.setState(patch);
-    this.refreshUsage();
+    this.loadUsage();
     if (first && r[3].length) {
       const prem = r[3].find((d) => ['a_relire', 'modifie'].includes(d.statut)) || r[3][0];
       this.openDossier(prem.id);
     }
   }
-  async refreshTri() {
-    const r = await this.safe(() => Promise.all([API.tri.offres(), API.tri.entreprises(), API.dossiers.liste(), API.dossiers.consigne(), API.bilan()]));
-    if (r) this.setState({ offres: r[0], entreprises: r[1], dossiers: r[2], consigneD: r[3], bilan: r[4] });
-    this.refreshUsage();
-  }
-  async refreshUsage() {
-    const u = await this.safe(() => API.usage.get());
-    if (u) this.setState({ usage: u });
+  async loadUsage() {
+    try { const u = await API.usage.get(); this.setState({ usage: u }); } catch (e) { /* carte facultative */ }
   }
   async actualiserUsage() {
     if (this.state.usageBusy) return;
     this.setState({ usageBusy: true });
-    await this.safe(() => API.usage.actualiser());
-    await this.refreshUsage();
+    try { await API.usage.actualiser(); } catch (e) { this.say((e && e.message) || 'Mesure impossible.'); }
     this.setState({ usageBusy: false });
+    this.loadUsage();
+  }
+  async refreshTri() {
+    const r = await this.safe(() => Promise.all([API.tri.offres(), API.tri.entreprises(), API.dossiers.liste(), API.dossiers.consigne(), API.bilan()]));
+    if (r) this.setState({ offres: r[0], entreprises: r[1], dossiers: r[2], consigneD: r[3], bilan: r[4] });
+    this.loadUsage();
   }
   async refreshDossiers() {
     const r = await this.safe(() => Promise.all([API.dossiers.liste(), API.dossiers.consigne(), API.bilan()]));
     if (r) this.setState({ dossiers: r[0], consigneD: r[1], bilan: r[2] });
-    this.refreshUsage();
+    this.loadUsage();
     if (this.state.sel) this.loadDet(this.state.sel, true);
   }
   async loadDet(id, keepTab) {
@@ -2378,24 +2377,6 @@ class Component extends DCLogic {
     const d = await this.safe(() => Promise.all([API.dossiers.liste(), API.dossiers.consigne(), API.bilan()]));
     if (d) this.setState({ dossiers: d[0], consigneD: d[1], bilan: d[2] });
   }
-  usageVals(s) {
-    const u = s.usage || {};
-    const est = u.estimation || {};
-    const nb = (n) => Number(n || 0).toLocaleString('fr-FR');
-    const heure = (iso) => { if (!iso) return ''; const d = new Date(iso); return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h '); };
-    const jour = (iso) => (iso ? new Date(iso).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : '');
-    const cout = (e) => (e && e.tokens ? 'Coût estimé : ~' + nb(e.tokens) + ' tokens' + (e.pct_session != null ? ' (≈ ' + String(e.pct_session).replace('.', ',') + ' % de ta session)' : '') : '');
-    /* Carte générique : le serveur dit quoi afficher selon l'IA choisie (titre, jauges éventuelles, lignes). */
-    const c = u.carte || { titre: 'Consommation de l\'IA', jauges: [], lignes: ['Chargement…'], actualiser: null };
-    return {
-      usageTitre: c.titre,
-      usageJauges: (c.jauges || []).map((j) => ({ libelle: j.libelle, pct: j.pct, texte: j.pct + ' %', cls: j.alerte ? 'haut' : '' })),
-      usageLignes: c.lignes || [], usageActualisable: !!c.actualiser,
-      usageBusy: !!s.usageBusy, usageBtn: s.usageBusy ? 'Mesure en cours…' : (c.actualiser || ''),
-      actualiserUsage: () => this.actualiserUsage(),
-      coutRedaction: cout(est.redaction), coutJugement: cout(est.jugement)
-    };
-  }
   async rediger() {
     if (this.state.redige) return;
     this.setState({ redige: true });
@@ -2403,7 +2384,7 @@ class Component extends DCLogic {
     const d = await this.safe(() => Promise.all([API.dossiers.liste(), API.dossiers.consigne(), API.bilan()]));
     if (d) this.setState({ dossiers: d[0], consigneD: d[1], bilan: d[2] });
     this.setState({ redige: false });
-    this.refreshUsage();
+    this.loadUsage();
   }
   pickIaProvider(id) {
     const cur = this.state.ia;
@@ -2417,7 +2398,7 @@ class Component extends DCLogic {
     delete body.cle_definie;
     if (this.state.iaKey) body.cle_api = this.state.iaKey;
     const r = await this.safe(() => API.ia.put(body));
-    if (r) { this.setState({ ia: r, iaKey: '' }); this.say('Connexion enregistrée'); this.refreshUsage(); }
+    if (r) { this.setState({ ia: r, iaKey: '' }); this.say('Connexion enregistrée'); this.loadUsage(); }
   }
   async testIa() {
     this.setState({ iaTest: 'Test en cours…' });
@@ -2429,8 +2410,8 @@ class Component extends DCLogic {
       this.setState({ ia: saved, iaKey: '' });
       const r = await API.ia.tester();
       this.setState({ iaTest: (r && r.message) || 'Connexion réussie.' });
-      this.refreshUsage();
     } catch (e) { this.setState({ iaTest: (e && e.message) || 'Le test a échoué.' }); }
+    this.loadUsage();
   }
   extraVals(s) {
     const f = s.f; const doms = f.domaines || [];
@@ -2764,6 +2745,25 @@ class Component extends DCLogic {
       loading: s.loading, lancerLabel: s.loading ? 'Recherche en cours…' : 'Lancer la recherche', lancer: () => this.lancer(),
       bilanR: b, showEc: s.showEc, ecartees: s.ecartees, ecarteesLabel: s.showEc ? 'Masquer les écartées' : 'Voir les écartées', toggleEcartees: () => this.toggleEcartees(),
       showJugement, jugementTexte, jug: s.jug, jugRes: s.jugRes,
+      ...(() => {
+        const u = s.usage || {}; const c = u.carte || null; const e = u.estimation || {};
+        const fr = (n) => String(n).replace('.', ',');
+        const tk = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+        const est = (x) => {
+          if (!x || !x.tokens) return '';
+          let r = 'Coût estimé : ~' + tk(x.tokens) + ' tokens';
+          if (x.pct_session != null) r += ' (≈ ' + fr(x.pct_session) + ' % de ta session)';
+          return r;
+        };
+        return {
+          uHas: !!c, uTitre: c ? c.titre : '',
+          uJauges: c ? (c.jauges || []).map((j) => ({ libelle: j.libelle, pctTxt: j.pct + ' %', cls: j.alerte ? 'warn' : '', w: Math.max(0, Math.min(100, j.pct)) + '%' })) : [],
+          uLignes: c ? (c.lignes || []).map((t) => ({ t })) : [],
+          uAct: !!(c && c.actualiser), uActLabel: s.usageBusy ? 'Mesure en cours…' : (c && c.actualiser) || '',
+          uActualiser: () => this.actualiserUsage(),
+          estRedac: est(e.redaction), estJug: est(e.jugement)
+        };
+      })(),
       preparerJugement: () => this.preparerJugement(), importerJugement: () => this.importerJugement(),
       copierJug: () => s.jug && this.copy(s.jug.consigne, 'Copié'),
       manual: s.manual, m: mView, setM, openManual: () => this.setState({ manual: true }), closeManual: () => this.setState({ manual: false, m: { lien: '', fichier: null, drag: false } }), sendManual: () => this.sendManual(),
@@ -2775,7 +2775,6 @@ class Component extends DCLogic {
       /* dossiers */
       filtres, liD: liste.length <= 4 ? 'd1' : (liste.length <= 7 ? 'd2' : 'd3'), listeDossiers: liste, listeHas: liste.length > 0, listeVide: liste.length === 0,
       consigneD: s.consigneD || {}, consigneTexte: nAttente + (nAttente > 1 ? ' candidatures à faire rédiger' : ' candidature à faire rédiger') + ' par ' + this.iaInfo(s).court,
-      ...this.usageVals(s),
       lancerRedaction: () => this.rediger(), redigeLabel: s.redige ? 'Rédaction en cours…' : 'Lancer la rédaction', copierConsigneD: () => s.consigneD && this.copy(s.consigneD.consigne, 'Copié'),
       det, noDet: !dt, tabs, tabFiche: s.tab === 'fiche', tabCv: s.tab === 'cv' || s.tab === 'cvats', tabLettre: s.tab === 'lettre', tabMail: s.tab === 'mail',
       ficheBlocs, cvUrl: cvUrl || '', noCv: !cvUrl, cvLabel: s.tab === 'cvats' ? 'cv_ats.pdf' : 'cv.pdf',

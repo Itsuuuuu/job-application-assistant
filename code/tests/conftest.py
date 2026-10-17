@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+
 import yaml
 
 from app.cv import Contenu, Fiche, Mail
@@ -44,8 +45,9 @@ def contenu():
 @pytest.fixture
 def dossier_pret(tmp_path, profil, contenu):
     """Un dossier préparé où « Claude » a déjà écrit contenu.yaml."""
-    from app.dossier import preparer_dossier
+    from app.dossier import fichier, preparer_dossier
 
-    dossier = preparer_dossier(OFFRE_FULLSTACK, "Entreprise Test", "Stage full stack", racine=tmp_path, profil=profil)
-    (dossier / "contenu.yaml").write_text(yaml.safe_dump(contenu.model_dump(), allow_unicode=True), encoding="utf-8")
+    dossier = preparer_dossier(OFFRE_FULLSTACK, "Entreprise Test", "Stage full stack", racine=tmp_path / "offres",
+                               profil=profil)
+    fichier(dossier, "contenu.yaml").write_text(yaml.safe_dump(contenu.model_dump(), allow_unicode=True), encoding="utf-8")
     return dossier

@@ -19,9 +19,9 @@ import yaml
 from pydantic import BaseModel
 
 from app import usage
-from app.profil import RACINE
+from app.profil import DONNEES
 
-CHEMIN_IA = RACINE / "donnees" / "ia.yaml"
+CHEMIN_IA = DONNEES / "ia.yaml"
 SERVICE_TROUSSEAU = "assistant-candidature"
 LIMITE = re.compile(r"usage limit|rate limit|limit reached|quota|too many requests|limite", re.I)
 

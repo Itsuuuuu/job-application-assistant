@@ -1,6 +1,6 @@
 # Consigne : juger un lot d'offres (Mode A)
 
-Lis **uniquement** `donnees/lot_a_juger.md`. Écris `donnees/jugement.json`, puis arrête-toi.
+Lis **uniquement** `code/donnees/lot_a_juger.md`. Écris `code/donnees/jugement.json`, puis arrête-toi.
 Le fichier contient une liste JSON, un objet par offre du lot, et rien d'autre :
 
 ```json

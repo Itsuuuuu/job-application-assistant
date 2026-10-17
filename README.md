@@ -6,46 +6,53 @@ Les règles du projet sont dans `CLAUDE.md`.
 
 ```
 logiciel_cv/
-├── app/            Le code Python : toute la logique (profil, offres, CV, lettre). Aucune interface ici.
-├── interface/      L'interface graphique (conçue avec Claude Design). Elle appelle les fonctions de app/.
-├── tests/          Les tests automatiques (pytest), dont ceux de la règle n°1 : rien d'inventé.
-├── donnees/        PRIVÉ, hors git. Paramètres de la dernière recherche (recherche.yaml) et mémoire des offres (offres.db).
-├── profil/         PRIVÉ, hors git. Mes données : profil.yaml (source de vérité) et resume_court.md.
-└── candidatures/   PRIVÉ, hors git. Un dossier par offre gardée (et spontanees/ : un dossier par entreprise gardée) :
-    └── <date>_<entreprise>_<poste>/
-        ├── offre.txt              l'offre telle que collée
-        ├── infos.yaml             entreprise, poste, disponibilité, date
-        ├── extraits_profil.yaml   seulement les parties du profil utiles pour cette offre (choisies par le code)
-        ├── contenu.yaml           les choix de Claude : éléments du profil à mettre, lettre, écarts
-        ├── cv.pdf  cv_ats.pdf     générés par le code à partir de profil.yaml
-        ├── lettre.md              modifiable ; lettre.pdf est refaite depuis lettre.md à chaque génération
-        ├── fiche.md               entreprise, poste, lien, contact, missions, écarts avec mon profil
-        └── mail.txt               brouillon modifiable (À, Objet, Pièces jointes, texte) : rien n'est envoyé
+├── Lancer l'assistant.command   Double-clic : ouvre l'assistant dans le navigateur.
+├── candidatures/                PRIVÉ, hors git. Ce que tu récupères pour postuler :
+│   ├── offres/                  une candidature par offre gardée
+│   │   └── <date>_<entreprise>_<poste>/
+│   │       ├── cv.pdf  cv_ats.pdf  lettre.pdf  mail.txt     les documents à envoyer, rien d'autre
+│   │       └── .travail/        (caché) offre, choix de Claude, fiche, lettre modifiable…
+│   └── spontanees/              une candidature spontanée par entreprise gardée (même rangement)
+├── profil/                      PRIVÉ, hors git. profil.yaml (source de vérité), resume_court.md, documents/.
+├── code/                        Tout le logiciel :
+│   ├── app/                     la logique Python (aucune interface ici)
+│   ├── interface/               l'interface (Claude Design), servie par app/serveur.py
+│   ├── tests/                   les tests automatiques, dont ceux de la règle n°1
+│   ├── donnees/                 PRIVÉ, hors git : base des offres, paramètres, consommation
+│   ├── .env                     PRIVÉ, hors git : clé La Bonne Alternance
+│   └── requirements.txt
+├── CLAUDE.md  README.md
+└── .venv/                       (caché) Python et ses bibliothèques
 ```
+
+Dans `.travail/` : `offre.txt`, `infos.yaml`, `extraits_profil.yaml`, `contenu.yaml` (choix de Claude),
+`lettre.md` (la lettre modifiable, d'où est refaite `lettre.pdf`) et `fiche.md`.
 
 ## Interface graphique
 
+Double-cliquer sur **Lancer l'assistant.command**, ou :
+
 ```bash
-.venv/bin/python -m app serveur        # ouvre http://127.0.0.1:8000 dans le navigateur
+cd code && ../.venv/bin/python -m app serveur      # ouvre http://127.0.0.1:8000
 ```
 
-L'interface (`interface/index.html` + `interface/api.js`, conçue avec Claude Design) appelle le serveur local
-`app/serveur.py`. Les routes sont décrites dans `interface/API_attendue_par_l_interface.md`.
+L'interface (`code/interface/index.html` + `api.js`, conçue avec Claude Design) appelle le serveur local
+`code/app/serveur.py`. Les routes sont décrites dans `code/interface/API_attendue_par_l_interface.md`.
 Le serveur n'écoute que ce Mac (127.0.0.1), refuse les requêtes venant d'autres sites, et n'envoie jamais rien.
 
-## Installation et commandes
+## Installation et commandes (depuis le dossier code/)
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+python3 -m venv ../.venv && ../.venv/bin/pip install -r requirements.txt
 cp .env.exemple .env                            # puis coller la clé La Bonne Alternance dans .env
-.venv/bin/python -m pytest                      # les tests
-.venv/bin/python -m app recherche --contrat alternance --disponibilite "dès janvier 2027" --ville "Le Havre" --rayon 50
-.venv/bin/python -m app preparer offre.txt --entreprise Safran --poste "Stage développeur full stack" --lien "https://..."
-.venv/bin/python -m app spontanee siret:<SIRET>   # candidature spontanée
-.venv/bin/python -m app generer candidatures/<dossier>
+../.venv/bin/python -m pytest                   # les tests
+../.venv/bin/python -m app recherche --contrat alternance --disponibilite "dès janvier 2027" --ville "Le Havre" --rayon 50
+../.venv/bin/python -m app preparer offre.txt --entreprise Safran --poste "Stage développeur full stack" --lien "https://..."
+../.venv/bin/python -m app spontanee siret:<SIRET>   # candidature spontanée
+../.venv/bin/python -m app generer ../candidatures/offres/<dossier>
 ```
 
-Entre les deux commandes (Mode A) : dire à Claude Code la phrase affichée. Il suit `app/consigne_redaction.md`.
+Entre les deux commandes (Mode A) : dire à Claude Code la phrase affichée. Il suit `code/app/consigne_redaction.md`.
 
 ## Ce que l'interface devra appeler (fonctions de `app/dossier.py`)
 
@@ -54,8 +61,8 @@ Entre les deux commandes (Mode A) : dire à Claude Code la phrase affichée. Il 
 | Lancer la recherche (formulaire : contrats, **disponibilité** obligatoire, ville, rayon, mots-clés, ancienneté max) | `lancer_recherche(ParametresRecherche(...))` dans `app/recherche.py` | cherche (API officielles), pré-filtre, mémorise ; renvoie un bilan : vues, déjà connues, écartées avec raison, nouvelles, erreurs |
 | Liste « Candidatures spontanées » (catégorie à part) | `Memoire().entreprises("a_trier")` | entreprises qui recrutent des alternants sans offre publiée, de la plus proche à la plus lointaine ; pas de jugement Claude |
 | Préparer une candidature spontanée | `preparer_candidature_spontanee(id_entreprise)` | crée `candidatures/spontanees/<date>_<entreprise>_.../` ; la suite (consigne, génération) est identique |
-| Juger les nouvelles offres (Mode A) | `juger_offres()` dans `app/claude.py` | écrit `donnees/lot_a_juger.md` (profil court + offres compactes) et renvoie la phrase à dire à Claude Code |
-| Importer le jugement | `importer_jugement()` dans `app/jugement.py` | lit `donnees/jugement.json`, applique le seuil, vérifie (API) que les retenues sont encore ouvertes |
+| Juger les nouvelles offres (Mode A) | `juger_offres()` dans `app/claude.py` | écrit `code/donnees/lot_a_juger.md` (profil court + offres compactes) et renvoie la phrase à dire à Claude Code |
+| Importer le jugement | `importer_jugement()` dans `app/jugement.py` | lit `code/donnees/jugement.json`, applique le seuil, vérifie (API) que les retenues sont encore ouvertes |
 | Écran Tri : offres | `a_trier()` dans `app/tri.py` | fiches : titre, entreprise, ville, distance, 3 lignes, score, raison, lien |
 | Écran Tri : candidatures spontanées | `entreprises_a_trier()` | liste à part, par distance |
 | Garder / Rejeter / Peut-être (G / R / P) | `decider(id, "garder" \| "rejeter" \| "peut_etre")` | « garder » crée le dossier (plafond par jour) |

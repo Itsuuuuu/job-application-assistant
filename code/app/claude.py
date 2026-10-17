@@ -17,14 +17,14 @@ MODE = os.environ.get("MODE_CLAUDE", "A")
 def juger_offres(memoire=None) -> str:
     """Mode A : écrit le lot (toutes les offres à juger, résumé du profil) et renvoie la phrase à dire à Claude Code.
 
-    Ensuite : importer_jugement() lit donnees/jugement.json. Mode B (étape 6) : appel direct, mêmes fichiers.
+    Ensuite : importer_jugement() lit code/donnees/jugement.json. Mode B (étape 6) : appel direct, mêmes fichiers.
     """
     if MODE != "A":
         raise NotImplementedError("Mode B : étape 6, après vérification du crédit Agent SDK.")
     _, nombre = preparer_jugement(memoire)
     if nombre == 0:
         return "Aucune offre à juger (ou plafond du jour atteint)."
-    return f"Juge les nouvelles offres : {nombre} offres dans donnees/lot_a_juger.md, en suivant {CONSIGNE_JUGEMENT}"
+    return f"Juge les nouvelles offres : {nombre} offres dans code/donnees/lot_a_juger.md, en suivant {CONSIGNE_JUGEMENT}"
 
 
 def rediger_dossier(dossier: Path) -> str:
