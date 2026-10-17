@@ -5,8 +5,10 @@ dans un fichier, ou l'enregistrer en PDF.
 """
 
 import re
+import shutil
 import subprocess
 import tempfile
+import zipfile
 from html import unescape
 from pathlib import Path
 from urllib.parse import urlparse
@@ -35,6 +37,22 @@ def _texte_pdf(chemin: Path) -> str:
     return "\n".join(page.extract_text() or "" for page in PdfReader(chemin).pages).strip()
 
 
+def _texte_bureautique(chemin: Path, extension: str) -> str:
+    """docx, odt (archives XML) et rtf sans outil extérieur ; l'ancien .doc demande macOS ou un export."""
+    if extension in (".docx", ".odt"):
+        interne = "word/document.xml" if extension == ".docx" else "content.xml"
+        with zipfile.ZipFile(chemin) as archive:
+            xml = archive.read(interne).decode("utf-8", errors="replace")
+        xml = re.sub(r"</(w:p|text:p|text:h)>", "\n", xml)
+        return unescape(re.sub(r"<[^>]+>", "", xml))
+    if extension == ".rtf":
+        brut = chemin.read_text(encoding="latin-1", errors="replace")
+        brut = re.sub(r"\\'([0-9a-f]{2})", lambda m: bytes.fromhex(m.group(1)).decode("cp1252"), brut)
+        brut = re.sub(r"\\par[d]?", "\n", brut)
+        return re.sub(r"\\[a-z]+-?\d* ?|[{}]", "", brut)
+    raise ErreurLecture("Ce format (.doc) ne se lit que sur Mac : enregistre l'offre en PDF ou en .docx.")
+
+
 def lire_fichier(chemin: Path, nom: str) -> tuple[str, str]:
     """(titre suggéré, texte) d'un fichier envoyé par l'interface."""
     extension = Path(nom).suffix.lower()
@@ -46,12 +64,14 @@ def lire_fichier(chemin: Path, nom: str) -> tuple[str, str]:
         texte, titre = chemin.read_text(encoding="utf-8", errors="replace"), ""
     elif extension in (".html", ".htm"):
         titre, texte = _texte_html(chemin.read_text(encoding="utf-8", errors="replace"))
-    else:  # doc, docx, odt, rtf : textutil est fourni avec macOS
+    elif shutil.which("textutil"):  # doc, docx, odt, rtf : textutil est fourni avec macOS
         resultat = subprocess.run(["textutil", "-convert", "txt", "-stdout", str(chemin)],
                                   capture_output=True, text=True, timeout=60)
         if resultat.returncode != 0:
             raise ErreurLecture(f"Impossible de lire ce fichier {extension} : {resultat.stderr.strip()[:200]}")
         texte, titre = resultat.stdout, ""
+    else:  # autres systèmes : lecture directe des formats ouverts
+        texte, titre = _texte_bureautique(chemin, extension), ""
     if len(texte.strip()) < 50:
         raise ErreurLecture("Le fichier ne contient presque pas de texte (PDF scanné ?). Copie le texte dans un .txt.")
     return titre or Path(nom).stem.replace("_", " ").replace("-", " "), texte.strip()

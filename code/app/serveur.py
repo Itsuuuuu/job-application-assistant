@@ -21,7 +21,7 @@ from app.jugement import CONSIGNE as CONSIGNE_JUGEMENT, importer_jugement, prepa
 from app.lecture import ErreurLecture, lire_fichier, lire_lien
 from app.memoire import Memoire
 from app.profil import CODE
-from app.recherche import ParametresRecherche, charger_parametres, lancer_recherche
+from app.recherche import ParametresRecherche, lancer_recherche, parametres_proposes
 from app.reglages import Reglages, charger_reglages, enregistrer_reglages
 from app.tri import a_trier, annuler, decider, entreprises_a_trier
 from app.validation import (STATUTS_CHOISIS, consigne_dossiers_en_attente, dossiers_en_attente, lister_dossiers,
@@ -104,11 +104,7 @@ def fichier_pdf(id_, nom):
 
 @app.get("/api/recherche")
 def recherche_get():
-    parametres = charger_parametres()
-    if parametres:
-        return jsonify(parametres.model_dump())
-    valeurs = ParametresRecherche.model_construct(types_contrat=["alternance"], disponibilite="")
-    return jsonify({nom: getattr(valeurs, nom, champ.default) for nom, champ in ParametresRecherche.model_fields.items()})
+    return jsonify(parametres_proposes())
 
 
 @app.post("/api/recherche")
@@ -116,6 +112,8 @@ def recherche_post():
     donnees = corps()
     if not str(donnees.get("disponibilite", "")).strip():
         raise ValueError("Indique ta disponibilité avant de lancer la recherche.")
+    if not str(donnees.get("ville", "")).strip():
+        raise ValueError("Indique une ville autour de laquelle chercher.")
     bilan = lancer_recherche(ParametresRecherche.model_validate(donnees))
     return jsonify(vues=bilan.vues, deja_connues=bilan.deja_connues, ecartees=len(bilan.ecartees),
                    nouvelles=len(bilan.nouvelles), entreprises=len(bilan.entreprises), erreurs=bilan.erreurs)
@@ -429,6 +427,10 @@ def ia_tester():
 
 
 def lancer(port: int = 8000, ouvrir: bool = True) -> None:
+    from app.profil import CHEMIN_PROFIL, preparer_profil_vierge
+
+    if preparer_profil_vierge():  # premier lancement chez un nouvel utilisateur
+        print(f"Bienvenue ! Un profil à remplir a été créé : {CHEMIN_PROFIL}")
     if ouvrir:
         import threading
         import webbrowser

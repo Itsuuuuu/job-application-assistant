@@ -33,7 +33,7 @@ def _disponibilite_des_extraits(dossier):
 
 
 def test_disponibilite_reprise_de_la_derniere_recherche(tmp_path, profil):
-    enregistrer_parametres(ParametresRecherche(types_contrat=["stage"], disponibilite="dès janvier 2027, 6 mois"))
+    enregistrer_parametres(ParametresRecherche(ville="Le Havre", types_contrat=["stage"], disponibilite="dès janvier 2027, 6 mois"))
     dossier = preparer_dossier(OFFRE_FULLSTACK, "E", "P", racine=tmp_path, profil=profil)
     assert _disponibilite_des_extraits(dossier) == "dès janvier 2027, 6 mois"
 
@@ -46,7 +46,7 @@ def test_sans_recherche_disponibilite_a_completer(tmp_path, profil):
 @pytest.mark.parametrize("disponibilite", ["", "   "])
 def test_recherche_impossible_sans_disponibilite(disponibilite):
     with pytest.raises(ValidationError):
-        ParametresRecherche(types_contrat=["stage"], disponibilite=disponibilite)
+        ParametresRecherche(ville="Le Havre", types_contrat=["stage"], disponibilite=disponibilite)
 
 
 def test_meme_dossier_refuse(tmp_path, profil):
@@ -78,10 +78,10 @@ def test_extraits_ciblent_l_angle_et_cachent_le_confidentiel(tmp_path, profil):
     (OFFRE_FULLSTACK, ["fullstack"]),
     ("Administrateur réseaux et sécurité, Linux, pare-feu", ["reseaux_cyber"]),
     ("Développeur Python, LLM et agents IA", ["dev_ia"]),
-    ("Poste de boulanger", ["fullstack", "reseaux_cyber", "dev_ia"]),
+    ("Poste de boulanger", ["reseaux_cyber", "fullstack", "dev_ia"]),  # rien trouvé : toutes, ordre du profil
 ])
-def test_detecter_angles(offre, attendu):
-    assert detecter_angles(offre) == attendu
+def test_detecter_angles(offre, attendu, profil):
+    assert detecter_angles(offre, profil) == attendu
 
 
 def test_lettre_propre_sans_avertissement(profil):

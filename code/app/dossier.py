@@ -32,15 +32,6 @@ def fichier(dossier: Path, nom: str) -> Path:
 POSTE_SPONTANE = "Candidature spontanée en alternance"
 CONSIGNE = "code/app/consigne_redaction.md"
 
-# Mots qui orientent une offre vers un angle du profil. Compter coûte 0 token.
-MOTS_ANGLES = {
-    "fullstack": ["full stack", "fullstack", "angular", ".net", "react", "javascript", "typescript",
-                  "frontend", "front-end", "backend", "back-end", "api", "web"],
-    "reseaux_cyber": ["réseau", "réseaux", "cyber", "cybersécurité", "sécurité", "infrastructure", "infrastructures",
-                      "linux", "pare-feu", "firewall", "administrateur", "soc", "pentest", "système", "systèmes"],
-    "dev_ia": ["python", "ia", "intelligence artificielle", "llm", "machine learning", "rag", "agent", "agents"],
-}
-
 # Technos à surveiller dans la lettre. Volontairement court : on l'allonge quand une offre l'exige.
 TECHNOS = ["angular", "react", "vue", "javascript", "typescript", ".net", "c#", "java", "php", "node",
            "aws", "azure", "gcp", "docker", "kubernetes", "sql", "python", "linux", "windows", "ansible",
@@ -56,13 +47,16 @@ def _slug(texte: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", ascii_.lower()).strip("-")[:40]
 
 
-def detecter_angles(texte_offre: str) -> list[str]:
-    """Angles dont le score atteint au moins la moitié du meilleur. Aucun mot trouvé : tous."""
+def detecter_angles(texte_offre: str, profil: Profil) -> list[str]:
+    """Orientations du profil (recherche.angles) dont les mots-clés reviennent le plus dans l'offre. 0 token.
+
+    Garde celles qui atteignent au moins la moitié du meilleur score ; aucun mot trouvé : toutes.
+    """
     texte = texte_offre.lower()
-    scores = {angle: sum(_compter(m, texte) for m in mots) for angle, mots in MOTS_ANGLES.items()}
+    scores = {a.id: sum(_compter(m, texte) for m in a.mots) for a in profil.recherche.angles}
+    if not scores or max(scores.values()) == 0:
+        return list(scores)
     meilleur = max(scores.values())
-    if meilleur == 0:
-        return list(MOTS_ANGLES)
     return [a for a, s in scores.items() if s * 2 >= meilleur]
 
 
@@ -87,7 +81,7 @@ def extraits_profil(profil: Profil, angles: list[str], disponibilite: str = "") 
 
     projets = []
     for p in profil.projets:
-        if set(p.angles) & set(angles):
+        if not angles or set(p.angles) & set(angles):
             item = {"id": p.id, "nom": p.nom, "faits": p.faits}
             if p.travail_en_equipe:
                 item["travail_en_equipe"] = True
@@ -148,7 +142,7 @@ def preparer_dossier(texte_offre: str, entreprise: str, poste: str, lien: str = 
     infos = {"entreprise": entreprise, "poste": poste, "lien": lien.strip(), "disponibilite": disponibilite,
              "contrat": deviner_contrat(texte_offre, poste), "date": date.today().isoformat()}
     _ecrire_yaml(fichier(dossier, "infos.yaml"), infos)
-    _ecrire_yaml(fichier(dossier, "extraits_profil.yaml"), extraits_profil(profil, detecter_angles(texte_offre), disponibilite))
+    _ecrire_yaml(fichier(dossier, "extraits_profil.yaml"), extraits_profil(profil, detecter_angles(texte_offre, profil), disponibilite))
     return dossier
 
 
@@ -397,9 +391,9 @@ def _rendre_cv(profil: Profil, contenu: Contenu, infos: dict, cv, dossier: Path)
 
     if not chrome_disponible():
         rendre_cv_humain(cv, fichier(dossier, "cv.pdf"))
-        return ["Google Chrome introuvable : CV mis en forme simplifié, pas celui du modèle."]
+        return ["Aucun navigateur Chrome, Chromium, Edge ou Brave trouvé : CV mis en forme simplifié, pas celui du modèle."]
     extraits = yaml.safe_load(fichier(dossier, "extraits_profil.yaml").read_text(encoding="utf-8")) or {}
-    angle = (extraits.get("angles") or ["reseaux_cyber"])[0]
+    angle = (extraits.get("angles") or [a.id for a in profil.recherche.angles] or [""])[0]
     return rendre_cv_modele(profil, contenu, infos, fichier(dossier, "cv.pdf"), angle=angle)
 
 

@@ -1,4 +1,4 @@
-"""CV mis en forme : reproduction du CV modèle (Canva, CV_alterance_THALES), rendu en PDF par Google Chrome.
+"""CV mis en forme : reproduction d'un CV modèle fait sur Canva, rendu en PDF par un navigateur Chrome/Chromium/Edge.
 
 Règle d'or (Consigne_generation_CV.md) : le modèle ne change pas. Seuls changent
 1. les couleurs (trois variables, aux couleurs de l'entreprise visée),
@@ -9,6 +9,7 @@ La version ATS (cv_ats.pdf) ne change pas : voir app/cv.py.
 """
 
 import colorsys
+import os
 import shutil
 import subprocess
 import tempfile
@@ -21,15 +22,17 @@ from app.cv import LIBELLES_COMPETENCES, MA_PART, Contenu
 from app.profil import Profil
 
 GABARIT = Path(__file__).parent / "gabarit_cv"
-CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+# Navigateurs capables d'imprimer en PDF sans interface (moteur Chromium), cherchés sur macOS, Windows et Linux.
+NAVIGATEURS_MAC = ["Google Chrome", "Chromium", "Microsoft Edge", "Brave Browser"]
+NAVIGATEURS_WINDOWS = [r"Google\Chrome\Application\chrome.exe", r"Microsoft\Edge\Application\msedge.exe",
+                       r"BraveSoftware\Brave-Browser\Application\brave.exe"]
+NAVIGATEURS_COMMANDES = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge",
+                         "brave-browser", "chrome", "msedge"]
 
-# Couleurs relevées sur le modèle (Thales) : utilisées quand on ne connaît pas la couleur de l'entreprise.
+# Couleurs relevées sur le CV modèle : utilisées quand on ne connaît pas la couleur de l'entreprise.
 COULEURS_MODELE = {"bandeau": "#0A1E46", "accent": "#35D0EA", "frise": "#00B7D4", "fond_gauche": "#EDF5F9"}
 
 TITRES_COMPETENCES = LIBELLES_COMPETENCES | {"developpement": "Développement / Scripting"}
-# Ce qui attire le candidat, selon l'angle de l'offre (angles du profil : recherche.angles).
-INTERETS = {"reseaux_cyber": "la cybersécurité", "fullstack": "le développement full stack",
-            "dev_ia": "le développement Python et l'IA"}
 PERMIS = "Permis et véhiculé"
 
 ICONES = {  # SVG simples, colorés par le CSS (blanc sur pastille, ou couleur du bandeau)
@@ -132,7 +135,9 @@ def paragraphe_profil(profil: Profil, infos: dict, angle: str) -> str:
     """Assemblé par le code : phrase du profil + intérêt selon l'angle + entreprise et disponibilité."""
     debut = (profil.formation[0].model_extra or {}).get("cv_profil") or \
         f"Étudiant à {profil.formation[0].ecole}, je prépare : {profil.formation[0].diplome}"
-    phrases = [f"{debut}, avec une forte appétence pour {INTERETS.get(angle, INTERETS['reseaux_cyber'])}."]
+    # Ce qui attire le candidat, selon l'orientation de l'offre : profil -> recherche.angles[].interet
+    interet = next((a.interet for a in profil.recherche.angles if a.id == angle and a.interet), "")
+    phrases = [f"{debut}, avec une forte appétence pour {interet}." if interet else f"{debut}."]
     contrat = "alternance" if infos.get("type") == "candidature_spontanee" else infos.get("contrat", "alternance")
     recherche = f"Activement à la recherche d'{'un' if contrat in ('stage', 'cdi') else 'une'} {contrat.upper() if contrat == 'cdi' else contrat}"
     if infos.get("entreprise") and infos["entreprise"] != "À identifier":
@@ -142,7 +147,7 @@ def paragraphe_profil(profil: Profil, infos: dict, angle: str) -> str:
     return " ".join(phrases + [recherche + "."])
 
 
-def donnees_cv(profil: Profil, contenu: Contenu, infos: dict, angle: str = "reseaux_cyber",
+def donnees_cv(profil: Profil, contenu: Contenu, infos: dict, angle: str = "",
                max_projets: int = 3, max_puces: int = 4, max_categories: int = 4) -> dict:
     """Tout ce que le gabarit affiche. Les réglages max_* servent à tenir sur une page sans réduire les polices."""
     ident = profil.identite
@@ -189,12 +194,27 @@ def donnees_cv(profil: Profil, contenu: Contenu, infos: dict, angle: str = "rese
 
 # --- Rendu PDF ------------------------------------------------------------------------------
 
+def trouver_navigateur() -> str | None:
+    """Chrome, Chromium, Edge ou Brave, où qu'il soit installé. La variable NAVIGATEUR_PDF permet de l'imposer."""
+    impose = os.environ.get("NAVIGATEUR_PDF")
+    if impose and Path(impose).exists():
+        return impose
+    candidats = [Path(base) / f"{nom}.app" / "Contents" / "MacOS" / nom
+                 for base in ("/Applications", Path.home() / "Applications") for nom in NAVIGATEURS_MAC]
+    candidats += [Path(os.environ[v]) / chemin for v in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA")
+                  if os.environ.get(v) for chemin in NAVIGATEURS_WINDOWS]
+    for chemin in candidats:
+        if chemin.exists():
+            return str(chemin)
+    return next((shutil.which(c) for c in NAVIGATEURS_COMMANDES if shutil.which(c)), None)
+
+
 def chrome_disponible() -> bool:
-    return CHROME.exists() or bool(shutil.which("google-chrome") or shutil.which("chromium"))
+    return trouver_navigateur() is not None
 
 
 def _chrome() -> str:
-    return str(CHROME) if CHROME.exists() else (shutil.which("google-chrome") or shutil.which("chromium") or "")
+    return trouver_navigateur() or ""
 
 
 def html_cv(donnees: dict) -> str:
@@ -222,7 +242,7 @@ REDUCTIONS = [{}, {"max_puces": 3}, {"max_puces": 2}, {"max_puces": 2, "max_proj
               {"max_puces": 2, "max_projets": 2, "max_categories": 3}, {"max_puces": 1, "max_projets": 2, "max_categories": 3}]
 
 
-def rendre_cv_modele(profil: Profil, contenu: Contenu, infos: dict, chemin: Path, angle: str = "reseaux_cyber") -> list[str]:
+def rendre_cv_modele(profil: Profil, contenu: Contenu, infos: dict, chemin: Path, angle: str = "") -> list[str]:
     """Crée cv.pdf sur une seule page. Renvoie les avertissements (contenu raccourci…)."""
     for n, reduction in enumerate(REDUCTIONS):
         donnees = donnees_cv(profil, contenu, infos, angle, **reduction)

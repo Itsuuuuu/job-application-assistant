@@ -10,6 +10,16 @@ identite:
 
 recherche:
   types_contrat: [stage]
+  angles:
+    - id: reseaux_cyber
+      mots_cles: ["réseau", "réseaux", "cyber", "cybersécurité", "sécurité", "infrastructure", "infrastructures", "linux", "pare-feu", "firewall", "administrateur", "soc", "pentest", "système", "systèmes"]
+      interet: "la cybersécurité"
+    - id: fullstack
+      mots_cles: ["full stack", "fullstack", "angular", ".net", "react", "javascript", "typescript", "frontend", "front-end", "backend", "back-end", "api", "web"]
+      interet: "le développement full stack"
+    - id: dev_ia
+      mots_cles: ["python", "ia", "intelligence artificielle", "llm", "machine learning", "rag", "agent", "agents"]
+      interet: "le développement Python et l'IA"
 
 formation:
   - ecole: "École Test"

@@ -27,7 +27,7 @@ def lot(tmp_path, memoire):
     """Trois offres à juger dans la mémoire, et un faux résumé de profil."""
     from app.recherche import ParametresRecherche, lancer_recherche
 
-    parametres = ParametresRecherche(types_contrat=["alternance"], disponibilite="dès janvier 2027")
+    parametres = ParametresRecherche(ville="Le Havre", types_contrat=["alternance"], disponibilite="dès janvier 2027")
     offres = [offre(id_=str(i), titre=f"Poste {i}", description="mot " * 400) for i in (1, 2, 3)]
     lancer_recherche(parametres, sources=[FausseSource(offres, [entreprise()])], geocoder=lambda v: (49.4958, 0.1312),
                      memoire=memoire)

@@ -19,9 +19,11 @@ def cle_api(nom: str) -> str:
     if env.exists():
         for ligne in env.read_text(encoding="utf-8").splitlines():
             cle, _, valeur = ligne.partition("=")
-            if cle.strip() == nom and valeur.strip():
-                return valeur.strip().strip('"')
-    raise ErreurSource(f"Clé {nom} absente : copie .env.exemple en .env et colle ta clé dedans.")
+            valeur = valeur.strip().strip('"')
+            if cle.strip() == nom and valeur and valeur != "colle_ta_cle_ici":  # le texte du fichier d'exemple
+                return valeur
+    raise ErreurSource(f"Clé {nom} absente : crée-la gratuitement sur https://api.apprentissage.beta.gouv.fr "
+                       f"(Mon compte > clés d'API), puis colle-la dans {CODE / '.env'} après {nom}=.")
 
 
 def geocoder(ville: str) -> tuple[float, float]:

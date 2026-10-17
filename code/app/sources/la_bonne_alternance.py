@@ -79,7 +79,9 @@ def chercher(parametres, lat: float, lon: float) -> tuple[list[Offre], list[Entr
     """Renvoie (offres publiées, entreprises pour candidatures spontanées)."""
     if "alternance" not in parametres.types_contrat:
         return [], []
-    params = {"latitude": lat, "longitude": lon, "radius": min(parametres.rayon_km, 200), "romes": parametres.romes}
+    params = {"latitude": lat, "longitude": lon, "radius": min(parametres.rayon_km, 200)}
+    if parametres.romes:  # sinon : tous les métiers
+        params["romes"] = parametres.romes
     if parametres.niveau_lba:
         params["target_diploma_level"] = parametres.niveau_lba
     try:

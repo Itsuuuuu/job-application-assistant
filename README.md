@@ -6,7 +6,8 @@ Les règles du projet sont dans `CLAUDE.md`.
 
 ```
 logiciel_cv/
-├── Lancer l'assistant.command   Double-clic : ouvre l'assistant dans le navigateur.
+├── Lancer l'assistant.command   Double-clic : ouvre l'assistant (Mac). Version Windows : .bat
+├── Préparer une copie à partager.command   Crée un .zip sans tes données personnelles
 ├── candidatures/                PRIVÉ, hors git. Ce que tu récupères pour postuler :
 │   ├── offres/                  une candidature par offre gardée
 │   │   └── <date>_<entreprise>_<poste>/
@@ -18,6 +19,7 @@ logiciel_cv/
 │   ├── app/                     la logique Python (aucune interface ici)
 │   ├── interface/               l'interface (Claude Design), servie par app/serveur.py
 │   ├── tests/                   les tests automatiques, dont ceux de la règle n°1
+│   ├── modeles/                 profil vierge copié au premier lancement chez un nouvel utilisateur
 │   ├── donnees/                 PRIVÉ, hors git : base des offres, paramètres, consommation
 │   ├── .env                     PRIVÉ, hors git : clé La Bonne Alternance
 │   └── requirements.txt
@@ -27,6 +29,18 @@ logiciel_cv/
 
 Dans `.travail/` : `offre.txt`, `infos.yaml`, `extraits_profil.yaml`, `contenu.yaml` (choix de Claude),
 `lettre.md` (la lettre modifiable, d'où est refaite `lettre.pdf`) et `fiche.md`.
+
+## Donner l'application à quelqu'un
+
+1. Double-cliquer sur **Préparer une copie à partager.command** : un fichier `assistant-candidature.zip` apparaît
+   sur le Bureau. Il ne contient **ni ton profil, ni tes candidatures, ni ta clé, ni tes données**.
+2. La personne le décompresse où elle veut, puis double-clique sur **Lancer l'assistant.command** (Mac)
+   ou **Lancer l'assistant (Windows).bat** (Windows). Il lui faut Python 3.10+ et, pour le CV mis en forme,
+   Chrome, Chromium, Edge ou Brave.
+3. Au premier lancement, un profil modèle est créé dans `profil/profil.yaml` : elle y met ses informations
+   (ville, formations, expériences, orientations et leurs mots-clés…). Tout le reste en découle.
+4. Pour la recherche, elle crée sa propre clé gratuite sur https://api.apprentissage.beta.gouv.fr et la colle
+   dans `code/.env`. Sans Claude Code installé, l'IA passe d'elle-même en mode copier-coller.
 
 ## Interface graphique
 

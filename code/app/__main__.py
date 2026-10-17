@@ -1,7 +1,7 @@
 """Commandes en attendant l'interface graphique.
 
-    python -m app recherche --contrat alternance --disponibilite "dès janvier 2027" --ville "Le Havre" --rayon 50
-    python -m app preparer offre.txt --entreprise Safran --poste "Stage développeur full stack"
+    python -m app recherche --contrat alternance --disponibilite "dès janvier 2027" --ville "Rouen" --rayon 50
+    python -m app preparer offre.txt --entreprise "Entreprise" --poste "Intitulé du poste"
     python -m app spontanee siret:<SIRET>          # dossier de candidature spontanée
     python -m app generer candidatures/<dossier>
     python -m app juger                            # prépare le lot ; puis dire la phrase à Claude Code
@@ -28,7 +28,7 @@ def main():
     r = commandes.add_parser("recherche", help="cherche des offres (API officielles), pré-filtre et mémorise")
     r.add_argument("--contrat", action="append", required=True, help="répétable : --contrat stage --contrat alternance")
     r.add_argument("--disponibilite", required=True, help="ex. « dès janvier 2027, 6 mois »")
-    r.add_argument("--ville", default="Le Havre")
+    r.add_argument("--ville", default="", help="par défaut : celle du profil")
     r.add_argument("--rayon", type=int, default=30, help="en km")
     r.add_argument("--mots-cles", default="", help="séparés par des virgules")
     r.add_argument("--age-max", type=int, default=45, help="jours depuis la publication")
@@ -58,10 +58,13 @@ def main():
 
         lancer(args.port)
     elif args.commande == "recherche":
-        bilan = lancer_recherche(ParametresRecherche(
-            types_contrat=args.contrat, disponibilite=args.disponibilite, ville=args.ville,
-            rayon_km=args.rayon, mots_cles=args.mots_cles, age_max_jours=args.age_max,
-        ))
+        from app.recherche import parametres_proposes
+
+        proposes = parametres_proposes()
+        bilan = lancer_recherche(ParametresRecherche(**(proposes | {
+            "types_contrat": args.contrat, "disponibilite": args.disponibilite, "ville": args.ville or proposes["ville"],
+            "rayon_km": args.rayon, "mots_cles": args.mots_cles, "age_max_jours": args.age_max,
+        })))
         for erreur in bilan.erreurs:
             print(f"⚠ {erreur}")
         print(f"{bilan.vues} vues, {bilan.deja_connues} déjà connues, {len(bilan.ecartees)} écartées par le pré-filtre,"

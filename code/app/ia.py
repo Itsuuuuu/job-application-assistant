@@ -38,9 +38,10 @@ class ConfigIA(BaseModel):
 
 
 def charger_ia(chemin: Path | None = None) -> ConfigIA:
+    """Réglage enregistré, sinon : automatique si Claude Code est installé sur cet ordinateur, copier-coller sinon."""
     chemin = Path(chemin or CHEMIN_IA)
     if not chemin.exists():
-        return ConfigIA()
+        return ConfigIA(mode="api" if shutil.which("claude") else "manuel")
     return ConfigIA.model_validate(yaml.safe_load(chemin.read_text(encoding="utf-8")) or {})
 
 
@@ -53,6 +54,8 @@ def enregistrer_ia(config: ConfigIA, chemin: Path | None = None) -> None:
 # --- Trousseau macOS (commande `security`, fournie avec macOS) -------------------
 
 def enregistrer_cle(fournisseur: str, cle: str) -> None:
+    if not shutil.which("security"):
+        raise ErreurIA("L'enregistrement d'une clé passe par le Trousseau de macOS : il n'est pas disponible ici.")
     resultat = subprocess.run(["security", "add-generic-password", "-U", "-s", SERVICE_TROUSSEAU, "-a", fournisseur,
                                "-w", cle], capture_output=True, text=True)
     if resultat.returncode != 0:
@@ -60,6 +63,8 @@ def enregistrer_cle(fournisseur: str, cle: str) -> None:
 
 
 def cle_definie(fournisseur: str) -> bool:
+    if not shutil.which("security"):  # pas de Trousseau (autre système que macOS)
+        return False
     resultat = subprocess.run(["security", "find-generic-password", "-s", SERVICE_TROUSSEAU, "-a", fournisseur],
                               capture_output=True, text=True)
     return resultat.returncode == 0

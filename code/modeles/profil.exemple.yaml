@@ -1,0 +1,67 @@
+# MON PROFIL : la source de vérité du logiciel.
+# Règle n°1 : rien de ce qui est écrit ici ne doit être inventé. Le CV et la lettre n'utilisent QUE ce fichier.
+# Remplace chaque exemple par tes vraies informations (garde la même forme), puis relance l'assistant.
+# Valeurs spéciales possibles : A_COMPLETER (je ne sais pas encore), CONFIDENTIEL, NON_DETAILLE, NON_RENSEIGNE.
+
+identite:
+  nom: Prénom Nom                     # ← à remplacer en premier : tant qu'il reste « Prénom Nom », le logiciel attend
+  ville: Ta ville
+  permis_vehicule: false
+  telephone: "06 00 00 00 00"
+  email: prenom.nom@exemple.fr
+  github: ""                          # facultatif, ex. https://github.com/ton-pseudo
+  linkedin: ""                        # facultatif
+
+recherche:
+  types_contrat: [alternance]         # alternance, stage, cdi
+  rythme_alternance: ""               # ex. "2 semaines entreprise / 1 semaine école" (affiché sur le CV)
+  lieu_par_defaut: ""                 # ville proposée dans la recherche (sinon identite.ville)
+  romes: ""                           # codes métiers France Travail, ex. "M1805,M1810" (vide = tous les métiers)
+  niveau_diplome: ""                  # ex. "Bac+3"
+  # Tes orientations : chaque offre est rattachée à celle dont les mots-clés reviennent le plus (sans IA, 0 token).
+  angles:
+    - id: principal
+      libelle: "Intitulé du poste que tu vises"
+      mots_cles: ["mot-clé 1", "mot-clé 2", "mot-clé 3"]
+      interet: "ton domaine"          # le CV dira : « avec une forte appétence pour ton domaine »
+
+formation:                            # de la plus récente à la plus ancienne
+  - ecole: "Nom de l'école"
+    diplome: "Diplôme préparé"
+    periode: "2024 - en cours"
+    # cv_profil: "Étudiant à …, je prépare un …"   # facultatif : début de la phrase « Profil » du CV
+    # cv: {gras: "BTS", texte: "SIO (2022/2024)"}  # facultatif : forme courte affichée sur le CV
+
+experiences:
+  - id: experience_1                  # identifiant court, sans espace
+    titre: "Intitulé - Entreprise"
+    periode: "janv. - mars 2024"
+    missions:
+      - "Ce que tu as fait, concrètement"
+      - "Une autre mission"
+    # confidentiel: true              # seulement le titre et les dates, jamais de détail
+    # pertinence: faible              # titre et dates seulement sur le CV
+
+projets:
+  - id: projet_1
+    nom: "Nom du projet"
+    angles: [principal]               # à quelle(s) orientation(s) il sert
+    lien: ""                          # facultatif
+    faits:
+      - "Phrase courte qui résume le projet (affichée en sous-titre)"
+      - "Un résultat ou une technique utilisée"
+    # travail_en_equipe: true
+    # ma_part: "Ce que tu as fait toi-même"
+
+competences:                          # catégories libres ; garde « en_apprentissage » pour ce que tu ne maîtrises pas encore
+  developpement: ["Exemple 1", "Exemple 2"]
+  systemes: []
+  en_apprentissage: []
+
+langues:
+  - {langue: Français, niveau: "langue maternelle"}
+
+softskills: ["Autonomie", "Travail d'équipe"]
+
+hobbies:
+  - "Loisir : un détail, un autre détail"

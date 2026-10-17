@@ -33,7 +33,7 @@ def offre(**kw):
 
 @pytest.fixture
 def parametres():
-    return ParametresRecherche(types_contrat=["alternance"], disponibilite="dès janvier 2027", rayon_km=30)
+    return ParametresRecherche(ville="Le Havre", types_contrat=["alternance"], disponibilite="dès janvier 2027", rayon_km=30)
 
 
 @pytest.fixture
@@ -84,10 +84,12 @@ def test_appel_api_avec_cle_et_parametres(monkeypatch, parametres):
 
     monkeypatch.setenv("LBA_API_KEY", "cle-de-test")
     monkeypatch.setattr(la_bonne_alternance.requests, "get", faux_get)
-    offres, entreprises = la_bonne_alternance.chercher(parametres, *LE_HAVRE)
+    offres, entreprises = la_bonne_alternance.chercher(parametres.model_copy(update={"romes": "M1805"}), *LE_HAVRE)
     assert [o.id for o in offres] == ["la_bonne_alternance:abc"] and entreprises == []
     assert appels["headers"] == {"Authorization": "Bearer cle-de-test"}
-    assert appels["params"]["radius"] == 30 and appels["params"]["romes"] == parametres.romes
+    assert appels["params"]["radius"] == 30 and appels["params"]["romes"] == "M1805"
+    la_bonne_alternance.chercher(parametres, *LE_HAVRE)  # sans codes métiers : tous les métiers
+    assert "romes" not in appels["params"]
 
 
 @pytest.mark.parametrize("code, message", [(401, "refuse la clé"), (429, "quota atteint"), (500, "erreur 500")])
@@ -198,7 +200,10 @@ def test_cle_absente_message_clair(monkeypatch, tmp_path):
 
     monkeypatch.delenv("LBA_API_KEY", raising=False)
     monkeypatch.setattr(commun, "CODE", tmp_path)
-    with pytest.raises(ErreurSource, match=".env.exemple"):
+    with pytest.raises(ErreurSource, match="api.apprentissage.beta.gouv.fr"):
+        commun.cle_api("LBA_API_KEY")
+    (tmp_path / ".env").write_text("LBA_API_KEY=colle_ta_cle_ici\n", encoding="utf-8")  # fichier d'exemple copié tel quel
+    with pytest.raises(ErreurSource, match="api.apprentissage.beta.gouv.fr"):
         commun.cle_api("LBA_API_KEY")
 
 

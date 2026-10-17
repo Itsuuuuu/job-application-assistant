@@ -13,6 +13,11 @@ CODE = Path(__file__).resolve().parent.parent  # le dossier code/
 RACINE = CODE.parent  # le dossier du projet : profil/ et candidatures/ y sont, à portée de main
 DONNEES = CODE / "donnees"  # données internes du logiciel (base, paramètres), hors git
 CHEMIN_PROFIL = RACINE / "profil" / "profil.yaml"
+MODELES = CODE / "modeles"  # profil vierge à copier pour un nouvel utilisateur
+
+
+class ProfilAbsent(ValueError):
+    """Message lisible, affiché tel quel par l'interface."""
 
 # Valeurs posées pendant l'étape 1 : ce ne sont pas des faits, on ne les écrit jamais.
 MARQUEURS = {"A_COMPLETER", "CONFIDENTIEL", "NON_DETAILLE", "NON_RENSEIGNE"}
@@ -33,9 +38,27 @@ class Identite(Souple):
     permis_vehicule: bool = False
 
 
+class Angle(Souple):
+    """Une orientation de candidature (ex. « réseaux et cybersécurité »). Propre à chaque utilisateur."""
+
+    id: str
+    libelle: str = ""
+    mots_cles: list[str] = []  # mots qui, dans une offre, désignent cette orientation (détection sans token)
+    interet: str = ""  # fin de la phrase du CV : « avec une forte appétence pour <interet> »
+
+    @property
+    def mots(self) -> list[str]:
+        """Mots-clés donnés, sinon les mots significatifs du libellé."""
+        return [m.lower() for m in self.mots_cles] or [m.lower() for m in self.libelle.replace(",", " ").split() if len(m) > 3]
+
+
 class Recherche(Souple):
-    types_contrat: list[str]
+    types_contrat: list[str] = ["alternance"]
     rythme_alternance: str = ""
+    angles: list[Angle] = []
+    lieu_par_defaut: str = ""  # ville proposée dans le formulaire de recherche (sinon identite.ville)
+    romes: str = ""  # codes métiers France Travail proposés par défaut (ex. « M1805,M1810 »)
+    niveau_diplome: str = ""  # ex. « Bac+5 »
 
 
 class Formation(Souple):
@@ -99,8 +122,27 @@ class Profil(Souple):
     hobbies: list[str] = []
 
 
+def preparer_profil_vierge() -> bool:
+    """Premier lancement chez un nouvel utilisateur : copie le profil d'exemple dans profil/. Renvoie True si copié."""
+    dossier = CHEMIN_PROFIL.parent
+    copie = False
+    for modele, cible in (("profil.exemple.yaml", "profil.yaml"), ("resume_court.exemple.md", "resume_court.md")):
+        if not (dossier / cible).exists() and (MODELES / modele).exists():
+            dossier.mkdir(parents=True, exist_ok=True)
+            (dossier / cible).write_text((MODELES / modele).read_text(encoding="utf-8"), encoding="utf-8")
+            copie = True
+    return copie
+
+
 def charger_profil(chemin: Path | None = None) -> Profil:
-    donnees = yaml.safe_load(Path(chemin or CHEMIN_PROFIL).read_text(encoding="utf-8"))
+    chemin = Path(chemin or CHEMIN_PROFIL)
+    if not chemin.exists():
+        preparer_profil_vierge()
+        raise ProfilAbsent(f"Ton profil n'est pas encore rempli : un modèle a été copié dans {chemin}. "
+                           "Remplace les exemples par tes vraies informations, puis réessaie.")
+    donnees = yaml.safe_load(chemin.read_text(encoding="utf-8"))
+    if (donnees.get("identite") or {}).get("nom") == "Prénom Nom":
+        raise ProfilAbsent(f"Ton profil contient encore les exemples : complète {chemin}, puis réessaie.")
     donnees["competences"].pop("source", None)  # une source n'est pas une compétence
     return Profil.model_validate(donnees)
 

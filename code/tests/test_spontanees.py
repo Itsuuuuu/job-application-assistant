@@ -35,7 +35,7 @@ def entreprise(**kw):
 
 @pytest.fixture
 def parametres():
-    return ParametresRecherche(types_contrat=["alternance"], disponibilite="dès janvier 2027", rayon_km=30)
+    return ParametresRecherche(ville="Le Havre", types_contrat=["alternance"], disponibilite="dès janvier 2027", rayon_km=30)
 
 
 @pytest.fixture

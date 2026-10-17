@@ -18,10 +18,6 @@ from app.profil import DONNEES
 
 CHEMIN_PARAMETRES = DONNEES / "recherche.yaml"
 
-# Codes métiers ROME (France Travail) utilisés par La Bonne Alternance. Modifiables dans le formulaire.
-# M1801 administration de SI, M1802 expertise et support en SI,
-# M1805 études et développement informatique, M1810 production et exploitation de SI.
-ROMES_PAR_DEFAUT = "M1801,M1802,M1805,M1810"
 
 
 class ParametresRecherche(BaseModel):
@@ -30,19 +26,18 @@ class ParametresRecherche(BaseModel):
     types_contrat: list[str] = Field(min_length=1)
     disponibilite: str = Field(min_length=1)  # obligatoire : ex. « dès janvier 2027, 6 mois »
     domaines: list[str] = []  # ex. ["Réseaux", "Cybersécurité"] : donnés à Claude pour le jugement
-    ville: str = "Le Havre"
+    ville: str = Field(min_length=1)
     rayon_km: int = Field(default=30, ge=1, le=1000)
     mots_cles: str = ""  # séparés par des virgules ; vide = pas de filtre
-    romes: str = ROMES_PAR_DEFAUT
-    niveau_diplome: str = "Bac+5"  # tel que saisi (Bac+2, Bac+3, Bac+5…) ; vide = pas de filtre
+    romes: str = ""  # codes métiers France Travail (ex. « M1805,M1810 ») ; vide = tous les métiers
+    niveau_diplome: str = ""  # tel que saisi (Bac+2, Bac+3, Bac+5…) ; vide = pas de filtre
     age_max_jours: int = Field(default=45, gt=0)
 
     @field_validator("romes")
     @classmethod
     def _romes(cls, valeur: str) -> str:
-        """« m1810, M1805 » -> « M1810,M1805 » ; vide -> codes par défaut."""
-        codes = re.findall(r"[A-Z]\d{4}", valeur.upper())
-        return ",".join(codes) or ROMES_PAR_DEFAUT
+        """« m1810, M1805 » -> « M1810,M1805 »."""
+        return ",".join(re.findall(r"[A-Z]\d{4}", valeur.upper()))
 
     @property
     def niveau_lba(self) -> str | None:
@@ -55,6 +50,23 @@ class ParametresRecherche(BaseModel):
             if any(m in texte for m in motifs):
                 return code
         return None
+
+
+def parametres_proposes() -> dict:
+    """Formulaire pré-rempli : la dernière recherche, sinon ce que dit le profil (ville, contrats, codes métiers…)."""
+    derniers = charger_parametres()
+    if derniers:
+        return derniers.model_dump()
+    from app.profil import charger_profil
+
+    try:
+        profil = charger_profil()
+        r, ville = profil.recherche, profil.recherche.lieu_par_defaut or profil.identite.ville
+        types, romes, niveau = r.types_contrat, r.romes, r.niveau_diplome
+    except (ValueError, OSError):  # pas encore de profil : formulaire vide
+        ville, types, romes, niveau = "", ["alternance"], "", ""
+    return {"types_contrat": types, "disponibilite": "", "domaines": [], "ville": ville, "rayon_km": 30, "mots_cles": "",
+            "romes": romes, "niveau_diplome": niveau, "age_max_jours": 45}
 
 
 def enregistrer_parametres(parametres: ParametresRecherche, chemin: Path | None = None) -> None:
