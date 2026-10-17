@@ -259,3 +259,48 @@ def test_ia_cle_jamais_renvoyee(client, monkeypatch):
     etat = _ok(client.put("/api/ia", json={"fournisseur": "mistral", "mode": "api", "cle_api": "secret-123"}))
     assert etat["cle_definie"] is True and "secret-123" not in json.dumps(etat) and cles == {"mistral": "secret-123"}
     assert "pas encore branché" in _ok(client.post("/api/ia/tester"), 400)["erreur"]
+
+
+def test_claude_lance_sans_l_environnement_de_l_app(monkeypatch):
+    from app import ia
+
+    monkeypatch.setenv("CLAUDECODE", "1")
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://proxy-de-l-app")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "x")
+    env = ia.env_propre()
+    assert not [k for k in env if k.startswith(("CLAUDE", "ANTHROPIC"))] and "PATH" in env
+
+
+def test_claude_non_connecte_message_precis(monkeypatch):
+    from types import SimpleNamespace
+
+    from app import ia
+
+    monkeypatch.setattr(ia.shutil, "which", lambda nom: "/usr/local/bin/claude")
+    monkeypatch.setattr(ia.subprocess, "run", lambda *a, **k: SimpleNamespace(stdout='{"loggedIn": false}', returncode=0))
+    with pytest.raises(ia.ErreurIA, match="claude auth login"):
+        ia.lancer_claude("Bonjour")
+
+
+def test_reponse_claude_lue_malgre_les_lignes_de_journal(monkeypatch):
+    from types import SimpleNamespace
+
+    from app import ia
+
+    sortie = ('{"type": "result", "is_error": false, "result": "connexion OK", '
+              '"usage": {"input_tokens": 9, "cache_creation_input_tokens": 377, "output_tokens": 53}}\n'
+              "Client.listTools() called but server does not advertise tools capability\n")
+    appels = []
+
+    def faux_run(commande, **options):
+        appels.append((commande, options))
+        if commande[:3] == ["claude", "auth", "status"]:
+            return SimpleNamespace(stdout='{"loggedIn": true}', returncode=0)
+        return SimpleNamespace(stdout=sortie, stderr="", returncode=0)
+
+    monkeypatch.setattr(ia.shutil, "which", lambda nom: "/usr/local/bin/claude")
+    monkeypatch.setattr(ia.subprocess, "run", faux_run)
+    assert ia.lancer_claude("Bonjour", modele="haiku") == ("connexion OK", {"entree": 386, "sortie": 53})
+    commande, options = appels[-1]
+    assert "--system-prompt" in commande and "--strict-mcp-config" in commande and commande[commande.index("--tools") + 1] == ""
+    assert "logiciel_cv" not in options["cwd"]  # dossier neutre : le CLAUDE.md du projet n'est pas chargé

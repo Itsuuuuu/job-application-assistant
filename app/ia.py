@@ -7,9 +7,11 @@
 """
 
 import json
+import os
 import re
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Literal
 
@@ -71,31 +73,69 @@ def etat(config: ConfigIA | None = None) -> dict:
 
 # --- Claude Code en automatique ----------------------------------------------------
 
-def lancer_claude(consigne: str, modele: str = "", delai: int = 900) -> tuple[str, dict]:
+def env_propre() -> dict:
+    """Environnement sans les variables CLAUDE*/ANTHROPIC* : si le serveur a été lancé depuis l'app Claude,
+    elles feraient croire à `claude -p` qu'il tourne dans une session de l'app (et pourraient viser une clé API)."""
+    return {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "ANTHROPIC"))}
+
+
+def verifier_connexion() -> None:
+    """Message précis si la commande `claude` du Terminal n'est pas connectée à ton compte."""
+    resultat = subprocess.run(["claude", "auth", "status"], capture_output=True, text=True, timeout=30, env=env_propre())
+    try:
+        connecte = json.loads(resultat.stdout).get("loggedIn", True)
+    except json.JSONDecodeError:
+        return  # format inconnu : on laisse `claude -p` répondre lui-même
+    if not connecte:
+        raise ErreurIA("La commande « claude » du Terminal n'est pas connectée à ton compte (c'est indépendant de "
+                       "l'app Claude). Ouvre le Terminal, tape « claude auth login », connecte-toi avec ton compte "
+                       "Claude Pro, puis réessaie.")
+
+
+SYSTEME = "Tu suis strictement la consigne fournie et tu réponds uniquement par ce qu'elle demande, sans texte autour."
+
+
+def _lire_sortie(stdout: str) -> dict | None:
+    """La ligne JSON du résultat, même si des lignes de journal l'entourent."""
+    for ligne in stdout.splitlines():
+        try:
+            donnees = json.loads(ligne)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(donnees, dict) and "result" in donnees:
+            return donnees
+    return None
+
+
+def lancer_claude(consigne: str, modele: str = "", delai: int = 900, systeme: str = SYSTEME) -> tuple[str, dict]:
     """Lance `claude -p` sans aucun outil (il ne peut ni lire ni écrire de fichier) : texte en entrée, texte en sortie.
+
+    Économie de tokens (CLAUDE.md, priorité n°1) : instruction système courte au lieu de celle de Claude Code,
+    aucun serveur MCP ni compétence, et lancement depuis un dossier neutre pour qu'aucun CLAUDE.md ne soit chargé.
+    Mesuré : environ 400 tokens d'entrée pour une question d'une ligne, contre 6 500 sans ces réglages.
 
     Renvoie (réponse, consommation). Lève ErreurIA si Claude Code est absent, en erreur ou à court de limite d'usage.
     """
     if not shutil.which("claude"):
         raise ErreurIA("La commande « claude » est introuvable : installe Claude Code ou passe en mode copier-coller.")
-    commande = ["claude", "-p", "--output-format", "json", "--no-session-persistence", "--tools", ""]
+    verifier_connexion()
+    commande = ["claude", "-p", "--output-format", "json", "--no-session-persistence", "--tools", "",
+                "--system-prompt", systeme, "--strict-mcp-config", "--disable-slash-commands"]
     if modele:
         commande += ["--model", modele]
     try:
-        resultat = subprocess.run(commande, input=consigne, capture_output=True, text=True, timeout=delai, cwd=RACINE)
+        resultat = subprocess.run(commande, input=consigne, capture_output=True, text=True, timeout=delai,
+                                  cwd=tempfile.gettempdir(), env=env_propre())
     except subprocess.TimeoutExpired as e:
         raise ErreurIA(f"Claude Code n'a pas répondu en {delai // 60} minutes.") from e
-    try:
-        sortie = json.loads(resultat.stdout)
-    except json.JSONDecodeError:
-        sortie = {"is_error": True, "result": (resultat.stdout or resultat.stderr).strip()}
+    sortie = _lire_sortie(resultat.stdout) or {"is_error": True, "result": (resultat.stdout or resultat.stderr).strip()}
     texte = str(sortie.get("result", ""))
     if resultat.returncode != 0 or sortie.get("is_error"):
         if LIMITE.search(texte + resultat.stderr):
             raise ErreurIA("Limite d'usage de ton abonnement atteinte : réessaie plus tard ou passe en copier-coller.")
         if re.search(r"authenticat|log ?in|oauth", texte + resultat.stderr, re.I):
-            raise ErreurIA("Claude Code n'est pas connecté à ton compte : ouvre le Terminal, tape « claude », "
-                           "puis /login, et réessaie.")
+            raise ErreurIA("Claude Code n'est pas connecté à ton compte : ouvre le Terminal, tape "
+                           "« claude auth login », connecte-toi, puis réessaie.")
         raise ErreurIA(f"Claude Code a renvoyé une erreur : {(texte or resultat.stderr).strip()[:300]}")
     usage = sortie.get("usage") or {}
     return texte.strip(), {
