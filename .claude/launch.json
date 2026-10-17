@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "interface",
+      "runtimeExecutable": ".venv/bin/python",
+      "runtimeArgs": ["-c", "from app.serveur import lancer; lancer(8000, ouvrir=False)"],
+      "port": 8000
+    }
+  ]
+}
