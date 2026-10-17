@@ -1,0 +1,53 @@
+# Assistant de candidature : documentation technique
+
+Mode d'emploi pour l'utilisateur : `../LISEZ-MOI.md`. Règles du projet : `CLAUDE.md`.
+
+## Architecture
+
+```
+assistant-candidature/
+├── lancer/               app_mac.command · app_windows.bat · app_linux.sh · partager_mac.command
+├── mes_documents/        PRIVÉ, hors git : ce que l'utilisateur donne, rangé par type
+│   ├── cv/ diplomes/ projets/ objectifs/ autres/
+│   └── .profil/          (caché) profil.yaml = source de vérité, resume_court.md
+├── mes_cv/               PRIVÉ, hors git : ce que le logiciel produit
+│   ├── candidatures/<date>_<entreprise>_<poste>/            cv.pdf · cv_ats.pdf · lettre.pdf · mail.txt
+│   │   └── .travail/     (caché) offre.txt, infos.yaml, extraits_profil.yaml, contenu.yaml, lettre.md, fiche.md
+│   └── candidatures_spontanees/<…>/                         même rangement
+├── code/
+│   ├── app/              la logique Python ; serveur.py sert l'interface et l'API locale
+│   ├── interface/        index.html + api.js (Claude Design) + support.js ; contrat : API_attendue_par_l_interface.md
+│   ├── modeles/          profil vierge copié au premier lancement
+│   ├── tests/            pytest, dont la règle n°1 (rien d'inventé)
+│   ├── donnees/          PRIVÉ, hors git : base des offres, paramètres, réglages, consommation
+│   ├── .env              PRIVÉ, hors git : clé La Bonne Alternance
+│   ├── .venv/            environnement Python, créé par les lanceurs
+│   └── requirements.txt
+└── LISEZ-MOI.md
+```
+
+## Commandes (depuis code/)
+
+```bash
+.venv/bin/python -m app                    # serveur + navigateur sur http://127.0.0.1:8000
+.venv/bin/python -m app --sans-navigateur  # serveur seul
+.venv/bin/python -m pytest                 # tests
+```
+
+## Donner l'application à quelqu'un
+
+1. Double-cliquer sur **lancer/partager_mac.command** : un fichier `assistant-candidature.zip` apparaît
+   sur le Bureau. Il ne contient **ni ton profil, ni tes candidatures, ni ta clé, ni tes données**.
+2. La personne le décompresse où elle veut, puis double-clique sur **lancer/app_mac.command**,
+   **lancer/app_windows.bat** ou **lancer/app_linux.sh**. Il lui faut Python 3.10+ et, pour le CV mis en forme,
+   Chrome, Chromium, Edge ou Brave.
+3. Au premier lancement, un profil modèle est créé dans `mes_documents/.profil/profil.yaml` : elle y met ses informations
+   (ville, formations, expériences, orientations et leurs mots-clés…). Tout le reste en découle.
+4. Pour la recherche, elle crée sa propre clé gratuite sur https://api.apprentissage.beta.gouv.fr et la colle
+   dans `code/.env`. Sans Claude Code installé, l'IA passe d'elle-même en mode copier-coller.
+
+## Interface et API
+
+L'interface (`interface/index.html`, conçue avec Claude Design) ne contient aucune logique : chaque bouton appelle
+une route de `app/serveur.py`, décrite dans `interface/API_attendue_par_l_interface.md` (le contrat qui fait foi).
+Le serveur n'écoute que l'ordinateur local (127.0.0.1), refuse les requêtes venant d'autres sites, et n'envoie jamais rien.

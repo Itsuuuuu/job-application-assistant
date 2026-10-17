@@ -4,7 +4,7 @@ Exception voulue : marquer un dossier « envoyé » ajoute sa ligne ici, pour t'
 """
 
 import uuid
-from datetime import date
+from datetime import date, timedelta
 
 from app.memoire import Memoire
 
@@ -19,9 +19,21 @@ def _dict(ligne) -> dict:
     return {k: ligne[k] for k in CHAMPS}
 
 
-def lister(memoire: Memoire | None = None) -> list[dict]:
+RELANCE_APRES_JOURS = 10  # sans réponse : « à relancer » (indicateur, rien n'est envoyé)
+CLOTURE_APRES_JOURS = 42  # sans réponse : clôturée automatiquement
+
+
+def lister(memoire: Memoire | None = None, aujourd_hui: date | None = None) -> list[dict]:
+    """Le suivi, avec les statuts qui avancent seuls : clôture après 6 semaines sans réponse, « à relancer » après 10 jours."""
     memoire = memoire or Memoire()
-    return [_dict(l) for l in memoire.connexion.execute("SELECT * FROM suivi ORDER BY date_envoi DESC")]
+    aujourd_hui = aujourd_hui or date.today()
+    limite = (aujourd_hui - timedelta(days=CLOTURE_APRES_JOURS)).isoformat()
+    with memoire.connexion:
+        memoire.connexion.execute("UPDATE suivi SET etat = 'cloturee' WHERE reponse = 'aucune' "
+                                  "AND etat IN ('envoyee', 'relancee') AND date_envoi < ?", (limite,))
+    relance = (aujourd_hui - timedelta(days=RELANCE_APRES_JOURS)).isoformat()
+    return [_dict(l) | {"a_relancer": l["etat"] == "envoyee" and l["reponse"] == "aucune" and l["date_envoi"] < relance}
+            for l in memoire.connexion.execute("SELECT * FROM suivi ORDER BY date_envoi DESC")]
 
 
 def ajouter(entreprise: str, poste: str = "", date_envoi: str = "", contrat: str = "alternance", type_: str = "offre",

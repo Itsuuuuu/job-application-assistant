@@ -8,7 +8,6 @@ from pydantic import ValidationError
 from app.dossier import (
     fichier,
     consigne_claude,
-    contenu_pret,
     detecter_angles,
     enregistrer_lettre,
     generer_documents,
@@ -24,7 +23,7 @@ def test_preparer_dossier_cree_les_fichiers(tmp_path, profil):
     assert dossier.name.endswith("_safran_stage-developpeur-full-stack")
     assert {f.name for f in dossier.iterdir()} == {".travail"}  # rien de technique à côté des documents
     assert {f.name for f in (dossier / ".travail").iterdir()} == {"offre.txt", "infos.yaml", "extraits_profil.yaml"}
-    assert not contenu_pret(dossier)
+    assert not fichier(dossier, "contenu.yaml").exists()
     assert dossier.name in consigne_claude(dossier)
 
 

@@ -18,7 +18,9 @@ from app.memoire import Memoire
 from app.profil import MARQUEURS, RACINE, Profil, charger_profil, textes_du_profil
 from app.recherche import ParametresRecherche, charger_parametres
 
-RACINE_CANDIDATURES = RACINE / "candidatures"  # offres/ et spontanees/ dedans
+RACINE_CANDIDATURES = RACINE / "mes_cv"  # les deux sous-dossiers ci-dessous
+OFFRES = "candidatures"  # une candidature par offre gardée
+SPONTANEES = "candidatures_spontanees"  # une par entreprise démarchée sans offre
 
 # Dans chaque dossier de candidature, seuls les documents à envoyer sont visibles ;
 # tout le reste (offre, choix de Claude, fiche…) va dans le sous-dossier caché .travail.
@@ -133,7 +135,7 @@ def preparer_dossier(texte_offre: str, entreprise: str, poste: str, lien: str = 
     profil = profil or charger_profil()
     parametres = parametres or charger_parametres()
     disponibilite = parametres.disponibilite if parametres else ""
-    racine = Path(racine or RACINE_CANDIDATURES / "offres")  # lu à l'appel : les tests peuvent le rediriger
+    racine = Path(racine or RACINE_CANDIDATURES / OFFRES)  # lu à l'appel : les tests peuvent le rediriger
     dossier = racine / f"{date.today().isoformat()}_{_slug(entreprise)}_{_slug(poste)}"
     if dossier.exists():
         raise FileExistsError(f"Ce dossier existe déjà : {dossier.name}")
@@ -153,7 +155,7 @@ def preparer_candidature_spontanee(id_entreprise: str, racine: Path | None = Non
 
     offre.txt ne contient que ce que la source sait de l'entreprise : rien n'est inventé ni récupéré ailleurs.
     """
-    racine = Path(racine or RACINE_CANDIDATURES / "spontanees")
+    racine = Path(racine or RACINE_CANDIDATURES / SPONTANEES)
     memoire = memoire or Memoire()
     e = memoire.entreprise(id_entreprise)
     if e is None:
@@ -199,10 +201,6 @@ def consigne_claude(dossier: Path) -> str:
     except ValueError:
         pass
     return f"Traite le dossier {chemin / TRAVAIL} en suivant {CONSIGNE}"
-
-
-def contenu_pret(dossier: Path) -> bool:
-    return fichier(dossier, "contenu.yaml").exists()
 
 
 def verifier_lettre(texte: str, profil: Profil, nom: str = "lettre", max_mots: int = 400) -> list[str]:

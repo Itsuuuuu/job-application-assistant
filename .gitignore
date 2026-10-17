@@ -1,7 +1,10 @@
 # Données personnelles : ne doivent JAMAIS aller sur GitHub
+mes_documents/
+mes_cv/
+donnees/
+# anciens emplacements (avant la réorganisation)
 profil/
 candidatures/
-donnees/
 .env
 *.env
 

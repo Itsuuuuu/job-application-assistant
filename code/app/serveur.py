@@ -1,4 +1,4 @@
-"""Serveur local de l'interface : `python -m app serveur`, puis http://127.0.0.1:8000
+"""Serveur local de l'interface : `python -m app`, puis http://127.0.0.1:8000
 
 Il ne fait que traduire les routes décrites dans interface/API_attendue_par_l_interface.md
 en appels aux fonctions déjà testées de app/. Il n'écoute que ton Mac (127.0.0.1) et n'envoie jamais rien.
@@ -12,7 +12,7 @@ import yaml
 from flask import Flask, abort, jsonify, request, send_from_directory
 from pydantic import ValidationError
 
-from app import documents, suivi
+from app import automatique, documents, suivi
 from app.dossier import (A_IDENTIFIER, consigne_claude, fichier, enregistrer_lettre, enregistrer_mail_champs,
                          generer_documents, lien_mailto, lire_mail, preparer_offre_manuelle)
 from app.ia import ConfigIA, ErreurIA, charger_ia, enregistrer_cle, enregistrer_ia, etat, tester
@@ -115,8 +115,9 @@ def recherche_post():
     if not str(donnees.get("ville", "")).strip():
         raise ValueError("Indique une ville autour de laquelle chercher.")
     bilan = lancer_recherche(ParametresRecherche.model_validate(donnees))
+    erreurs = bilan.erreurs + automatique.apres_recherche()  # revérifie les offres, puis juge seul (mode automatique)
     return jsonify(vues=bilan.vues, deja_connues=bilan.deja_connues, ecartees=len(bilan.ecartees),
-                   nouvelles=len(bilan.nouvelles), entreprises=len(bilan.entreprises), erreurs=bilan.erreurs)
+                   nouvelles=len(bilan.nouvelles), entreprises=len(bilan.entreprises), erreurs=erreurs)
 
 
 @app.get("/api/villes")
@@ -157,6 +158,9 @@ def offre_manuelle():
     else:
         raise ValueError("Donne un lien ou un fichier.")
     dossier = preparer_offre_manuelle(titre, texte, lien)
+    if automatique.mode_automatique():
+        automatique.rediger_en_arriere_plan()
+        return jsonify(dossier=dossier.name, consigne="Rédaction automatique en cours : le dossier passera « À relire » tout seul.")
     return jsonify(dossier=dossier.name, consigne=consigne_claude(dossier))
 
 
@@ -164,6 +168,12 @@ def offre_manuelle():
 
 @app.post("/api/jugement/preparer")
 def jugement_preparer():
+    if automatique.mode_automatique():  # rien à copier : Claude juge directement
+        b = automatique.juger_automatiquement()
+        if b is None:
+            return jsonify(nombre=0, consigne="Aucune offre à juger (ou plafond du jour atteint).")
+        return jsonify(nombre=0, consigne=f"Jugement fait automatiquement : {len(b.retenues)} retenue(s), "
+                                         f"{len(b.ecartees)} écartée(s). Rien à copier.")
     _, nombre = preparer_jugement()
     consigne = (f"Juge les nouvelles offres : {nombre} offre(s) dans code/donnees/lot_a_juger.md, en suivant {CONSIGNE_JUGEMENT}"
                 if nombre else "Aucune offre à juger (ou plafond du jour atteint).")
@@ -195,7 +205,11 @@ def tri_entreprises():
 @app.post("/api/tri/decision")
 def tri_decision():
     donnees = corps()
-    return jsonify(messages=decider(donnees.get("id", ""), donnees.get("decision", "")))
+    messages = decider(donnees.get("id", ""), donnees.get("decision", ""))
+    if donnees.get("decision") == "garder" and automatique.mode_automatique():
+        automatique.rediger_en_arriere_plan()  # le dossier passera seul en « À relire »
+        messages = [m.replace("Dossier créé", "Dossier créé, rédaction en cours") for m in messages]
+    return jsonify(messages=messages)
 
 
 @app.post("/api/tri/annuler")
@@ -211,7 +225,7 @@ def tri_annuler():
 def _resume(d: dict) -> dict:
     return {"id": d["chemin"].name, "entreprise": d["entreprise"], "poste": d["poste"],
             "type": "entreprise" if d["type"] == "candidature_spontanee" else "offre",
-            "statut": d["statut"], "ecarts": d["ecarts"], "lien": d["lien"]}
+            "statut": d["statut"], "ecarts": d["ecarts"], "lien": d["lien"], "envoi_a_confirmer": d["envoi_a_confirmer"]}
 
 
 @app.get("/api/dossiers")
@@ -290,6 +304,7 @@ def dossier_mailto(id_):
     dossier = _dossier(id_)
     if not fichier(dossier, "mail.txt").exists():
         raise ValueError("Pas encore de mail : génère-le d'abord.")
+    automatique.remarquer_ouverture_mail(dossier)
     return jsonify(lien=lien_mailto(dossier))
 
 
@@ -344,7 +359,7 @@ def reglages_get():
 
 @app.put("/api/reglages")
 def reglages_put():
-    reglages = Reglages.model_validate(corps())
+    reglages = Reglages.model_validate(charger_reglages().model_dump() | corps())  # garde ce que l'écran n'envoie pas
     enregistrer_reglages(reglages)
     return jsonify(reglages.model_dump())
 
@@ -424,6 +439,80 @@ def ia_put():
 @app.post("/api/ia/tester")
 def ia_tester():
     return jsonify(ok=True, message=tester())
+
+
+# --- Configuration en un bouton ---------------------------------------------------------
+
+@app.get("/api/configuration")
+def configuration_get():
+    from app import configuration
+
+    return jsonify(configuration.etat())
+
+
+@app.put("/api/configuration/cle-lba")
+def configuration_cle():
+    from app import configuration
+
+    return jsonify(ok=True, message=configuration.enregistrer_cle_lba(str(corps().get("cle", ""))))
+
+
+@app.get("/api/profil")
+def profil_get():
+    from app import configuration, profil_assistant
+
+    return jsonify(profil=profil_assistant.lire(), manques=configuration.manques_du_profil(),
+                   brouillon=profil_assistant.brouillon_enregistre())
+
+
+@app.put("/api/profil")
+def profil_put():
+    from app import configuration, profil_assistant
+
+    profil_assistant.enregistrer(corps().get("profil") or {})
+    return jsonify(ok=True, manques=configuration.manques_du_profil())
+
+
+@app.post("/api/profil/brouillon")
+def profil_brouillon():
+    """Brouillon à relire, préparé par l'IA depuis le CV et/ou le questionnaire. Rien n'est enregistré ici."""
+    from app import profil_assistant
+
+    if automatique.mode_automatique():
+        return jsonify(brouillon=profil_assistant.brouillon_automatique(), consigne=None)
+    profil_assistant.sources_du_brouillon()  # erreur claire s'il n'y a ni CV ni questionnaire
+    return jsonify(brouillon=None, consigne=profil_assistant.consigne_copier_coller())
+
+
+@app.get("/api/modeles-cv")
+def modeles_cv():
+    from app.cv_modele import MODELES_CV
+
+    choisi = charger_reglages().modele_cv
+    return jsonify([{"id": i, "nom": nom, "choisi": i == choisi, "apercu_url": f"{request.host_url}api/modeles-cv/{i}/apercu"}
+                    for i, nom in MODELES_CV.items()])
+
+
+@app.get("/api/modeles-cv/<id_>/apercu")
+def modele_cv_apercu(id_):
+    from app import cv_modele
+    from app.profil import DONNEES
+
+    dossier = DONNEES / "apercus"
+    dossier.mkdir(parents=True, exist_ok=True)
+    cv_modele.apercu(id_, dossier / f"{id_}.pdf")
+    return send_from_directory(dossier, f"{id_}.pdf")
+
+
+@app.put("/api/modele-cv")
+def modele_cv_choisir():
+    from app.cv_modele import MODELES_CV
+
+    choix = corps().get("id", "")
+    if choix not in MODELES_CV:
+        raise ValueError(f"Modèle inconnu : {choix}")
+    enregistrer_reglages(charger_reglages().model_copy(update={"modele_cv": choix}))
+    return jsonify(ok=True)
 
 
 def lancer(port: int = 8000, ouvrir: bool = True) -> None:

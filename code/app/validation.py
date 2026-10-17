@@ -18,10 +18,10 @@ def _infos(dossier: Path) -> dict:
 
 def _ecarts(dossier: Path) -> list[str]:
     fiche = fichier(dossier, "fiche.md")
-    if not fiche.exists():
-        return []
-    section = fiche.read_text(encoding="utf-8").partition("## Écarts avec mon profil")[2]
-    return [l[2:] for l in section.splitlines() if l.startswith("- ") and l != "- Aucun écart relevé."]
+    section = fiche.read_text(encoding="utf-8").partition("## Écarts avec mon profil")[2] if fiche.exists() else ""
+    ecarts = [l[2:] for l in section.splitlines() if l.startswith("- ") and l != "- Aucun écart relevé."]
+    ferme = _infos(dossier).get("offre_fermee_le")
+    return ([f"L'offre n'est plus en ligne (vérifié le {ferme}) : inutile de l'envoyer."] if ferme else []) + ecarts
 
 
 def statut(dossier: Path) -> str:
@@ -52,10 +52,13 @@ def lister_dossiers(racine: Path | None = None) -> list[dict]:
     resultat = []
     for dossier in tous_les_dossiers(racine):
         infos = _infos(dossier)
+        etat = statut(dossier)
         resultat.append({
             "chemin": dossier, "entreprise": infos["entreprise"], "poste": infos["poste"],
-            "type": infos.get("type", "offre"), "statut": statut(dossier), "ecarts": _ecarts(dossier),
+            "type": infos.get("type", "offre"), "statut": etat, "ecarts": _ecarts(dossier),
             "lien": infos.get("lien", ""),
+            # mail ouvert dans la messagerie mais pas marqué envoyé : l'interface peut demander « Envoyé ? »
+            "envoi_a_confirmer": bool(infos.get("mail_ouvert_le")) and etat not in ("envoye", "supprime"),
         })
     return resultat
 

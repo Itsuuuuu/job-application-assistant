@@ -18,9 +18,11 @@ def sans_profil(tmp_path, monkeypatch):
 
 
 def test_premier_lancement_copie_le_profil_modele(sans_profil):
-    with pytest.raises(ProfilAbsent, match="un modèle a été copié"):
+    with pytest.raises(ProfilAbsent, match="Préparer mon profil"):
         charger_profil()
     assert sans_profil.exists() and (sans_profil.parent / "resume_court.md").exists()
+    assert (module_profil.MES_DOCUMENTS / "A_REMPLIR_mes_informations.md").exists()
+    assert (module_profil.MES_DOCUMENTS / "cv").is_dir()
     with pytest.raises(ProfilAbsent, match="contient encore les exemples"):
         charger_profil()
 

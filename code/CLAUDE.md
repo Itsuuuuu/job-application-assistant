@@ -14,10 +14,10 @@ juge leur pertinence, me laisse les trier rapidement, puis prépare pour chaque 
 - Ne jamais re-juger une offre déjà jugée.
 
 ## Règles non négociables
-1. **Ne jamais inventer** : chaque ligne du CV ou de la lettre doit venir de mes fichiers dans `profil/`.
+1. **Ne jamais inventer** : chaque ligne du CV ou de la lettre doit venir de mon profil (`mes_documents/.profil/profil.yaml`).
    Si une compétence demandée manque, la signaler dans `fiche.md` (section "Écarts"), ne pas l'ajouter.
 2. **Aucun envoi automatique** : le mail est créé comme brouillon ou fichier `mail.txt`. J'envoie moi-même.
-3. **Aucun secret dans le code ni dans git.** Ajouter `.env`, `profil/` et `candidatures/` au `.gitignore`.
+3. **Aucun secret dans le code ni dans git.** `.env`, `mes_documents/`, `mes_cv/` et `code/donnees/` sont dans le `.gitignore`.
 4. **Pas de scraping de LinkedIn/Indeed.** Utiliser des API officielles. Les offres trouvées ailleurs
    peuvent être ajoutées à la main (coller le texte ou l'URL).
 5. Une offre écartée par Claude reste consultable dans une liste "écartées" avec la raison en une ligne (pas d'exclusion silencieuse).
@@ -32,9 +32,9 @@ juge leur pertinence, me laisse les trier rapidement, puis prépare pour chaque 
 
 ### Niveau 1 : jugement en lot par Claude, peu de tokens
 5. Envoyer **toutes les nouvelles offres d'un coup** (pas une par une) avec :
-   - un **résumé court de mon profil** (`profil/resume_court.md`, ~15 lignes : niveau, domaine, compétences clés, contraintes),
+   - un **résumé court de mon profil** (`mes_documents/.profil/resume_court.md`, ~15 lignes : niveau, domaine, compétences clés, contraintes),
    - la liste des offres tronquées.
-6. Demander une sortie **courte et structurée** (JSON) : pour chaque offre, `id`, `score` (0 à 10), `raison` (une ligne max),
+6. Demander une sortie **courte et structurée** (JSON) : pour chaque offre, `id`, `score` (note sur 20, demi-points permis), `raison` (une ligne max),
    `niveau_requis` (junior / confirmé / senior). Pas de texte autour.
 7. Préférer un **modèle léger** pour ce jugement (Haiku ou Sonnet) ; réserver le modèle le plus puissant à la rédaction si nécessaire.
 8. Garder les offres au-dessus d'un seuil réglable. Les autres vont en "écartées" avec leur raison.
@@ -48,7 +48,8 @@ juge leur pertinence, me laisse les trier rapidement, puis prépare pour chaque 
     Je réponds : garder / rejeter / peut-être. Sauvegardé dans SQLite.
 
 ### Niveau 3 : rédaction, seulement pour les offres gardées
-11. Pour chaque offre gardée, dans `candidatures/<date>_<entreprise>_<poste>/` :
+11. Pour chaque offre gardée, dans `mes_cv/candidatures/<date>_<entreprise>_<poste>/` (ou `mes_cv/candidatures_spontanees/`) :
+    seuls les documents à envoyer sont visibles, le reste est dans le sous-dossier caché `.travail/`.
     - `cv.pdf` (humain) et `cv_ats.pdf` (une colonne, sans images ni tableaux, intitulés standards, mots-clés de l'offre)
     - `lettre.md`, `fiche.md` (entreprise, poste, missions, écarts avec mon profil, lien), `mail.txt`
     - **N'envoyer à Claude que les parties du profil pertinentes** pour l'offre, pas tout le profil.
@@ -64,20 +65,20 @@ juge leur pertinence, me laisse les trier rapidement, puis prépare pour chaque 
 - Plafond configurable : nombre max d'offres jugées par jour et de dossiers rédigés par jour.
 - Journaliser pour chaque exécution : nombre d'offres vues / jugées / retenues / rédigées, pour mesurer ce que ça coûte réellement.
 
-## Architecture : l'appel à Claude doit être interchangeable
-Isoler les appels à Claude derrière **deux fonctions** : `juger_offres(offres, resume_profil) -> scores` et
-`rediger_dossier(offre, extraits_profil) -> fichiers`. Deux modes sans toucher au reste :
-- **Mode A (par défaut, au début)** : semi-automatique. Le programme prépare les fichiers d'entrée ;
-  je lance Claude Code dans le projet et je dis "juge les nouvelles offres" puis "traite mes offres gardées".
-  Utilise mon usage interactif Pro.
-- **Mode B (plus tard, à tester)** : le programme appelle `claude -p` chaque matin.
-  Attention : depuis le 15 juin 2026, `claude -p` et l'Agent SDK sur abonnement puisent dans un **crédit mensuel Agent SDK
-  séparé**. Sa taille pour Pro et le comportement en cas de dépassement sont **à vérifier** avant d'activer ce mode.
-  Prévoir : plafonds par jour, journalisation, arrêt propre si la limite est atteinte.
+## Architecture : l'appel à l'IA est interchangeable
+Tout passe par `code/app/ia.py` (`lancer_claude`, configuration de l'IA) ; le jugement est dans `code/app/jugement.py`,
+la rédaction dans `code/app/redaction.py`. Deux modes, choisis dans les Réglages, sans toucher au reste :
+- **Automatique (par défaut si Claude Code est installé)** : le programme lance lui-même `claude -p`, sans aucun outil
+  (texte en entrée, texte en sortie), avec une instruction système courte (≈ 400 tokens de base, mesuré).
+  Sur Pro, `claude -p` puise dans les **mêmes limites d'abonnement** que l'usage interactif : le crédit Agent SDK séparé
+  annoncé pour le 15 juin 2026 a été mis en pause (page d'aide Claude, mise à jour du 7 octobre 2026).
+  Plafonds par jour, journalisation, arrêt propre si la limite est atteinte, % réel de l'abonnement affiché.
+- **Copier-coller (Mode A)** : le programme prépare les fichiers ; je donne la consigne à Claude Code (ou à une autre IA).
 
 ## Données
-- `profil/` : sources de vérité en YAML ou JSON (expériences, formations, compétences, projets, infos perso)
+- `mes_documents/.profil/` : source de vérité en YAML (expériences, formations, compétences, projets, infos perso)
   + `resume_court.md` pour le jugement. Le PDF n'est qu'une sortie, jamais une source.
+- `mes_documents/` (cv/, diplomes/, projets/, objectifs/, autres/) : documents donnés par l'utilisateur.
 - Import possible : export de données LinkedIn (archive téléchargée à la main), API publique GitHub (projets).
 
 ## Sources d'offres (à vérifier dans la doc officielle avant d'implémenter : conditions, quotas, inscription gratuite)

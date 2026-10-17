@@ -10,7 +10,7 @@ from pathlib import Path
 import yaml
 
 from app import dossier as _dossier
-from app.dossier import TRAVAIL, fichier, preparer_candidature_spontanee, preparer_dossier
+from app.dossier import OFFRES, SPONTANEES, TRAVAIL, fichier, preparer_candidature_spontanee, preparer_dossier
 from app.memoire import Memoire
 from app.reglages import Reglages, charger_reglages
 
@@ -86,12 +86,12 @@ def creer_dossiers_gardes(memoire: Memoire | None = None, reglages: Reglages | N
                          f"{ligne['description']}")
                 try:
                     dossier = preparer_dossier(texte, ligne["entreprise"], ligne["titre"], ligne["url"],
-                                               racine=racine / "offres", **options)
+                                               racine=racine / OFFRES, **options)
                 except FileExistsError:  # même entreprise et même intitulé le même jour
                     dossier = preparer_dossier(texte, ligne["entreprise"], f"{ligne['titre']} {ligne['id'][-6:]}",
-                                               ligne["url"], racine=racine / "offres", **options)
+                                               ligne["url"], racine=racine / OFFRES, **options)
             else:
-                dossier = preparer_candidature_spontanee(ligne["id"], racine=racine / "spontanees",
+                dossier = preparer_candidature_spontanee(ligne["id"], racine=racine / SPONTANEES,
                                                          memoire=memoire, **options)
             infos = yaml.safe_load(fichier(dossier, "infos.yaml").read_text(encoding="utf-8"))
             contrat = ligne["contrat"] if categorie == "offre" else "alternance"

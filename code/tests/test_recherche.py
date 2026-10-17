@@ -200,10 +200,10 @@ def test_cle_absente_message_clair(monkeypatch, tmp_path):
 
     monkeypatch.delenv("LBA_API_KEY", raising=False)
     monkeypatch.setattr(commun, "CODE", tmp_path)
-    with pytest.raises(ErreurSource, match="api.apprentissage.beta.gouv.fr"):
+    with pytest.raises(ErreurSource, match="Obtenir ma clé"):
         commun.cle_api("LBA_API_KEY")
     (tmp_path / ".env").write_text("LBA_API_KEY=colle_ta_cle_ici\n", encoding="utf-8")  # fichier d'exemple copié tel quel
-    with pytest.raises(ErreurSource, match="api.apprentissage.beta.gouv.fr"):
+    with pytest.raises(ErreurSource, match="Obtenir ma clé"):
         commun.cle_api("LBA_API_KEY")
 
 

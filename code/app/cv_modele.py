@@ -31,6 +31,8 @@ NAVIGATEURS_COMMANDES = ["google-chrome", "google-chrome-stable", "chromium", "c
 
 # Couleurs relevées sur le CV modèle : utilisées quand on ne connaît pas la couleur de l'entreprise.
 COULEURS_MODELE = {"bandeau": "#0A1E46", "accent": "#35D0EA", "frise": "#00B7D4", "fond_gauche": "#EDF5F9"}
+# Mises en page proposées dans l'écran Configuration (même contenu, même règle n°1 ; seul l'habillage change).
+MODELES_CV = {"bandeau": "Bandeau coloré (le CV modèle d'origine)", "epure": "Épuré (fond blanc, couleur en accent)"}
 
 TITRES_COMPETENCES = LIBELLES_COMPETENCES | {"developpement": "Développement / Scripting"}
 PERMIS = "Permis et véhiculé"
@@ -217,9 +219,11 @@ def _chrome() -> str:
     return trouver_navigateur() or ""
 
 
-def html_cv(donnees: dict) -> str:
+def html_cv(donnees: dict, modele: str = "bandeau") -> str:
     env = Environment(loader=FileSystemLoader(GABARIT), autoescape=select_autoescape(["html"]))
-    return env.get_template("cv.html").render(**donnees, icones=ICONES, polices=(GABARIT / "polices").as_uri())
+    variante = modele if modele in MODELES_CV and modele != "bandeau" else ""
+    return env.get_template("cv.html").render(**donnees, icones=ICONES, polices=(GABARIT / "polices").as_uri(),
+                                              variante=variante)
 
 
 def imprimer(html: str, chemin: Path) -> int:
@@ -237,15 +241,49 @@ def imprimer(html: str, chemin: Path) -> int:
     return len(PdfReader(chemin).pages)
 
 
+def apercu(modele: str, chemin: Path, profil: Profil | None = None) -> None:
+    """Aperçu d'un modèle de CV avec le vrai profil (ou un profil d'exemple s'il n'est pas encore rempli)."""
+    if modele not in MODELES_CV:
+        raise ValueError(f"Modèle inconnu : {modele}")
+    if profil is None:
+        from app.profil import charger_profil
+
+        try:
+            profil = charger_profil()
+        except ValueError:
+            profil = profil_exemple()
+    contenu = Contenu(experiences=[e.id for e in profil.experiences], projets=[p.id for p in profil.projets][:3],
+                      competences=[c for c in profil.competences if c != "en_apprentissage"][:4], lettre="-")
+    infos = {"entreprise": "Entreprise exemple", "poste": "Poste visé",
+             "contrat": (profil.recherche.types_contrat or ["alternance"])[0], "disponibilite": ""}
+    angle = profil.recherche.angles[0].id if profil.recherche.angles else ""
+    rendre_cv_modele(profil, contenu, infos, chemin, angle, modele)
+
+
+def profil_exemple() -> Profil:
+    import yaml
+
+    from app.profil import MODELES
+
+    donnees = yaml.safe_load((MODELES / "profil.exemple.yaml").read_text(encoding="utf-8"))
+    donnees["identite"]["nom"] = "Alex Exemple"
+    return Profil.model_validate(donnees)
+
+
 # Pour tenir sur une page : on raccourcit le contenu, jamais les polices (consigne).
 REDUCTIONS = [{}, {"max_puces": 3}, {"max_puces": 2}, {"max_puces": 2, "max_projets": 2},
               {"max_puces": 2, "max_projets": 2, "max_categories": 3}, {"max_puces": 1, "max_projets": 2, "max_categories": 3}]
 
 
-def rendre_cv_modele(profil: Profil, contenu: Contenu, infos: dict, chemin: Path, angle: str = "") -> list[str]:
-    """Crée cv.pdf sur une seule page. Renvoie les avertissements (contenu raccourci…)."""
+def rendre_cv_modele(profil: Profil, contenu: Contenu, infos: dict, chemin: Path, angle: str = "",
+                     modele: str | None = None) -> list[str]:
+    """Crée cv.pdf sur une seule page, dans le modèle choisi (Réglages). Renvoie les avertissements."""
+    if modele is None:
+        from app.reglages import charger_reglages
+
+        modele = charger_reglages().modele_cv
     for n, reduction in enumerate(REDUCTIONS):
         donnees = donnees_cv(profil, contenu, infos, angle, **reduction)
-        if imprimer(html_cv(donnees), chemin) == 1:
+        if imprimer(html_cv(donnees, modele), chemin) == 1:
             return [f"CV raccourci pour tenir sur une page ({', '.join(f'{k}={v}' for k, v in reduction.items())})."] if n else []
     return ["Le CV dépasse une page même raccourci : à relire."]

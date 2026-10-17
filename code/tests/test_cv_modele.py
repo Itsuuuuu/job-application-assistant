@@ -3,7 +3,7 @@
 import pytest
 from pypdf import PdfReader
 
-from app.cv import Contenu
+
 from app.cv_modele import (COULEURS_MODELE, chrome_disponible, contraste, couleurs_entreprise, donnees_cv,
                            rendre_cv_modele)
 from app.profil import MARQUEURS, textes_du_profil

@@ -22,8 +22,8 @@ def cle_api(nom: str) -> str:
             valeur = valeur.strip().strip('"')
             if cle.strip() == nom and valeur and valeur != "colle_ta_cle_ici":  # le texte du fichier d'exemple
                 return valeur
-    raise ErreurSource(f"Clé {nom} absente : crée-la gratuitement sur https://api.apprentissage.beta.gouv.fr "
-                       f"(Mon compte > clés d'API), puis colle-la dans {CODE / '.env'} après {nom}=.")
+    raise ErreurSource("Clé de recherche absente : va dans Réglages > Configuration et clique sur « Obtenir ma clé » "
+                       "(gratuite, sur le site La Bonne Alternance).")
 
 
 def geocoder(ville: str) -> tuple[float, float]:

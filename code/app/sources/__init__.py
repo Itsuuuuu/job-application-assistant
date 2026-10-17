@@ -5,6 +5,6 @@ Ajouter une source = ajouter un module ici et l'inscrire dans SOURCES.
 """
 
 from app.sources import la_bonne_alternance
-from app.sources.commun import ErreurSource, cle_api, geocoder  # noqa: F401
+from app.sources.commun import ErreurSource, geocoder  # noqa: F401  (raccourcis utilisés par app.recherche)
 
 SOURCES = {"la_bonne_alternance": la_bonne_alternance}

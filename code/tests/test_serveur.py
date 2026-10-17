@@ -123,7 +123,7 @@ def dossier_id(client, contenu):
     id_ = _ok(client.get("/api/dossiers"))[0]["id"]
     from app import dossier
 
-    (dossier.fichier(dossier.RACINE_CANDIDATURES / "offres" / id_, "contenu.yaml")).write_text(
+    dossier.fichier(dossier.RACINE_CANDIDATURES / dossier.OFFRES / id_, "contenu.yaml").write_text(
         yaml.safe_dump(contenu.model_dump(), allow_unicode=True), encoding="utf-8")
     return id_
 
@@ -166,9 +166,10 @@ def test_envoye_ajoute_au_suivi_une_seule_fois(client, dossier_id):
 def test_redaction_automatique(client, dossier_id, contenu, monkeypatch):
     from app import dossier
 
-    (dossier.fichier(dossier.RACINE_CANDIDATURES / "offres" / dossier_id, "contenu.yaml")).unlink()
+    dossier.fichier(dossier.RACINE_CANDIDATURES / dossier.OFFRES / dossier_id, "contenu.yaml").unlink()
     reponse = "```yaml\n" + yaml.safe_dump(contenu.model_dump(), allow_unicode=True) + "```"
     monkeypatch.setattr("app.redaction.lancer_claude", lambda consigne, modele: (reponse, {"entree": 900, "sortie": 400}))
+    _ok(client.put("/api/ia", json={"fournisseur": "claude_code", "mode": "api"}))
     assert _ok(client.post("/api/dossiers/rediger")) == {"ok": True, "nombre": 1, "erreurs": []}
     assert _ok(client.get("/api/dossiers"))[0]["statut"] == "a_relire"
 
@@ -176,9 +177,10 @@ def test_redaction_automatique(client, dossier_id, contenu, monkeypatch):
 def test_redaction_automatique_refuse_un_identifiant_invente(client, dossier_id, contenu, monkeypatch):
     from app import dossier
 
-    (dossier.fichier(dossier.RACINE_CANDIDATURES / "offres" / dossier_id, "contenu.yaml")).unlink()
+    dossier.fichier(dossier.RACINE_CANDIDATURES / dossier.OFFRES / dossier_id, "contenu.yaml").unlink()
     faux = contenu.model_dump() | {"projets": ["projet_invente"]}
     monkeypatch.setattr("app.redaction.lancer_claude", lambda c, modele: (yaml.safe_dump(faux), {"entree": 1, "sortie": 1}))
+    _ok(client.put("/api/ia", json={"fournisseur": "claude_code", "mode": "api"}))
     assert "absents du profil" in _ok(client.post("/api/dossiers/rediger"), 400)["erreur"]
     assert _ok(client.get("/api/dossiers"))[0]["statut"] == "attente_claude"
 
@@ -215,7 +217,8 @@ def test_suivi_crud(client):
 
 
 def test_reglages_sur_20(client):
-    assert _ok(client.get("/api/reglages")) == {"seuil": 12, "max_jugees_par_jour": 50, "max_dossiers_par_jour": 5}
+    assert _ok(client.get("/api/reglages")) == {"seuil": 12, "max_jugees_par_jour": 50, "max_dossiers_par_jour": 5,
+                                                "modele_cv": "bandeau"}
     assert _ok(client.put("/api/reglages", json={"seuil": 13.5, "max_jugees_par_jour": 20, "max_dossiers_par_jour": 3}))["seuil"] == 13.5
     assert _ok(client.put("/api/reglages", json={"seuil": 25, "max_jugees_par_jour": 20, "max_dossiers_par_jour": 3}), 400)
 
@@ -245,7 +248,8 @@ def test_documents_et_objectifs_dans_le_jugement(client):
 
 def test_ia_mode_manuel(client, monkeypatch):
     monkeypatch.setattr("app.ia.cle_definie", lambda fournisseur: False)  # pas d'accès au vrai Trousseau
-    assert _ok(client.get("/api/ia")) == {"fournisseur": "claude_code", "modele": "", "url_base": "", "mode": "api",
+    # Claude Code n'est pas installé pendant les tests : le mode copier-coller est choisi tout seul
+    assert _ok(client.get("/api/ia")) == {"fournisseur": "claude_code", "modele": "", "url_base": "", "mode": "manuel",
                                           "cle_definie": False}
     assert _ok(client.put("/api/ia", json={"fournisseur": "claude_code", "mode": "manuel"}))["mode"] == "manuel"
     assert _ok(client.post("/api/ia/tester"))["message"] == "Mode copier-coller : rien à tester ici."
@@ -309,7 +313,7 @@ def test_reponse_claude_lue_malgre_les_lignes_de_journal(monkeypatch):
 def test_usage_et_estimations(client, dossier_id, monkeypatch):
     from app import dossier, usage
 
-    (dossier.fichier(dossier.RACINE_CANDIDATURES / "offres" / dossier_id, "contenu.yaml")).unlink()  # le dossier attend la rédaction
+    dossier.fichier(dossier.RACINE_CANDIDATURES / dossier.OFFRES / dossier_id, "contenu.yaml").unlink()  # le dossier attend la rédaction
     etat = _ok(client.get("/api/usage"))
     assert etat["estimation"]["redaction"]["dossiers"] == 1 and etat["estimation"]["redaction"]["tokens"] > 4000
     assert etat["estimation"]["redaction"]["pct_session"] is None  # rien mesuré encore
@@ -320,4 +324,5 @@ def test_usage_et_estimations(client, dossier_id, monkeypatch):
         return "OK", {"entree": 386, "sortie": 5}
 
     monkeypatch.setattr("app.ia.lancer_claude", fausse_question)
+    _ok(client.put("/api/ia", json={"fournisseur": "claude_code", "mode": "api"}))
     assert _ok(client.post("/api/usage/actualiser"))["session_pct"] == 41

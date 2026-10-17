@@ -203,3 +203,34 @@ L'interface affiche une carte de consommation en bas de la barre latérale, et l
 - `carte.actualiser` : libellé du bouton texte ; `null` si rien à mesurer. Le bouton devient « Mesure en cours… » pendant l'appel.
 - `estimation.*.tokens` à 0 ou absent : la ligne de coût estimé n'est pas affichée. `pct_session` à `null` : la partie « (≈ … % de ta session) » est omise.
 - L'interface relit `GET /api/usage` au chargement, après chaque tri, chaque rafraîchissement des dossiers, chaque rédaction, et après l'enregistrement ou le test de la connexion IA.
+
+
+## Configuration en un bouton
+
+- `GET /api/configuration` →
+```json
+{ "pret": false, "ia_automatique": true, "dossier_documents": "/…/mes_documents",
+  "etapes": [
+    { "id": "profil", "titre": "Ton profil", "etat": "a_faire", "detail": "À compléter : …", "action": "Importer mon CV ou remplir le formulaire" },
+    { "id": "cle_lba", "titre": "Recherche d'offres (La Bonne Alternance)", "etat": "ok", "detail": "Clé enregistrée.", "action": "Obtenir ma clé", "lien": "https://api.apprentissage.beta.gouv.fr/fr/compte/profil" },
+    { "id": "ia", "titre": "Ton IA", "etat": "ok", "detail": "Claude Code, en automatique.", "action": "Choisir et tester mon IA" },
+    { "id": "navigateur", "titre": "Navigateur pour fabriquer le CV en PDF", "etat": "ok", "detail": "Trouvé.", "action": null, "lien": null },
+    { "id": "modele_cv", "titre": "Modèle de CV", "etat": "ok", "detail": "Modèle choisi : bandeau.", "action": "Choisir mon modèle de CV" } ] }
+```
+  `etat` : `ok`, `attention` (utilisable mais incomplet) ou `a_faire` (bloquant).
+- `PUT /api/configuration/cle-lba` avec `{ "cle": "…" }` → `{ "ok": true, "message": "Clé enregistrée et vérifiée…" }`. La clé est testée auprès du site avant d'être enregistrée (dans `code/.env`, jamais renvoyée). Erreur 400 lisible si elle est refusée.
+- `GET /api/profil` → `{ "profil": {…}, "manques": ["…"], "brouillon": {…} | null }`. `profil` a la forme de `code/modeles/profil.exemple.yaml`.
+- `PUT /api/profil` avec `{ "profil": {…} }` → `{ "ok": true, "manques": [] }`. Vérifie la forme (erreur 400 qui nomme le champ), garde l'ancien profil en copie, et refait le résumé court du jugement.
+- `POST /api/profil/brouillon` → en IA automatique : `{ "brouillon": {…}, "consigne": null }` (préparé depuis le CV de `mes_documents/cv/` et le questionnaire `mes_documents/A_REMPLIR_mes_informations.md` ; rien n'est inventé, ce qui manque vaut `"A_COMPLETER"` ; **rien n'est enregistré** avant `PUT /api/profil`). En copier-coller : `{ "brouillon": null, "consigne": "…" }`. Erreur 400 s'il n'y a ni CV ni questionnaire rempli.
+- `GET /api/modeles-cv` → `[ { "id": "bandeau", "nom": "…", "choisi": true, "apercu_url": "http://…/api/modeles-cv/bandeau/apercu" } ]`.
+- `GET /api/modeles-cv/{id}/apercu` → le PDF d'aperçu, fait avec le vrai profil (ou un profil d'exemple).
+- `PUT /api/modele-cv` avec `{ "id": "epure" }` → `{ "ok": true }`. Le choix apparaît aussi dans `GET /api/reglages` (`modele_cv`) ; `PUT /api/reglages` ne l'écrase pas s'il ne l'envoie pas.
+
+## Statuts automatiques (IA en mode automatique)
+
+- `POST /api/recherche` : après la recherche, les offres utiles sont revérifiées (une fois par jour) et les nouvelles offres sont **jugées automatiquement** ; un échec du jugement apparaît dans `erreurs`, les offres restent alors à juger.
+- `POST /api/jugement/preparer` en mode automatique : juge directement et renvoie `{ "nombre": 0, "consigne": "Jugement fait automatiquement : 3 retenue(s), 2 écartée(s). Rien à copier." }`.
+- `POST /api/tri/decision` avec `garder` : la rédaction et la génération démarrent **en arrière-plan** ; le message vaut « Dossier créé, rédaction en cours » ; le dossier passe seul de `attente_claude` à `a_relire`. Même chose après `POST /api/offre-manuelle`.
+- `GET /api/dossiers` : champ en plus `envoi_a_confirmer` (booléen) : le mail a été ouvert (`GET …/mailto`) mais le dossier n'est pas marqué envoyé.
+- `GET /api/suivi` : champ en plus `a_relancer` (booléen) : envoyée depuis plus de 10 jours, sans réponse. Après 6 semaines sans réponse, `etat` passe seul à `cloturee`.
+- Une offre gardée qui n'est plus en ligne ajoute en tête de `ecarts` : « L'offre n'est plus en ligne (vérifié le …) : inutile de l'envoyer. »

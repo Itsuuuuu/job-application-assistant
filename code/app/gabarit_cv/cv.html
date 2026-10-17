@@ -77,10 +77,18 @@ ul.puces li::before { content: ""; position: absolute; left: 10px; top: 9.5px; w
 .projet .soustitre { font-style: italic; font-size: 17px; line-height: 23px; margin-bottom: 8px; }
 .projet ul.puces li { font-size: 12.8px; line-height: 19.5px; padding-left: 24px; }
 .projet ul.puces li::before { left: 9px; top: 8px; width: 4px; height: 4px; }
+
+/* ---- Variante « épuré » : même mise en page, fond blanc, la couleur seulement en accent ---- */
+.epure .bandeau { background: #fff; color: var(--texte); border-bottom: 3px solid var(--bandeau); }
+.epure .nom { color: var(--bandeau); }
+.epure .nom b { color: var(--frise); }
+.epure .bandeau .filet { display: none; }
+.epure .gauche { background: #fff; border-right: 1.5px solid var(--fond-gauche); }
+.epure h2 { border-bottom-color: var(--bandeau); }
 </style>
 </head>
 <body>
-<div class="page">
+<div class="page {{ variante }}">
   <header class="bandeau">
     <div class="nom">{{ prenom }} <b>{{ nom }}</b></div>
     <div class="titre">{{ titre }}</div>

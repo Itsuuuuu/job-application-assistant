@@ -1,3 +1,4 @@
+import shutil
 from pathlib import Path
 
 import pytest
@@ -17,11 +18,26 @@ def parametres_isoles(tmp_path, monkeypatch):
     monkeypatch.setattr("app.memoire.CHEMIN_BASE", tmp_path / "donnees" / "offres.db")
     monkeypatch.setattr("app.reglages.CHEMIN_REGLAGES", tmp_path / "donnees" / "reglages.yaml")
     monkeypatch.setattr("app.ia.CHEMIN_IA", tmp_path / "donnees" / "ia.yaml")
-    monkeypatch.setattr("app.documents.DOSSIER_DOCUMENTS", tmp_path / "profil" / "documents")
+    monkeypatch.setattr("app.documents.DOSSIER_DOCUMENTS", tmp_path / "mes_documents")
     monkeypatch.setattr("app.dossier.RACINE_CANDIDATURES", tmp_path / "candidatures")
     monkeypatch.setattr("app.jugement.DONNEES", tmp_path / "donnees")
     monkeypatch.setattr("app.usage.CHEMIN_USAGE", tmp_path / "donnees" / "usage.json")
     monkeypatch.setattr("app.profil.CHEMIN_PROFIL", Path(__file__).parent / "profil_test.yaml")
+    monkeypatch.setattr("app.profil.MES_DOCUMENTS", tmp_path / "mes_documents")
+    monkeypatch.setattr("app.sources.commun.CODE", tmp_path)  # jamais ta vraie clé La Bonne Alternance
+    monkeypatch.setattr("app.configuration.FICHIER_ENV", tmp_path / ".env")
+    monkeypatch.delenv("LBA_API_KEY", raising=False)
+    # Jamais de vrai appel à Claude pendant les tests (ce serait lent et ça consommerait ton abonnement) :
+    # le mode automatique est coupé, et un appel oublié échoue tout de suite.
+    monkeypatch.setattr("app.automatique.mode_automatique", lambda: False)
+    vrai_which = shutil.which
+    monkeypatch.setattr(shutil, "which", lambda nom, *a, **k: None if nom == "claude" else vrai_which(nom, *a, **k))
+
+    def interdit(*a, **k):
+        raise AssertionError("Un test a tenté d'appeler la vraie IA.")
+
+    monkeypatch.setattr("app.redaction.lancer_claude", interdit)
+    monkeypatch.setattr("app.automatique.lancer_claude", interdit)
 
 
 @pytest.fixture

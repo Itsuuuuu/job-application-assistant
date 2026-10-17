@@ -1,60 +1,61 @@
-# Ajouts à intégrer dans le design de l'assistant de candidature
+# À intégrer dans le design : configuration en un bouton et statuts automatiques
 
-Ces ajouts existent déjà dans l'export actuel (`index.html` et `api.js`), mais ils ont été faits à la main.
-Merci de les intégrer au design source pour qu'ils ne disparaissent pas au prochain export.
-Garde le style actuel : épuré, façon macOS, tons pastel, aucune décoration en plus.
+Le serveur fait déjà tout ce qui est décrit ici ; il manque seulement l'interface. Garde le style actuel
+(épuré, façon macOS, tons pastel). Les routes et formats exacts sont dans `API_attendue_par_l_interface.md`
+(section « Configuration en un bouton » et « Statuts automatiques »).
 
-## 1. Carte de consommation de l'IA dans la barre latérale (générique, pour toutes les IA)
+## 1. Écran « Configuration » (dans Réglages, et affiché d'office tant que `pret` est faux)
 
-**Où :** en bas de la barre latérale, juste au-dessus de « Réglages », après l'espace flexible.
+Une liste d'étapes (`GET /api/configuration` → `etapes`), une carte par étape, dans cet ordre :
+pastille d'état (`ok` vert doux, `attention` ambre doux, `a_faire` gris), `titre`, `detail` en petit gris,
+et un bouton à droite selon l'`id` :
 
-**Tout vient de `carte` dans `GET /api/usage`** : la carte ne connaît aucune IA en particulier.
-- titre : `carte.titre` (petit, en gras), par exemple « Abonnement Claude », « API Mistral », « Ollama (sur ton Mac) » ;
-- pour chaque élément de `carte.jauges` : une ligne `libelle` avec `pct` + « % » aligné à droite, puis une fine jauge
-  (6 px de haut, coins arrondis), qui passe en ambre doux si `alerte` est vrai ;
-- chaque texte de `carte.lignes`, en petit gris, l'un sous l'autre ;
-- si `carte.actualiser` n'est pas `null` : un bouton texte discret avec ce libellé (ex. « Mettre à jour (≈ 400 tokens) »),
-  qui devient « Mesure en cours… » pendant l'appel `POST /api/usage/actualiser`, puis on relit `GET /api/usage`.
+| id | Bouton | Ce qu'il fait |
+|---|---|---|
+| `profil` | **Préparer mon profil** | ouvre l'écran Profil (point 2) |
+| `cle_lba` | **Obtenir ma clé** | ouvre `lien` dans le navigateur, puis montre un champ « Colle ta clé ici » + **Enregistrer** → `PUT /api/configuration/cle-lba {cle}` ; afficher `message` ou l'erreur |
+| `ia` | **Choisir et tester mon IA** | ouvre l'écran IA existant |
+| `navigateur` | (aucun, ou lien « Installer Chrome » si `lien`) | |
+| `modele_cv` | **Choisir mon modèle de CV** | ouvre la galerie (point 3) |
 
-**Quand recharger :** au chargement, après chaque rédaction, chaque tri, chaque rafraîchissement des dossiers,
-et après l'enregistrement ou le test de la connexion à l'IA (la carte change avec l'IA choisie).
+En haut : « Tout est prêt » quand `pret` est vrai, sinon « Encore N étape(s) ».
+Bouton secondaire : **Ouvrir mes documents** (affiche le chemin `dossier_documents` à copier).
 
-## 2. Coût estimé avant de lancer Claude
+## 2. Écran « Mon profil » (formulaire, aucun YAML)
 
-- **Sous le texte de la carte « Lancer la rédaction »** (mode automatique) : une ligne en gris, 12,5 px :
-  « Coût estimé : ~9 800 tokens (≈ 1,9 % de ta session) ».
-- **Sous le titre de la carte « Jugement par Claude »** : la même ligne, avec l'estimation du jugement.
-- Les tokens sont formatés à la française (espace pour les milliers), et le pourcentage avec une virgule.
-- La partie « (≈ … % de ta session) » n'apparaît que si `pct_session` n'est pas `null`.
-- La ligne entière disparaît si `tokens` vaut 0.
+- `GET /api/profil` → `profil` (objet), `manques` (phrases), `brouillon` (objet ou null).
+- Bandeau en haut si `manques` n'est pas vide : la liste, en ambre doux.
+- Bouton principal **Préparer mon profil depuis mon CV** → `POST /api/profil/brouillon` :
+  - réponse avec `brouillon` : l'afficher **à relire** dans le formulaire (mise en évidence des champs valant
+    `A_COMPLETER`), avec **Enregistrer ce profil** (→ `PUT /api/profil {profil}`) et **Annuler** ;
+  - réponse avec `consigne` (mode copier-coller) : la montrer avec **Copier la demande**, puis un bouton
+    **J'ai fini** qui relit `GET /api/profil` (le brouillon apparaît dans `brouillon`).
+  - Pendant l'appel (jusqu'à une minute) : « Lecture de ton CV… ».
+- Le formulaire, par sections repliables : Identité · Ce que je cherche (contrats, rythme, ville, codes métiers,
+  niveau, **orientations** : libellé + mots-clés en étiquettes + « intérêt ») · Formations · Expériences
+  (missions en liste, case « confidentiel ») · Projets (faits en liste, case « en équipe » + « ma part ») ·
+  Compétences (catégories + étiquettes, une catégorie « En apprentissage ») · Langues · Qualités · Loisirs.
+  Ajouter / supprimer des lignes avec des boutons « + » discrets. **Enregistrer** → `PUT /api/profil`.
+- Phrase d'aide : « Rien n'est inventé : ce qui manque reste “à compléter”, à toi de le remplir. »
 
-**Données :** `estimation.redaction` et `estimation.jugement` dans la réponse de `GET /api/usage`.
+## 3. Galerie « Modèle de CV »
 
-## 3. Format de l'API
+`GET /api/modeles-cv` → `[{id, nom, choisi, apercu_url}]`. Une carte par modèle avec l'aperçu PDF
+(`apercu_url`, fait avec le vrai profil), le `nom`, et **Choisir** (→ `PUT /api/modele-cv {id}`) ; le modèle
+`choisi` porte une coche. L'aperçu met quelques secondes à se fabriquer : afficher « Aperçu en cours… ».
 
-```json
-GET /api/usage
-{ "carte": { "titre": "Abonnement Claude",
-             "jauges": [ { "libelle": "Session (5 h)", "pct": 49, "alerte": false }, { "libelle": "Semaine", "pct": 29, "alerte": false } ],
-             "lignes": [ "Session : repart à zéro à 16 h 50. Semaine : jeudi 22 octobre. Mesuré à 12 h 49.",
-                         "Utilisés par l'assistant : 18 200 tokens aujourd'hui, 41 500 ce mois-ci." ],
-             "actualiser": "Mettre à jour (≈ 400 tokens)", "limite_atteinte": false },
-  "session_pct": 43, "session_fin": "2026-10-17T16:50", "semaine_pct": 28, "semaine_fin": "2026-10-22T14:00",
-  "limite_atteinte": false, "mesure_le": "2026-10-17T12:45",
-  "estimation": {
-    "redaction": { "dossiers": 2, "tokens": 9800, "pct_session": 1.9, "base": "moyenne de 3 rédaction(s) mesurée(s)" },
-    "jugement":  { "offres": 5, "tokens": 2100, "pct_session": 0.4 } } }
+## 4. Statuts automatiques : ce que l'interface doit refléter
 
-POST /api/usage/actualiser  → même forme (avec "carte"), sans "estimation"
-```
-
-Dans `api.js`, ajouter à `window.API` :
-
-```js
-usage: {
-  get: () => request('GET', '/api/usage'),
-  actualiser: () => request('POST', '/api/usage/actualiser'),
-},
-```
-
-Et dans le mode démo, renvoyer l'exemple ci-dessus pour ces deux routes.
+- **Jugement** : si `GET /api/configuration` → `ia_automatique` est vrai, **masquer** la carte « Jugement par
+  Claude » (les offres sont jugées seules après chaque recherche) ; à la place, une ligne discrète
+  « Les nouvelles offres sont jugées automatiquement ».
+- **Garder** : le message renvoyé devient « Dossier créé, rédaction en cours » ; le dossier passe seul de
+  « En attente de Claude » à « À relire ». Rafraîchir `GET /api/dossiers` toutes les 10 secondes tant qu'au
+  moins un dossier est `attente_claude` et que l'IA est automatique.
+- **Envoyé ?** : dans `GET /api/dossiers`, `envoi_a_confirmer: true` = le mail a été ouvert dans la messagerie.
+  Afficher sur ce dossier un petit bandeau « As-tu envoyé ta candidature ? » avec **Oui, c'est envoyé**
+  (→ statut `envoye`) et **Pas encore** (ferme le bandeau jusqu'au prochain chargement).
+- **Suivi** : dans `GET /api/suivi`, `a_relancer: true` → pastille ambre « À relancer » sur la ligne.
+  Les candidatures sans réponse depuis 6 semaines passent seules en `cloturee`.
+- **Offre plus en ligne** : l'écart « L'offre n'est plus en ligne… » arrive en premier dans `ecarts` : le montrer
+  comme les autres écarts (avertissement ambre), rien d'autre à faire.

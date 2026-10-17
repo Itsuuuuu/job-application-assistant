@@ -168,7 +168,7 @@ def test_garder_cree_le_dossier(retenues, tmp_path, profil):
 
 def test_garder_une_entreprise_va_dans_spontanees(retenues, tmp_path, profil):
     decider("siret:35157713500087", "garder", retenues, racine=tmp_path / "c", profil=profil)
-    assert "/c/spontanees/" in retenues.ligne("entreprise", "siret:35157713500087")["dossier"]
+    assert "/c/candidatures_spontanees/" in retenues.ligne("entreprise", "siret:35157713500087")["dossier"]
 
 
 def test_plafond_de_dossiers(retenues, tmp_path, profil):

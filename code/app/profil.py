@@ -10,9 +10,11 @@ import yaml
 from pydantic import BaseModel, ConfigDict
 
 CODE = Path(__file__).resolve().parent.parent  # le dossier code/
-RACINE = CODE.parent  # le dossier du projet : profil/ et candidatures/ y sont, à portée de main
+RACINE = CODE.parent  # le dossier du projet
+MES_DOCUMENTS = RACINE / "mes_documents"  # tout ce que l'utilisateur donne (CV, diplômes…), hors git
+DOSSIER_PROFIL = MES_DOCUMENTS / ".profil"  # caché : le profil fabriqué à partir de ses documents
 DONNEES = CODE / "donnees"  # données internes du logiciel (base, paramètres), hors git
-CHEMIN_PROFIL = RACINE / "profil" / "profil.yaml"
+CHEMIN_PROFIL = DOSSIER_PROFIL / "profil.yaml"
 MODELES = CODE / "modeles"  # profil vierge à copier pour un nouvel utilisateur
 
 
@@ -126,11 +128,15 @@ def preparer_profil_vierge() -> bool:
     """Premier lancement chez un nouvel utilisateur : copie le profil d'exemple dans profil/. Renvoie True si copié."""
     dossier = CHEMIN_PROFIL.parent
     copie = False
-    for modele, cible in (("profil.exemple.yaml", "profil.yaml"), ("resume_court.exemple.md", "resume_court.md")):
-        if not (dossier / cible).exists() and (MODELES / modele).exists():
-            dossier.mkdir(parents=True, exist_ok=True)
-            (dossier / cible).write_text((MODELES / modele).read_text(encoding="utf-8"), encoding="utf-8")
+    for modele, cible in (("profil.exemple.yaml", dossier / "profil.yaml"),
+                          ("resume_court.exemple.md", dossier / "resume_court.md"),
+                          ("A_REMPLIR_mes_informations.md", MES_DOCUMENTS / "A_REMPLIR_mes_informations.md")):
+        if not cible.exists() and (MODELES / modele).exists():
+            cible.parent.mkdir(parents=True, exist_ok=True)
+            cible.write_text((MODELES / modele).read_text(encoding="utf-8"), encoding="utf-8")
             copie = True
+    for sous_dossier in ("cv", "diplomes", "projets", "objectifs", "autres"):  # pour y déposer ses fichiers
+        (MES_DOCUMENTS / sous_dossier).mkdir(parents=True, exist_ok=True)
     return copie
 
 
@@ -138,11 +144,12 @@ def charger_profil(chemin: Path | None = None) -> Profil:
     chemin = Path(chemin or CHEMIN_PROFIL)
     if not chemin.exists():
         preparer_profil_vierge()
-        raise ProfilAbsent(f"Ton profil n'est pas encore rempli : un modèle a été copié dans {chemin}. "
-                           "Remplace les exemples par tes vraies informations, puis réessaie.")
+        raise ProfilAbsent("Ton profil n'est pas encore rempli : va dans Réglages > Configuration et clique sur "
+                           "« Préparer mon profil » (à partir de ton CV ou du questionnaire de mes_documents).")
     donnees = yaml.safe_load(chemin.read_text(encoding="utf-8"))
     if (donnees.get("identite") or {}).get("nom") == "Prénom Nom":
-        raise ProfilAbsent(f"Ton profil contient encore les exemples : complète {chemin}, puis réessaie.")
+        raise ProfilAbsent("Ton profil contient encore les exemples : va dans Réglages > Configuration et clique sur "
+                           "« Préparer mon profil ».")
     donnees["competences"].pop("source", None)  # une source n'est pas une compétence
     return Profil.model_validate(donnees)
 
