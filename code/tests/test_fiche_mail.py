@@ -110,6 +110,8 @@ def test_ancien_contenu_sans_fiche_ni_mail_accepte(tmp_path, profil, contenu):
 
 @pytest.mark.parametrize("fichier", sorted((Path(__file__).parent.parent / "app").glob("*.py")))
 def test_regle2_aucun_module_d_envoi(fichier):
-    """Règle n°2 : rien n'est jamais envoyé automatiquement."""
+    """Règle n°2 : rien ne part sans ton clic. Seul app/envoi.py envoie (dossiers validés et cochés, voir test_envoi)."""
+    if fichier.name == "envoi.py":
+        return
     code = fichier.read_text(encoding="utf-8")
     assert not [m for m in ("smtplib", "yagmail", "sendgrid", "imaplib") if m in code]

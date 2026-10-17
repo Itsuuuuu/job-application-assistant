@@ -4,5 +4,6 @@ requests
 flask
 pypdf
 reportlab
+keyring
 # tests
 pytest

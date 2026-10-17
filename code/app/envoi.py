@@ -1,0 +1,330 @@
+"""Envoi d'un coup des candidatures spontanées : rien ne part sans ton « Oui » (CLAUDE.md, règle n°2).
+
+Seulement les candidatures SPONTANÉES (les candidatures à une offre, tu les envoies toi-même depuis ta messagerie).
+Un bouton liste celles qui sont prêtes (rédigées, avec une adresse et leurs PDF, ni envoyées ni supprimées) et
+te demande « Oui » ou « Non » ; ton « Oui » les envoie toutes :
+- depuis ta propre boîte mail (SMTP), avec un mot de passe d'application rangé dans le trousseau du système
+  (Trousseau macOS, Gestionnaire d'identification Windows, Secret Service sous Linux), jamais dans un fichier ;
+- mail.txt tel que tu l'as relu, avec le CV et la lettre en pièces jointes, une copie pour toi ;
+- une pause entre deux mails et un plafond par jour, pour ne pas être classé comme spam ;
+- chaque mail parti est archivé dans le dossier (.travail/envoye.eml), le dossier passe en « Envoyé »
+  et entre dans le suivi.
+"""
+
+import re
+import smtplib
+import ssl
+import threading
+import time
+from datetime import datetime
+from email.message import EmailMessage
+from email.utils import formatdate, make_msgid
+from pathlib import Path
+
+import keyring
+import yaml
+from keyring.errors import KeyringError
+from pydantic import BaseModel, Field
+
+from app.dossier import fichier, lire_mail
+from app.memoire import Memoire
+from app.profil import DONNEES
+
+CHEMIN_CONFIG = DONNEES / "envoi.yaml"
+SERVICE = "assistant-candidature-mail"
+ADRESSE_VALIDE = re.compile(r"^[^@\s]+@[^@\s]+\.[a-z]{2,}$", re.I)
+
+# Serveurs d'envoi des messageries courantes : (serveur, port). 465 = SSL direct, 587 = STARTTLS.
+SERVEURS = {
+    "gmail.com": ("smtp.gmail.com", 465), "googlemail.com": ("smtp.gmail.com", 465),
+    "icloud.com": ("smtp.mail.me.com", 587), "me.com": ("smtp.mail.me.com", 587), "mac.com": ("smtp.mail.me.com", 587),
+    "yahoo.fr": ("smtp.mail.yahoo.com", 465), "yahoo.com": ("smtp.mail.yahoo.com", 465),
+    "orange.fr": ("smtp.orange.fr", 465), "wanadoo.fr": ("smtp.orange.fr", 465),
+    "free.fr": ("smtp.free.fr", 465), "laposte.net": ("smtp.laposte.net", 465),
+}
+AIDE_MOT_DE_PASSE = {
+    "smtp.gmail.com": "https://myaccount.google.com/apppasswords",
+    "smtp.mail.me.com": "https://account.apple.com/account/manage",
+}
+
+
+class ConfigEnvoi(BaseModel):
+    adresse: str = ""
+    serveur: str = ""
+    port: int = 465
+    max_par_jour: int = Field(default=10, ge=1, le=50)
+    pause_secondes: int = Field(default=30, ge=5, le=600)
+    copie_a_moi: bool = True  # chaque mail t'est aussi envoyé en copie cachée : tu gardes une trace
+
+
+class ErreurEnvoi(ValueError):
+    """Message lisible, montré tel quel."""
+
+
+# --- Configuration ----------------------------------------------------------------------
+
+def charger_config(chemin: Path | None = None) -> ConfigEnvoi:
+    chemin = Path(chemin or CHEMIN_CONFIG)
+    if not chemin.exists():
+        return ConfigEnvoi()
+    return ConfigEnvoi.model_validate(yaml.safe_load(chemin.read_text(encoding="utf-8")) or {})
+
+
+def _enregistrer_config(config: ConfigEnvoi) -> None:
+    CHEMIN_CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    CHEMIN_CONFIG.write_text(yaml.safe_dump(config.model_dump(), sort_keys=False), encoding="utf-8")
+
+
+def serveur_par_defaut(adresse: str) -> tuple[str, int] | None:
+    return SERVEURS.get(adresse.rpartition("@")[2].lower())
+
+
+def _mot_de_passe(adresse: str) -> str | None:
+    try:
+        return keyring.get_password(SERVICE, adresse) if adresse else None
+    except KeyringError:
+        return None
+
+
+def etat() -> dict:
+    """Ce que voit l'interface (jamais le mot de passe)."""
+    config = charger_config()
+    return config.model_dump() | {
+        "pret": bool(config.adresse and config.serveur and _mot_de_passe(config.adresse)),
+        "envoyes_aujourd_hui": envoyes_aujourd_hui(),
+        "aide_mot_de_passe": AIDE_MOT_DE_PASSE.get(config.serveur),
+        "serveurs_connus": sorted(set(SERVEURS)),
+    }
+
+
+def _connexion(config: ConfigEnvoi, mot_de_passe: str) -> smtplib.SMTP:
+    contexte = ssl.create_default_context()
+    try:
+        if config.port == 465:
+            smtp = smtplib.SMTP_SSL(config.serveur, config.port, context=contexte, timeout=30)
+        else:
+            smtp = smtplib.SMTP(config.serveur, config.port, timeout=30)
+            smtp.starttls(context=contexte)
+        smtp.login(config.adresse, mot_de_passe)
+    except smtplib.SMTPAuthenticationError as e:
+        raise ErreurEnvoi("Connexion refusée par ta messagerie : utilise un « mot de passe d'application » "
+                          "(pas ton mot de passe habituel), créé dans les réglages de sécurité de ton compte.") from e
+    except (OSError, smtplib.SMTPException) as e:
+        raise ErreurEnvoi(f"Serveur d'envoi injoignable ({config.serveur}:{config.port}) : {e}") from e
+    return smtp
+
+
+def configurer(adresse: str, mot_de_passe: str = "", serveur: str = "", port: int | None = None,
+               max_par_jour: int | None = None, pause_secondes: int | None = None, copie_a_moi: bool | None = None) -> str:
+    """Vérifie la connexion (aucun mail envoyé), puis range le mot de passe dans le trousseau."""
+    adresse = adresse.strip()
+    if not ADRESSE_VALIDE.match(adresse):
+        raise ErreurEnvoi("Adresse mail invalide.")
+    ancienne = charger_config()
+    defaut = serveur_par_defaut(adresse)
+    serveur = serveur.strip() or (ancienne.serveur if ancienne.adresse == adresse else "") or (defaut or ("", 0))[0]
+    if not serveur:
+        raise ErreurEnvoi("Je ne connais pas le serveur d'envoi de cette messagerie : indique-le (ex. smtp.exemple.fr).")
+    port = port or (ancienne.port if ancienne.serveur == serveur else (defaut[1] if defaut else 587))
+    config = ConfigEnvoi.model_validate(ancienne.model_dump() | {
+        "adresse": adresse, "serveur": serveur, "port": port,
+        **({"max_par_jour": max_par_jour} if max_par_jour else {}),
+        **({"pause_secondes": pause_secondes} if pause_secondes else {}),
+        **({"copie_a_moi": copie_a_moi} if copie_a_moi is not None else {}),
+    })
+    mot_de_passe = re.sub(r"\s+", "", mot_de_passe or "") or _mot_de_passe(adresse)
+    if not mot_de_passe:
+        raise ErreurEnvoi("Colle le mot de passe d'application de ta messagerie.")
+    _connexion(config, mot_de_passe).quit()  # simple connexion : rien n'est envoyé
+    try:
+        keyring.set_password(SERVICE, adresse, mot_de_passe)
+    except KeyringError as e:
+        raise ErreurEnvoi(f"Impossible de ranger le mot de passe dans le trousseau du système : {e}") from e
+    _enregistrer_config(config)
+    return f"Connexion réussie à {serveur} : ta boîte mail est prête pour l'envoi groupé."
+
+
+def oublier() -> None:
+    """Retire le mot de passe du trousseau (l'adresse reste affichée)."""
+    config = charger_config()
+    try:
+        keyring.delete_password(SERVICE, config.adresse)
+    except KeyringError:
+        pass
+
+
+# --- Contrôles avant envoi -----------------------------------------------------------------
+
+def envoyes_aujourd_hui() -> int:
+    with Memoire() as m:
+        return int(m.compte_du_jour("mails_envoyes"))
+
+
+PRETES = {"a_relire", "modifie", "valide"}  # rédigées, PDF générés, pas encore envoyées ni supprimées
+
+
+def est_spontanee(dossier: Path) -> bool:
+    from app.validation import _infos
+
+    return _infos(dossier).get("type") == "candidature_spontanee"
+
+
+def probleme(dossier: Path) -> str | None:
+    """Pourquoi cette candidature ne peut pas partir avec le bouton (None : elle peut partir)."""
+    from app.validation import statut
+
+    if not est_spontanee(dossier):
+        return "candidature à une offre : tu l'envoies toi-même depuis ta messagerie"
+    etat = statut(dossier)
+    if etat == "envoye":
+        return "déjà envoyée"
+    if etat == "supprime":
+        return "supprimée"
+    if etat == "a_generer":
+        return "CV et lettre pas encore générés"
+    if etat not in PRETES:
+        return "pas encore rédigée"
+    if not fichier(dossier, "mail.txt").exists():
+        return "pas de mail"
+    destinataire = lire_mail(dossier)[0]
+    if not ADRESSE_VALIDE.match(destinataire):
+        return "pas d'adresse mail du destinataire (complète le champ « À »)"
+    for nom in ("cv.pdf", "lettre.pdf"):
+        if not fichier(dossier, nom).exists():
+            return f"{nom} manquant (génère les documents)"
+    return None
+
+
+def apercu() -> dict:
+    """Ce que le bouton enverrait : {pretes: [...], bloquees: [...]} (candidatures spontanées seulement)."""
+    from app.validation import _infos, tous_les_dossiers
+
+    pretes, bloquees = [], []
+    for dossier in tous_les_dossiers():
+        if not est_spontanee(dossier):
+            continue
+        raison = probleme(dossier)
+        if raison in ("déjà envoyée", "supprimée"):
+            continue
+        ligne = {"id": dossier.name, "entreprise": _infos(dossier)["entreprise"]}
+        if raison:
+            bloquees.append(ligne | {"raison": raison})
+        else:
+            pretes.append(ligne | {"destinataire": lire_mail(dossier)[0]})
+    reste = max(charger_config().max_par_jour - envoyes_aujourd_hui(), 0)
+    return {"pretes": pretes, "bloquees": bloquees, "reste_aujourd_hui": reste}
+
+
+def _nom_candidat() -> str:
+    from app.profil import charger_profil
+
+    try:
+        return charger_profil().identite.nom
+    except (ValueError, OSError):
+        return ""
+
+
+def construire(dossier: Path, config: ConfigEnvoi) -> EmailMessage:
+    destinataire, objet, corps = lire_mail(dossier)
+    nom = _nom_candidat()
+    message = EmailMessage()
+    message["From"] = f"{nom} <{config.adresse}>" if nom else config.adresse
+    message["To"] = destinataire
+    if config.copie_a_moi:
+        message["Bcc"] = config.adresse
+    message["Subject"] = objet
+    message["Date"] = formatdate(localtime=True)
+    message["Message-ID"] = make_msgid(domain=config.adresse.rpartition("@")[2])
+    message.set_content(corps)
+    for nom_fichier, titre in (("cv.pdf", "CV"), ("lettre.pdf", "Lettre de motivation")):
+        message.add_attachment(fichier(dossier, nom_fichier).read_bytes(), maintype="application", subtype="pdf",
+                               filename=f"{titre} - {nom}.pdf" if nom else f"{titre}.pdf")
+    return message
+
+
+# --- Envoi en arrière-plan -------------------------------------------------------------------
+
+_verrou = threading.Lock()
+_progres: dict = {"en_cours": False, "total": 0, "envoyes": [], "erreurs": [], "fin": None}
+
+
+def progres() -> dict:
+    return {k: (list(v) if isinstance(v, list) else v) for k, v in _progres.items()}
+
+
+def preparer_lot(dossiers: list[Path]) -> tuple[list[Path], list[str]]:
+    """(dossiers qui peuvent partir, raisons pour les autres), plafond du jour compris."""
+    partants, refus = [], []
+    for d in dossiers:
+        raison = probleme(d)
+        (refus.append(f"{d.name} : {raison}") if raison else partants.append(d))
+    reste = charger_config().max_par_jour - envoyes_aujourd_hui()
+    if len(partants) > reste:
+        refus += [f"{d.name} : plafond du jour atteint, à envoyer demain" for d in partants[max(reste, 0):]]
+        partants = partants[:max(reste, 0)]
+    return partants, refus
+
+
+def envoyer(dossiers: list[Path] | None = None, attendre: bool = False, pause=time.sleep) -> dict:
+    """Après ton « Oui » : envoie les candidatures spontanées prêtes. Renvoie tout de suite, sauf `attendre`."""
+    if dossiers is None:
+        from app.validation import tous_les_dossiers
+
+        dossiers = [d for d in tous_les_dossiers() if est_spontanee(d) and probleme(d) is None]
+    config = charger_config()
+    mot_de_passe = _mot_de_passe(config.adresse)
+    if not (config.adresse and config.serveur and mot_de_passe):
+        raise ErreurEnvoi("Configure d'abord ta boîte mail : Réglages > Configuration, « Ta boîte mail ».")
+    partants, refus = preparer_lot(dossiers)
+    if not partants:
+        raise ErreurEnvoi(("Rien à envoyer : " + " ; ".join(refus)) if refus else
+                          "Aucune candidature spontanée prête (rédigée, avec une adresse mail et ses PDF).")
+    if not _verrou.acquire(blocking=False):
+        raise ErreurEnvoi("Un envoi est déjà en cours : attends qu'il se termine.")
+    _progres.update(en_cours=True, total=len(partants), envoyes=[], erreurs=list(refus), fin=None)
+
+    def travail():
+        try:
+            smtp = _connexion(config, mot_de_passe)
+            try:
+                for i, dossier in enumerate(partants):
+                    if i:
+                        pause(config.pause_secondes)
+                    try:
+                        message = construire(dossier, config)
+                        smtp.send_message(message)
+                    except (OSError, smtplib.SMTPException, ValueError) as e:
+                        _progres["erreurs"].append(f"{dossier.name} : non envoyé ({e})")
+                        continue
+                    fichier(dossier, "envoye.eml").write_bytes(bytes(message))  # trace de ce qui est parti
+                    marquer_envoye(dossier, str(message["To"]))
+                    _progres["envoyes"].append(dossier.name)
+            finally:
+                try:
+                    smtp.quit()
+                except (OSError, smtplib.SMTPException):
+                    pass
+        except ErreurEnvoi as e:
+            _progres["erreurs"].append(str(e))
+        finally:
+            _progres.update(en_cours=False, fin=datetime.now().isoformat(timespec="seconds"))
+            _verrou.release()
+
+    if attendre:
+        travail()
+    else:
+        threading.Thread(target=travail, daemon=True).start()
+    return progres() | {"refuses": refus}
+
+
+def marquer_envoye(dossier: Path, destinataire: str = "") -> None:
+    """Statut « Envoyé », date et destinataire dans infos.yaml, ligne de suivi, compteur du jour."""
+    from app import suivi
+    from app.validation import _infos, marquer
+
+    marquer(dossier, "envoye")
+    infos = _infos(dossier) | {"envoye_le": datetime.now().isoformat(timespec="seconds"), "envoye_a": destinataire}
+    fichier(dossier, "infos.yaml").write_text(yaml.safe_dump(infos, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    suivi.ajouter_depuis_dossier(dossier)
+    with Memoire() as m:
+        m.noter("mails_envoyes", 1)

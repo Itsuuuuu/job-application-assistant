@@ -12,8 +12,8 @@ import yaml
 from flask import Flask, abort, jsonify, request, send_from_directory
 from pydantic import ValidationError
 
-from app import automatique, documents, suivi
-from app.dossier import (A_IDENTIFIER, consigne_claude, fichier, enregistrer_lettre, enregistrer_mail_champs,
+from app import automatique, documents, envoi, suivi
+from app.dossier import (consigne_claude, fichier, enregistrer_lettre, enregistrer_mail_champs,
                          generer_documents, lien_mailto, lire_mail, preparer_offre_manuelle)
 from app.ia import ConfigIA, ErreurIA, charger_ia, enregistrer_cle, enregistrer_ia, etat, tester
 from app import jugement as _jugement
@@ -240,7 +240,50 @@ def tri_annuler():
 def _resume(d: dict) -> dict:
     return {"id": d["chemin"].name, "entreprise": d["entreprise"], "poste": d["poste"],
             "type": "entreprise" if d["type"] == "candidature_spontanee" else "offre",
-            "statut": d["statut"], "ecarts": d["ecarts"], "lien": d["lien"], "envoi_a_confirmer": d["envoi_a_confirmer"]}
+            "statut": d["statut"], "ecarts": d["ecarts"], "lien": d["lien"], "envoi_a_confirmer": d["envoi_a_confirmer"],
+            # envoi d'un coup : candidatures spontanées rédigées, avec une adresse et leurs PDF
+            "envoi_possible": d["type"] == "candidature_spontanee" and envoi.probleme(d["chemin"]) is None}
+
+
+# --- Envoi d'un coup des candidatures spontanées (rien ne part sans ton « Oui ») ------------
+
+@app.get("/api/envoi")
+def envoi_get():
+    return jsonify(envoi.etat() | {"progres": envoi.progres()})
+
+
+@app.put("/api/envoi/config")
+def envoi_config():
+    d = corps()
+    message = envoi.configurer(str(d.get("adresse", "")), str(d.get("mot_de_passe", "")), str(d.get("serveur", "")),
+                               int(d["port"]) if d.get("port") else None,
+                               int(d["max_par_jour"]) if d.get("max_par_jour") else None,
+                               int(d["pause_secondes"]) if d.get("pause_secondes") else None,
+                               d.get("copie_a_moi") if isinstance(d.get("copie_a_moi"), bool) else None)
+    return jsonify(ok=True, message=message, envoi=envoi.etat())
+
+
+@app.delete("/api/envoi/config")
+def envoi_oublier():
+    envoi.oublier()
+    return jsonify(ok=True, envoi=envoi.etat())
+
+
+@app.get("/api/envoi/apercu")
+def envoi_apercu():
+    return jsonify(envoi.apercu())
+
+
+@app.post("/api/envoi")
+def envoi_lancer():
+    resultat = envoi.envoyer()  # toutes les candidatures spontanées prêtes, rien d'autre
+    return jsonify(resultat | {"message": f"Envoi lancé : {resultat['total']} mail(s), un toutes les "
+                                          f"{envoi.charger_config().pause_secondes} s."})
+
+
+@app.get("/api/envoi/progres")
+def envoi_progres():
+    return jsonify(envoi.progres())
 
 
 @app.get("/api/dossiers")
@@ -330,12 +373,8 @@ def dossier_statut(id_):
         raise ValueError(f"Statut inconnu : {nouveau}")
     dossier = _dossier(id_)
     marquer(dossier, nouveau)
-    if nouveau == "envoye" and not suivi.deja_suivi(dossier.name):  # ligne ajoutée au suivi, pour t'éviter de la saisir
-        infos = yaml.safe_load(fichier(dossier, "infos.yaml").read_text(encoding="utf-8"))
-        spontanee = infos.get("type") == "candidature_spontanee"
-        suivi.ajouter(infos["entreprise"] if infos["entreprise"] != A_IDENTIFIER else dossier.name,
-                      "" if spontanee else infos["poste"], contrat=infos.get("contrat", "alternance"),
-                      type_="entreprise" if spontanee else "offre", dossier=dossier.name)
+    if nouveau == "envoye":  # ligne ajoutée au suivi, pour t'éviter de la saisir
+        suivi.ajouter_depuis_dossier(dossier)
     return jsonify(ok=True)
 
 

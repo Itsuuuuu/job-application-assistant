@@ -4,7 +4,7 @@ Ce document décrit ce que l'interface web appelle. Elle ne contient aucune logi
 
 ## Règles de principe
 
-- **L'utilisateur a toujours le dernier mot. Rien n'est jamais envoyé automatiquement** : pas de route « envoyer » côté serveur, pas d'envoi de mail ni de formulaire. Le mail n'est qu'un lien `mailto:` que l'utilisateur ouvre lui-même.
+- **L'utilisateur a toujours le dernier mot. Rien n'est envoyé sans son clic** : soit il ouvre le mail (`mailto:`) dans sa messagerie, soit, pour les **candidatures spontanées seulement**, il répond « Oui » au bouton d'envoi d'un coup (`POST /api/envoi`, voir la section « Envoi groupé »). Jamais d'envoi de formulaire.
 - Le serveur écoute en local (`http://127.0.0.1:8000` par défaut, réglable via `window.API_CONFIG.base`).
 - Tout est en JSON, UTF-8, sauf les deux uploads (multipart, voir plus bas).
 - **Erreurs** : un statut HTTP non 2xx avec `{"erreur": "message lisible en français"}`. L'interface affiche ce message tel quel en haut de l'écran.
@@ -275,3 +275,24 @@ L'interface affiche une carte de consommation en bas de la barre latérale, et l
 - `POST /api/tri/entreprises/rejeter-tout` → `{ "nombre": 32, "message": "…" }` : écarte toutes les candidatures
   spontanées à trier (gardées en mémoire, jamais reproposées) ; `POST /api/tri/annuler` remet tout le lot d'un coup.
 
+
+## Envoi groupé : candidatures spontanées seulement, après un « Oui »
+
+- `GET /api/envoi` → `{ "adresse", "serveur", "port", "max_par_jour", "pause_secondes", "copie_a_moi", "pret": bool,
+  "envoyes_aujourd_hui": 0, "aide_mot_de_passe": "https://…" | null, "progres": { "en_cours", "total", "envoyes": [ids],
+  "erreurs": ["…"], "fin" } }`. Le mot de passe n'est **jamais** renvoyé.
+- `PUT /api/envoi/config` avec `{ "adresse", "mot_de_passe", "serveur"?, "port"?, "max_par_jour"?, "pause_secondes"?,
+  "copie_a_moi"? }` → teste la connexion (aucun mail envoyé), range le mot de passe dans le trousseau du système →
+  `{ "ok": true, "message", "envoi": {…} }`. Gmail, iCloud, Yahoo, Orange, Free, La Poste : serveur trouvé seul.
+- `DELETE /api/envoi/config` → retire le mot de passe du trousseau.
+- `GET /api/envoi/apercu` → `{ "pretes": [ { "id", "entreprise", "destinataire" } ], "bloquees": [ { "id", "entreprise",
+  "raison" } ], "reste_aujourd_hui": 10 }` : **candidatures spontanées uniquement** (prête = rédigée, adresse du
+  destinataire, cv.pdf et lettre.pdf ; ni envoyée ni supprimée). Les candidatures à une offre n'y figurent jamais.
+- L'interface affiche un bouton « Envoyer les N candidatures spontanées », puis la question « Envoyer maintenant ces N
+  candidature(s) spontanée(s) ? » avec la liste (entreprise → adresse) et deux boutons **Oui, envoyer** / **Non**.
+- `POST /api/envoi` (corps vide) → envoie en arrière-plan toutes les candidatures spontanées prêtes et répond tout de suite
+  `{ "en_cours": true, "total": 2, "refuses": ["<id> : raison"], "message" }`. Chaque mail part depuis la boîte de
+  l'utilisateur avec cv.pdf et lettre.pdf, une copie cachée pour lui, une pause entre deux mails, dans la limite du
+  plafond du jour ; la candidature passe ensuite en `envoye` et entre dans le suivi. Erreur 400 si aucune n'est prête.
+- `GET /api/envoi/progres` → `{ "en_cours", "total", "envoyes", "erreurs", "fin" }` : à relire toutes les 3 s pendant l'envoi.
+- `GET /api/dossiers` : champ en plus `envoi_possible` (candidature spontanée prête pour le bouton).

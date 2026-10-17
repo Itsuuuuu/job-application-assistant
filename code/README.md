@@ -51,4 +51,4 @@ assistant-candidature/
 
 L'interface (`interface/index.html`, conçue avec Claude Design) ne contient aucune logique : chaque bouton appelle
 une route de `app/serveur.py`, décrite dans `interface/API_attendue_par_l_interface.md` (le contrat qui fait foi).
-Le serveur n'écoute que l'ordinateur local (127.0.0.1), refuse les requêtes venant d'autres sites, et n'envoie jamais rien.
+Le serveur n'écoute que l'ordinateur local (127.0.0.1), refuse les requêtes venant d'autres sites, et n'envoie un mail qu'après ton « Oui » (`app/envoi.py`, candidatures spontanées prêtes seulement).

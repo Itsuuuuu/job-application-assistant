@@ -70,6 +70,21 @@ def supprimer(id_: str, memoire: Memoire | None = None) -> None:
         memoire.connexion.execute("DELETE FROM suivi WHERE id = ?", (id_,))
 
 
+def ajouter_depuis_dossier(dossier, memoire: Memoire | None = None) -> None:
+    """Ajoute la ligne de suivi d'un dossier envoyé (une seule fois), pour t'éviter de la saisir."""
+    import yaml
+
+    from app.dossier import A_IDENTIFIER, fichier
+
+    if deja_suivi(dossier.name, memoire):
+        return
+    infos = yaml.safe_load(fichier(dossier, "infos.yaml").read_text(encoding="utf-8"))
+    spontanee = infos.get("type") == "candidature_spontanee"
+    ajouter(infos["entreprise"] if infos["entreprise"] != A_IDENTIFIER else dossier.name,
+            "" if spontanee else infos["poste"], contrat=infos.get("contrat", "alternance"),
+            type_="entreprise" if spontanee else "offre", dossier=dossier.name, memoire=memoire)
+
+
 def deja_suivi(dossier: str, memoire: Memoire | None = None) -> bool:
     memoire = memoire or Memoire()
     return memoire.connexion.execute("SELECT 1 FROM suivi WHERE dossier = ?", (dossier,)).fetchone() is not None

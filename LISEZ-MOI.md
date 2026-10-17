@@ -1,8 +1,9 @@
 # Assistant de candidature
 
 Il cherche des offres d'alternance et de stage autour de chez toi, les trie avec l'IA, et prépare pour celles
-que tu gardes un CV, un CV pour les logiciels de recrutement, une lettre et un mail. **Rien n'est jamais envoyé
-à ta place** : c'est toi qui envoies.
+que tu gardes un CV, un CV pour les logiciels de recrutement, une lettre et un mail. **Rien n'est envoyé
+sans ton accord** : tu envoies toi-même les candidatures à une offre depuis ta messagerie ; pour les
+candidatures spontanées, un bouton te demande « Oui » ou « Non » et les envoie toutes d'un coup.
 
 ## Lancer
 

@@ -3,7 +3,7 @@
 ## Objectif
 Logiciel Python local qui cherche des offres (stage / alternance / CDI) autour d'un lieu,
 juge leur pertinence, me laisse les trier rapidement, puis prépare pour chaque offre gardée un dossier complet.
-**Je garde toujours le dernier mot. Rien n'est jamais envoyé automatiquement.**
+**Je garde toujours le dernier mot. Rien n'est envoyé sans mon clic.**
 
 ## Contraintes de coût (priorité n°1)
 - **Aucune clé API payante.** Tout passe par mon abonnement Claude Pro.
@@ -16,7 +16,11 @@ juge leur pertinence, me laisse les trier rapidement, puis prépare pour chaque 
 ## Règles non négociables
 1. **Ne jamais inventer** : chaque ligne du CV ou de la lettre doit venir de mon profil (`mes_documents/.profil/profil.yaml`).
    Si une compétence demandée manque, la signaler dans `fiche.md` (section "Écarts"), ne pas l'ajouter.
-2. **Aucun envoi automatique** : le mail est créé comme brouillon ou fichier `mail.txt`. J'envoie moi-même.
+2. **Rien n'est envoyé sans mon clic** (règle changée le 2026-10-17, à ma demande) : le mail est préparé dans `mail.txt`.
+   - **Candidatures à une offre** : j'envoie moi-même depuis ma messagerie (lien `mailto:`).
+   - **Candidatures spontanées seulement** : un bouton liste celles qui sont prêtes (rédigées, avec une adresse et leurs
+     PDF) et me demande **Oui / Non** ; mon « Oui » les envoie d'un coup depuis ma boîte (mot de passe d'application dans
+     le trousseau du système), avec une pause entre deux mails et un plafond par jour. Seul `code/app/envoi.py` envoie.
 3. **Aucun secret dans le code ni dans git.** `.env`, `mes_documents/`, `mes_cv/` et `code/donnees/` sont dans le `.gitignore`.
 4. **Pas de scraping de LinkedIn/Indeed.** Utiliser des API officielles. Les offres trouvées ailleurs
    peuvent être ajoutées à la main (coller le texte ou l'URL).
@@ -54,7 +58,8 @@ juge leur pertinence, me laisse les trier rapidement, puis prépare pour chaque 
     - `lettre.md`, `fiche.md` (entreprise, poste, missions, écarts avec mon profil, lien), `mail.txt`
     - **N'envoyer à Claude que les parties du profil pertinentes** pour l'offre, pas tout le profil.
     - Réutiliser les textes déjà validés (paragraphes de lettre, descriptions de projets) comme base plutôt que repartir de zéro.
-12. `validation` : interface où je relis, modifie, supprime ou marque "envoyé". Notification quand des dossiers sont prêts.
+12. `validation` : interface où je relis, modifie, supprime ou marque "envoyé" ; bouton Oui / Non pour envoyer d'un coup
+    les candidatures spontanées prêtes. Notification quand des dossiers sont prêts.
 
 ## Règles d'économie de tokens (à respecter dans tout le code)
 - Descriptions tronquées et nettoyées avant tout envoi à Claude.

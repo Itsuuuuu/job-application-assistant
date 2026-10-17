@@ -1,4 +1,4 @@
-"""Écran de validation : la liste des dossiers et leur statut. Tu gardes le dernier mot, rien n'est envoyé."""
+"""Écran de validation : la liste des dossiers et leur statut. Tu gardes le dernier mot (envoi : voir app/envoi.py)."""
 
 from pathlib import Path
 

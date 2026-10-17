@@ -76,6 +76,8 @@
         ecarts: [], lien: 'https://exemple.fr/estuaire-fiche' },
       { id: '2026-10-16_jp-energie_administrateur-systemes', entreprise: 'JP Énergie Environnement', poste: 'Administrateur·rice Systèmes et Réseaux', type: 'offre', statut: 'attente_claude',
         ecarts: ['Caen à 50 km : prévoir un moyen de transport'], lien: 'https://exemple.fr/offre' },
+      { id: '2026-10-14_cap-data_candidature-spontanee', entreprise: 'Cap Data Services', poste: 'Candidature spontanée', type: 'entreprise', statut: 'a_relire',
+        ecarts: [], lien: 'https://exemple.fr/capdata-fiche', envoi_possible: true },
       { id: '2026-10-12_sentinelle-cyber_alternance-soc', entreprise: 'Sentinelle Cyber', poste: 'Alternance analyste SOC junior', type: 'offre', statut: 'valide',
         ecarts: [], lien: 'https://exemple.fr/offre-4', envoi_a_confirmer: true },
       { id: '2026-10-09_atelier-pixel_stage-web', entreprise: 'Atelier Pixel', poste: 'Stage développeur web', type: 'offre', statut: 'envoye',
@@ -287,6 +289,29 @@
       if (JSON.stringify(db.profil.identite).includes('A_COMPLETER')) manques.push('Identité : un champ reste à compléter');
       if (JSON.stringify(db.profil.projets).includes('A_COMPLETER')) manques.push('Projets : « ma part » reste à compléter');
       return { profil: clone(db.profil), manques, brouillon: db.profilBrouillon ? clone(db.profilBrouillon) : null };
+    }
+    if (path.startsWith('/api/envoi')) {
+      db.env = db.env || { adresse: '', serveur: '', port: 465, max_par_jour: 10, pause_secondes: 30, copie_a_moi: true, pret: false, envoyes_aujourd_hui: 0, aide_mot_de_passe: null };
+      db.envProg = db.envProg || { en_cours: false, total: 0, envoyes: [], erreurs: [], fin: null };
+      if (path === '/api/envoi/config' && method === 'PUT') {
+        if (!/@/.test(body.adresse || '')) throw new Error('Adresse mail invalide.');
+        Object.assign(db.env, { adresse: body.adresse, serveur: 'smtp.gmail.com', pret: true });
+        return { ok: true, message: 'Connexion réussie (démo).', envoi: clone(db.env) };
+      }
+      if (path === '/api/envoi/config' && method === 'DELETE') { db.env.pret = false; return { ok: true, envoi: clone(db.env) }; }
+      if (path === '/api/envoi/progres') return clone(db.envProg);
+      if (path === '/api/envoi/apercu') {
+        const sp = db.dossiers.filter((d) => d.type === 'entreprise' && !['envoye', 'supprime'].includes(d.statut));
+        return { pretes: sp.filter((d) => d.envoi_possible).map((d) => ({ id: d.id, entreprise: d.entreprise, destinataire: 'contact@exemple.fr' })),
+          bloquees: sp.filter((d) => !d.envoi_possible).map((d) => ({ id: d.id, entreprise: d.entreprise, raison: 'pas encore rédigée' })), reste_aujourd_hui: 10 };
+      }
+      if (path === '/api/envoi' && method === 'POST') {
+        const ids = db.dossiers.filter((d) => d.type === 'entreprise' && d.envoi_possible && d.statut !== 'envoye').map((d) => d.id);
+        ids.forEach((id) => { const d = db.dossiers.find((x) => x.id === id); if (d) d.statut = 'envoye'; });
+        db.envProg = { en_cours: false, total: ids.length, envoyes: ids, erreurs: [], fin: new Date().toISOString() };
+        return Object.assign(clone(db.envProg), { refuses: [], message: 'Envoi lancé (démo).' });
+      }
+      return Object.assign(clone(db.env), { progres: clone(db.envProg) });
     }
     if (path === '/api/sources' || path.startsWith('/api/sources/')) {
       db.sources = db.sources || [
@@ -609,6 +634,14 @@
       get: () => request('GET', '/api/profil'),
       brouillon: () => request('POST', '/api/profil/brouillon'),
       put: (profil) => request('PUT', '/api/profil', { profil }),
+    },
+    envoi: {
+      get: () => request('GET', '/api/envoi'),
+      config: (c) => request('PUT', '/api/envoi/config', c),
+      oublier: () => request('DELETE', '/api/envoi/config'),
+      apercu: () => request('GET', '/api/envoi/apercu'),
+      envoyer: () => request('POST', '/api/envoi', {}),
+      progres: () => request('GET', '/api/envoi/progres'),
     },
     sources: {
       liste: () => request('GET', '/api/sources'),

@@ -1,0 +1,209 @@
+"""Règle n°2 : rien ne part sans ton « Oui », et le bouton n'envoie QUE les candidatures spontanées.
+
+Testé avec un faux serveur de mail (aucun vrai envoi)."""
+
+import smtplib
+
+import pytest
+import yaml
+
+from app import envoi, suivi
+from app.dossier import enregistrer_mail_champs, fichier
+from app.envoi import ErreurEnvoi
+from app.validation import marquer, statut
+
+
+class FauxSMTP:
+    """Note les connexions et les mails au lieu de les envoyer."""
+
+    envois, connexions = [], []
+    mot_de_passe_attendu = "abcd efgh ijkl mnop".replace(" ", "")
+
+    def __init__(self, serveur, port, **options):
+        FauxSMTP.connexions.append((serveur, port))
+
+    def starttls(self, **options):
+        pass
+
+    def login(self, adresse, mot_de_passe):
+        if mot_de_passe != self.mot_de_passe_attendu:
+            raise smtplib.SMTPAuthenticationError(535, b"refus")
+
+    def send_message(self, message):
+        FauxSMTP.envois.append(message)
+
+    def quit(self):
+        pass
+
+
+@pytest.fixture
+def smtp(monkeypatch):
+    FauxSMTP.envois, FauxSMTP.connexions = [], []
+    monkeypatch.setattr("smtplib.SMTP_SSL", FauxSMTP)
+    monkeypatch.setattr("smtplib.SMTP", FauxSMTP)
+    return FauxSMTP
+
+
+@pytest.fixture
+def boite(smtp):
+    envoi.configurer("camille.test@gmail.com", "abcd efgh ijkl mnop")
+    return smtp
+
+
+def dossier_valide(dossier, destinataire="rh@entreprise.fr", spontanee=True):
+    """Une candidature rédigée, avec ses PDF et son mail (spontanée par défaut)."""
+    for nom in ("cv.pdf", "lettre.pdf"):
+        fichier(dossier, nom).write_bytes(b"%PDF-1.4 faux")
+    enregistrer_mail_champs(dossier, destinataire, "Candidature : stage", "Madame, Monsieur,\nMon CV est joint.")
+    infos = yaml.safe_load(fichier(dossier, "infos.yaml").read_text(encoding="utf-8"))
+    infos["type"] = "candidature_spontanee" if spontanee else "offre"
+    fichier(dossier, "infos.yaml").write_text(yaml.safe_dump(infos, allow_unicode=True), encoding="utf-8")
+    return dossier
+
+
+def copie(dossier, tmp_path, nom):
+    """Un deuxième dossier indépendant à partir du premier."""
+    import shutil
+
+    cible = tmp_path / "offres" / nom
+    shutil.copytree(dossier, cible)
+    return cible
+
+
+# --- Boîte mail --------------------------------------------------------------------------
+
+def test_configuration_mot_de_passe_au_trousseau_jamais_dans_un_fichier(smtp):
+    with pytest.raises(ErreurEnvoi, match="mot de passe d'application"):
+        envoi.configurer("camille.test@gmail.com", "mauvais")
+    message = envoi.configurer("camille.test@gmail.com", "abcd efgh ijkl mnop")
+    assert "Connexion réussie à smtp.gmail.com" in message and smtp.connexions[-1] == ("smtp.gmail.com", 465)
+    assert smtp.envois == []  # vérifier la connexion n'envoie rien
+    assert "abcd" not in envoi.CHEMIN_CONFIG.read_text(encoding="utf-8")
+    etat = envoi.etat()
+    assert etat["pret"] is True and "abcd" not in str(etat)
+    assert etat["aide_mot_de_passe"] == "https://myaccount.google.com/apppasswords"
+    envoi.oublier()
+    assert envoi.etat()["pret"] is False
+
+
+def test_serveur_inconnu_demande(smtp):
+    with pytest.raises(ErreurEnvoi, match="indique-le"):
+        envoi.configurer("moi@inconnu.example", "x")
+    envoi.configurer("moi@inconnu.example", "abcdefghijklmnop", serveur="smtp.inconnu.example", port=587)
+    assert smtp.connexions[-1] == ("smtp.inconnu.example", 587)
+
+
+# --- Ce qui peut partir ---------------------------------------------------------------------
+
+def test_seules_les_spontanees_pretes_partent(dossier_pret, tmp_path):
+    d = dossier_valide(dossier_pret)
+    assert envoi.probleme(d) is None  # rédigée : pas besoin de la valider une par une, ton « Oui » suffit
+    offre = dossier_valide(copie(d, tmp_path, "offre"), spontanee=False)
+    assert envoi.probleme(offre) == "candidature à une offre : tu l'envoies toi-même depuis ta messagerie"
+    marquer(offre, "valide")
+    assert envoi.probleme(offre).startswith("candidature à une offre")  # même validée
+    sans_adresse = dossier_valide(copie(d, tmp_path, "c"), destinataire="[adresse à trouver]")
+    assert "pas d'adresse mail" in envoi.probleme(sans_adresse)
+    sans_cv = copie(d, tmp_path, "d")
+    fichier(sans_cv, "cv.pdf").unlink()
+    assert envoi.probleme(sans_cv) == "CV et lettre pas encore générés"
+    pas_redigee = copie(d, tmp_path, "e")
+    fichier(pas_redigee, "contenu.yaml").unlink()
+    assert envoi.probleme(pas_redigee) == "pas encore rédigée"
+    supprimee = copie(d, tmp_path, "f")
+    marquer(supprimee, "supprime")
+    assert envoi.probleme(supprimee) == "supprimée"
+
+
+def test_apercu_avant_le_oui(dossier_pret, tmp_path, monkeypatch):
+    racine = tmp_path / "candidatures"
+    monkeypatch.setattr("app.dossier.RACINE_CANDIDATURES", racine)
+    a = dossier_valide(copie(dossier_pret, tmp_path, "../candidatures/candidatures_spontanees/a"))
+    dossier_valide(copie(a, tmp_path, "../candidatures/candidatures_spontanees/b"), destinataire="")
+    dossier_valide(copie(a, tmp_path, "../candidatures/candidatures/offre"), spontanee=False)
+    apercu = envoi.apercu()
+    assert apercu["pretes"] == [{"id": "a", "entreprise": "Entreprise Test", "destinataire": "rh@entreprise.fr"}]
+    assert [b["id"] for b in apercu["bloquees"]] == ["b"]  # l'offre n'apparaît pas du tout
+
+
+def test_rien_sans_boite_configuree(dossier_pret):
+    with pytest.raises(ErreurEnvoi, match="Configure d'abord ta boîte mail"):
+        envoi.envoyer([dossier_valide(dossier_pret)], attendre=True)
+
+
+def test_le_bouton_seul_envoie_toutes_les_spontanees_pretes_et_rien_d_autre(boite, dossier_pret, tmp_path, monkeypatch):
+    monkeypatch.setattr("app.dossier.RACINE_CANDIDATURES", tmp_path / "candidatures")
+    a = dossier_valide(copie(dossier_pret, tmp_path, "../candidatures/candidatures_spontanees/a"))
+    offre = dossier_valide(copie(a, tmp_path, "../candidatures/candidatures/offre"), spontanee=False)
+    marquer(offre, "valide")
+    envoi.envoyer(attendre=True, pause=lambda s: None)
+    assert [m["To"] for m in boite.envois] == ["rh@entreprise.fr"]
+    assert statut(a) == "envoye" and statut(offre) == "valide"
+    with pytest.raises(ErreurEnvoi, match="Aucune candidature spontanée prête"):
+        envoi.envoyer(attendre=True)
+
+
+# --- Envoi --------------------------------------------------------------------------------------
+
+def test_envoi_groupe_pieces_jointes_pause_suivi_et_trace(boite, dossier_pret, tmp_path):
+    a = dossier_valide(dossier_pret)
+    b = dossier_valide(copie(a, tmp_path, "b"), destinataire="contact@autre.fr")
+    pas_valide = dossier_valide(copie(a, tmp_path, "c"), spontanee=False)  # une offre : jamais par ce bouton
+    pauses = []
+    resultat = envoi.envoyer([a, b, pas_valide], attendre=True, pause=pauses.append)
+    assert resultat["refuses"] == ["c : candidature à une offre : tu l'envoies toi-même depuis ta messagerie"]
+    assert [m["To"] for m in boite.envois] == ["rh@entreprise.fr", "contact@autre.fr"]
+    assert pauses == [30]  # une pause entre deux mails, pas avant le premier
+    mail = boite.envois[0]
+    assert mail["Bcc"] == "camille.test@gmail.com" and mail["Subject"] == "Candidature : stage"
+    assert mail["From"] == "Camille Test <camille.test@gmail.com>"
+    assert [p.get_filename() for p in mail.iter_attachments()] == ["CV - Camille Test.pdf",
+                                                                   "Lettre de motivation - Camille Test.pdf"]
+    assert "Mon CV est joint." in mail.get_body().get_content()
+    for d in (a, b):
+        assert statut(d) == "envoye" and fichier(d, "envoye.eml").exists()
+    assert statut(pas_valide) != "envoye" and not fichier(pas_valide, "envoye.eml").exists()
+    assert sorted(l["entreprise"] for l in suivi.lister()) == ["Entreprise Test", "Entreprise Test"]
+    assert envoi.envoyes_aujourd_hui() == 2 and envoi.progres()["envoyes"] == [a.name, "b"]
+
+
+def test_plafond_par_jour(boite, dossier_pret, tmp_path):
+    envoi.configurer("camille.test@gmail.com", "", max_par_jour=1)
+    a = dossier_valide(dossier_pret)
+    b = dossier_valide(copie(a, tmp_path, "b"))
+    resultat = envoi.envoyer([a, b], attendre=True, pause=lambda s: None)
+    assert len(boite.envois) == 1 and resultat["refuses"] == ["b : plafond du jour atteint, à envoyer demain"]
+    with pytest.raises(ErreurEnvoi, match="plafond du jour"):
+        envoi.envoyer([b], attendre=True, pause=lambda s: None)
+
+
+def test_un_mail_refuse_n_arrete_pas_les_autres(boite, dossier_pret, tmp_path, monkeypatch):
+    a = dossier_valide(dossier_pret)
+    b = dossier_valide(copie(a, tmp_path, "b"))
+    vrai = FauxSMTP.send_message
+
+    def capricieux(self, message):
+        if not FauxSMTP.envois and not getattr(capricieux, "deja", False):
+            capricieux.deja = True
+            raise smtplib.SMTPRecipientsRefused({message["To"]: (550, b"inconnu")})
+        vrai(self, message)
+
+    monkeypatch.setattr(FauxSMTP, "send_message", capricieux)
+    envoi.envoyer([a, b], attendre=True, pause=lambda s: None)
+    assert len(boite.envois) == 1 and statut(a) != "envoye" and statut(b) == "envoye"
+    assert "non envoyé" in envoi.progres()["erreurs"][0]
+
+
+# --- Routes ------------------------------------------------------------------------------------
+
+def test_routes_envoi(boite, monkeypatch):
+    from app.serveur import app
+
+    client = app.test_client()
+    etat = client.get("/api/envoi").get_json()
+    assert etat["pret"] is True and etat["progres"]["en_cours"] is False
+    refus = client.put("/api/envoi/config", json={"adresse": "pas-une-adresse"})
+    assert refus.status_code == 400 and "invalide" in refus.get_json()["erreur"]
+    vide = client.post("/api/envoi", json={})
+    assert vide.status_code == 400 and "Aucune candidature spontanée prête" in vide.get_json()["erreur"]
+    assert client.get("/api/envoi/apercu").get_json() == {"pretes": [], "bloquees": [], "reste_aujourd_hui": 10}

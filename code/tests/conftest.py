@@ -39,6 +39,18 @@ def parametres_isoles(tmp_path, monkeypatch):
     def interdit(*a, **k):
         raise AssertionError("Un test a tenté d'appeler la vraie IA.")
 
+    # Jamais de vrai mail ni de vrai trousseau pendant les tests
+    def smtp_interdit(*a, **k):
+        raise AssertionError("Un test a tenté d'envoyer un vrai mail.")
+
+    monkeypatch.setattr("smtplib.SMTP", smtp_interdit)
+    monkeypatch.setattr("smtplib.SMTP_SSL", smtp_interdit)
+    monkeypatch.setattr("app.envoi.CHEMIN_CONFIG", tmp_path / "donnees" / "envoi.yaml")
+    trousseau = {}
+    monkeypatch.setattr("keyring.get_password", lambda service, compte: trousseau.get((service, compte)))
+    monkeypatch.setattr("keyring.set_password", lambda service, compte, mdp: trousseau.__setitem__((service, compte), mdp))
+    monkeypatch.setattr("keyring.delete_password", lambda service, compte: trousseau.pop((service, compte), None))
+
     monkeypatch.setattr("app.redaction.lancer_claude", interdit)
     monkeypatch.setattr("app.automatique.lancer_claude", interdit)
 

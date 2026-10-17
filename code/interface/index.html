@@ -1748,6 +1748,27 @@ input[type=range]{accent-color:var(--btn)}
               </div>
               </sc-if>
             </sc-if>
+            <sc-if value="{{envBar.show}}" hint-placeholder-val="{{ false }}">
+              <div class="notice stack" style="gap:10px;margin-bottom:12px">
+                <b>Candidatures spontanées</b>
+                <div class="sub" style="font-size:13px">{{envBar.aide}}</div>
+                <sc-if value="{{envBar.demande}}" hint-placeholder-val="{{ false }}">
+                  <div class="stack" style="gap:6px">
+                    <b>{{envBar.question}}</b>
+                    <sc-for list="{{envBar.pretes}}" as="it" hint-placeholder-count="2"><div class="sub" style="font-size:13px">• {{it.t}}</div></sc-for>
+                    <div class="sub" style="font-size:13px">Un mail parti ne peut pas être rattrapé.</div>
+                    <div class="row" style="gap:10px">
+                      <button class="btn btn-green" onClick="{{envBar.oui}}">Oui, envoyer</button>
+                      <button class="btn btn-rose" onClick="{{envBar.non}}">Non</button>
+                    </div>
+                  </div>
+                </sc-if>
+                <sc-if value="{{envBar.pasDemande}}" hint-placeholder-val="{{ true }}"><button class="btn btn-primary" onClick="{{envBar.envoyer}}" disabled="{{envBar.off}}">{{envBar.label}}</button></sc-if>
+                <sc-for list="{{envBar.bloquees}}" as="b" hint-placeholder-count="0"><div class="sub" style="font-size:12.5px">{{b.t}}</div></sc-for>
+                <sc-if value="{{envBar.progres}}" hint-placeholder-val="{{ false }}"><div class="sub" style="color:var(--ink)">{{envBar.progres}}</div></sc-if>
+                <sc-for list="{{envBar.erreurs}}" as="er" hint-placeholder-count="0"><div class="sub" style="color:#B3261E;font-size:13px">{{er.t}}</div></sc-for>
+              </div>
+            </sc-if>
             <sc-if value="{{listeHas}}" hint-placeholder-val="{{ true }}">
             <div class="listbox {{liD}}">
               <sc-for list="{{listeDossiers}}" as="d" hint-placeholder-count="3">
@@ -2095,6 +2116,27 @@ input[type=range]{accent-color:var(--btn)}
             <sc-if value="{{carr.msg}}" hint-placeholder-val="{{ false }}"><div class="sub" style="color:var(--ink)">{{carr.msg}}</div></sc-if>
             <sc-if value="{{carr.err}}" hint-placeholder-val="{{ false }}"><div class="sub" style="color:#B3261E">{{carr.err}}</div></sc-if>
           </div>
+          <div class="card stack cfgcle">
+            <b>Ta boîte mail (pour l'envoi groupé)</b>
+            <div class="sub">{{envCfg.etatTxt}}</div>
+            <div class="row" style="gap:10px;flex-wrap:nowrap">
+              <input class="field grow" type="email" autocomplete="off" placeholder="ton.adresse@gmail.com" aria-label="Ton adresse mail" value="{{envCfg.adresse}}" onInput="{{envCfg.setAdresse}}">
+              <input class="field grow" type="password" autocomplete="new-password" placeholder="Mot de passe d'application" aria-label="Mot de passe d'application" value="{{envCfg.mdp}}" onInput="{{envCfg.setMdp}}" onKeyDown="{{envCfg.key}}">
+            </div>
+            <div class="row sub" style="gap:10px;flex-wrap:nowrap;font-size:12px;margin-bottom:-6px"><span class="grow">Serveur d'envoi</span><span style="width:90px;flex:none">Port</span><span style="width:130px;flex:none">Mails par jour, au plus</span></div>
+            <div class="row" style="gap:10px;flex-wrap:nowrap">
+              <input class="field grow" type="text" autocomplete="off" placeholder="Serveur d'envoi (trouvé seul pour Gmail, iCloud…)" aria-label="Serveur d'envoi" value="{{envCfg.serveur}}" onInput="{{envCfg.setServeur}}">
+              <input class="field" style="width:90px;flex:none" type="number" placeholder="Port" aria-label="Port" value="{{envCfg.port}}" onInput="{{envCfg.setPort}}">
+              <input class="field" style="width:130px;flex:none" type="number" min="1" max="50" placeholder="Max par jour" aria-label="Mails au plus par jour" value="{{envCfg.max}}" onInput="{{envCfg.setMax}}">
+            </div>
+            <div class="row" style="gap:14px">
+              <button class="btn btn-primary" onClick="{{envCfg.save}}" disabled="{{envCfg.busy}}">Vérifier et enregistrer</button>
+              <sc-if value="{{envCfg.aide}}" hint-placeholder-val="{{ true }}"><a href="{{envCfg.aide}}" target="_blank" rel="noopener">Créer un mot de passe d'application ↗</a></sc-if>
+              <sc-if value="{{envCfg.pret}}" hint-placeholder-val="{{ false }}"><button class="linkbtn" onClick="{{envCfg.oublier}}">Oublier le mot de passe</button></sc-if>
+            </div>
+            <sc-if value="{{envCfg.msg}}" hint-placeholder-val="{{ false }}"><div class="sub" style="color:var(--ink)">{{envCfg.msg}}</div></sc-if>
+            <sc-if value="{{envCfg.err}}" hint-placeholder-val="{{ false }}"><div class="sub" style="color:#B3261E">{{envCfg.err}}</div></sc-if>
+          </div>
           <div class="row" style="gap:12px;margin-top:4px">
             <button class="btn" onClick="{{cfgDocs.open}}">Ouvrir mes documents</button>
             <sc-if value="{{cfgDocs.show}}" hint-placeholder-val="{{ false }}"><span class="cfgpath">{{cfgDocs.path}}</span></sc-if>
@@ -2294,7 +2336,7 @@ class Component extends DCLogic {
     toast: '', busy: false, menuOpen: false, offerSel: null, suivi: [], suiviFiltre: 'tous', histFiltre: 'tous', suiviAdd: false, sv: { entreprise: '', poste: '', date: '', contrat: 'alternance' },
     dispoOpen: false, dMode: 'depuis', dYear: new Date().getFullYear() + 1, dStart: null, dEnd: null, dTarget: 'start',
     cat: 'vrai', domOpen: false, domCustom: '', docs: [], docCat: 'cv', dragOver: false,
-    ia: { fournisseur: 'claude_code', modele: '', url_base: '', mode: 'api', cle_definie: false }, iaKey: '', iaTest: '', redige: false, usage: null, usageBusy: false, config: null, sources: [], carrieres: [], srcEdit: {}, carr: { lien: '', nom: '', busy: false, msg: '', err: '' }, cfgCle: { open: false, val: '', msg: '', err: '', busy: false }, cfgDocs: false, pf: null, pfSaved: null, pfManques: [], pfDraft: false, pfBusy: false, pfConsigne: '', pfOpen: {}, modeles: [], envoiIgnore: {}
+    ia: { fournisseur: 'claude_code', modele: '', url_base: '', mode: 'api', cle_definie: false }, iaKey: '', iaTest: '', redige: false, usage: null, usageBusy: false, config: null, env: null, envApercu: null, envAsk: false, envProg: null, envForm: { adresse: '', mdp: '', serveur: '', port: '', max: '', busy: false, msg: '', err: '' }, sources: [], carrieres: [], srcEdit: {}, carr: { lien: '', nom: '', busy: false, msg: '', err: '' }, cfgCle: { open: false, val: '', msg: '', err: '', busy: false }, cfgDocs: false, pf: null, pfSaved: null, pfManques: [], pfDraft: false, pfBusy: false, pfConsigne: '', pfOpen: {}, modeles: [], envoiIgnore: {}
   };
 
   componentDidMount() {
@@ -2374,6 +2416,52 @@ class Component extends DCLogic {
       maj({ busy: false, vals: {}, msg: r.message || 'Enregistré.', err: '' });
       this.loadConfig();
     } catch (e) { maj({ busy: false, err: (e && e.message) || 'Clé refusée.' }); }
+  }
+  async loadEnvoi() {
+    const r = await this.safe(() => API.envoi.get());
+    if (!r) return;
+    const f = this.state.envForm;
+    this.setState({ env: r, envForm: Object.assign({}, f, { adresse: f.adresse || r.adresse || '', serveur: f.serveur || r.serveur || '', port: f.port || (r.serveur ? String(r.port) : ''), max: f.max || String(r.max_par_jour || '') }) });
+    if (r.progres && r.progres.en_cours) this.suivreEnvoi();
+  }
+  async saveEnvoi() {
+    const f = this.state.envForm;
+    if (f.busy) return;
+    this.setState({ envForm: Object.assign({}, f, { busy: true, msg: '', err: '' }) });
+    try {
+      const r = await API.envoi.config({ adresse: f.adresse.trim(), mot_de_passe: f.mdp, serveur: f.serveur.trim(), port: f.port ? Number(f.port) : null, max_par_jour: f.max ? Number(f.max) : null });
+      this.setState({ env: Object.assign({}, this.state.env, r.envoi), envForm: Object.assign({}, this.state.envForm, { busy: false, mdp: '', serveur: r.envoi.serveur, port: String(r.envoi.port), msg: r.message, err: '' }) });
+    } catch (e) { this.setState({ envForm: Object.assign({}, this.state.envForm, { busy: false, err: (e && e.message) || 'Connexion refusée.' }) }); }
+  }
+  async oublierEnvoi() {
+    const r = await this.safe(() => API.envoi.oublier());
+    if (r) { this.setState({ env: Object.assign({}, this.state.env, r.envoi) }); this.say('Mot de passe retiré du trousseau'); }
+  }
+  async loadApercu() {
+    try { const a = await API.envoi.apercu(); this.setState({ envApercu: a }); return a; } catch (e) { return null; }
+  }
+  async demanderEnvoi() {
+    const a = await this.loadApercu();
+    if (a && a.pretes.length) this.setState({ envAsk: true });
+  }
+  async confirmerEnvoi() {
+    this.setState({ envAsk: false });
+    try {
+      const r = await API.envoi.envoyer();
+      this.setState({ envProg: r });
+      this.say(r.message || 'Envoi lancé');
+      this.suivreEnvoi();
+    } catch (e) { this.say((e && e.message) || 'Envoi impossible'); }
+  }
+  suivreEnvoi() {
+    clearTimeout(this._envT);
+    this._envT = setTimeout(async () => {
+      const p = await this.safe(() => API.envoi.progres());
+      if (!p) return;
+      this.setState({ envProg: p });
+      if (p.en_cours) this.suivreEnvoi();
+      else { this.say(p.envoyes.length + ' candidature(s) envoyée(s)'); this.refreshDossiers(); this.loadEnvoi(); }
+    }, 3000);
   }
   async ajouterCarriere() {
     const c = this.state.carr;
@@ -2476,6 +2564,41 @@ class Component extends DCLogic {
           enregistrer: () => this.saveSourceCles(x)
         };
       }),
+      envCfg: (() => {
+        const e = s.env || {}; const f = s.envForm;
+        const dom = (f.adresse.split('@')[1] || '').toLowerCase();
+        const aide = /^(gmail|googlemail)\.com$/.test(dom) ? 'https://myaccount.google.com/apppasswords' : (/^(icloud|me|mac)\.com$/.test(dom) ? 'https://account.apple.com/account/manage' : (e.aide_mot_de_passe || ''));
+        const set = (k) => (ev) => this.setState({ envForm: Object.assign({}, this.state.envForm, { [k]: ev.target.value, msg: '', err: '' }) });
+        return {
+          adresse: f.adresse, mdp: f.mdp, serveur: f.serveur, port: f.port, max: f.max, busy: f.busy, msg: f.msg, err: f.err, aide, pret: !!e.pret,
+          etatTxt: e.pret ? 'Prête : ' + e.adresse + ' · ' + e.envoyes_aujourd_hui + ' / ' + e.max_par_jour + ' mail(s) envoyé(s) aujourd\'hui. Le mot de passe est dans le trousseau de ton ordinateur.'
+            : "Facultatif. Avec un « mot de passe d'application » (pas ton mot de passe habituel), tu pourras envoyer d'un clic les candidatures que tu as validées.",
+          setAdresse: set('adresse'), setMdp: set('mdp'), setServeur: set('serveur'), setPort: set('port'), setMax: set('max'),
+          key: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); this.saveEnvoi(); } },
+          save: () => this.saveEnvoi(), oublier: () => this.oublierEnvoi()
+        };
+      })(),
+      envBar: (() => {
+        const a = s.envApercu || { pretes: [], bloquees: [], reste_aujourd_hui: 0 };
+        const e = s.env || {}; const p = s.envProg; const n = a.pretes.length;
+        const enCours = !!(p && p.en_cours);
+        const bloq = a.bloquees.map((b) => ({ t: b.entreprise + ' : ' + b.raison }));
+        return {
+          show: n > 0 || a.bloquees.length > 0 || !!p,
+          aide: !e.pret ? "Pour les envoyer d'un coup, configure d'abord ta boîte mail (Réglages > Configuration). Les candidatures à une offre, tu les envoies toi-même."
+            : 'Prêtes : ' + n + '. Elles partent depuis ' + e.adresse + ' avec le CV et la lettre, une copie pour toi, une pause entre deux mails (' + a.reste_aujourd_hui + ' encore possible(s) aujourd\'hui). Les candidatures à une offre, tu les envoies toi-même.',
+          demande: !!s.envAsk && n > 0, pasDemande: !(s.envAsk && n > 0),
+          question: 'Envoyer maintenant ces ' + n + ' candidature(s) spontanée(s) ?',
+          pretes: a.pretes.map((x) => ({ t: x.entreprise + ' → ' + x.destinataire })),
+          oui: () => this.confirmerEnvoi(), non: () => this.setState({ envAsk: false }),
+          label: !e.pret ? 'Configurer ma boîte mail' : (enCours ? 'Envoi en cours…' : 'Envoyer les ' + n + ' candidature(s) spontanée(s)'),
+          off: e.pret ? (n === 0 || enCours) : false,
+          envoyer: () => (e.pret ? this.demanderEnvoi() : this.goTo('configuration')),
+          bloquees: bloq.length > 6 ? bloq.slice(0, 6).concat([{ t: '… et ' + (bloq.length - 6) + ' autre(s) pas encore prête(s).' }]) : bloq,
+          progres: p ? (p.en_cours ? 'Envoi en cours : ' + p.envoyes.length + ' / ' + p.total + ' (une pause entre deux mails)…' : (p.fin ? 'Terminé : ' + p.envoyes.length + ' / ' + p.total + ' envoyée(s).' : '')) : '',
+          erreurs: ((p && p.erreurs) || []).map((t) => ({ t }))
+        };
+      })(),
       carrListe: (s.carrieres || []).map((c) => ({ nom: c.nom, outil: ({ greenhouse: 'Greenhouse', lever: 'Lever', ashby: 'Ashby', recruitee: 'Recruitee', personio: 'Personio' })[c.outil] || c.outil, retirer: () => this.retirerCarriere(c.id) })),
       carr: Object.assign({}, s.carr, {
         setLien: (e) => this.setState({ carr: Object.assign({}, this.state.carr, { lien: e.target.value, msg: '', err: '' }) }),
@@ -2583,6 +2706,7 @@ class Component extends DCLogic {
   async refreshDossiers() {
     const r = await this.safe(() => Promise.all([API.dossiers.liste(), API.dossiers.consigne(), API.bilan()]));
     if (r) this.setState({ dossiers: r[0], consigneD: r[1], bilan: r[2] });
+    this.loadApercu();
     this.loadUsage();
     if (this.state.sel) this.loadDet(this.state.sel, true);
   }
@@ -2723,7 +2847,8 @@ class Component extends DCLogic {
     if (s === 'documents') this.loadDocs();
     if (s === 'suivi' || s === 'historique') this.loadSuivi();
     if (s === 'offres') this.loadEcartees();
-    if (s === 'configuration') { this.loadConfig(); this.loadSources(); }
+    if (s === 'configuration') { this.loadConfig(); this.loadSources(); this.loadEnvoi(); }
+    if (s === 'dossiers') { this.loadEnvoi(); this.loadApercu(); }
     if (s === 'profil') this.loadProfil();
     if (s === 'modeles') this.loadModeles(0);
   }

@@ -24,7 +24,7 @@ if [ -z "$PY" ]; then
 fi
 
 # Bibliothèques : une seule fois. Un environnement copié depuis un autre ordinateur ne marche pas : on le refait.
-if ! code/.venv/bin/python -c "import flask, reportlab, pypdf, yaml, pydantic, requests, jinja2" >/dev/null 2>&1; then
+if ! code/.venv/bin/python -c "import flask, reportlab, pypdf, yaml, pydantic, requests, jinja2, keyring" >/dev/null 2>&1; then
   echo "Installation (une seule fois, environ une minute)…"
   rm -rf code/.venv
   "$PY" -m venv code/.venv && code/.venv/bin/python -m pip install -q -r code/requirements.txt || {

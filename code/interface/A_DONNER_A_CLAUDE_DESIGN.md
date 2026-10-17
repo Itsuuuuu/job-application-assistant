@@ -71,4 +71,12 @@ Ces éléments ont été ajoutés directement dans `index.html` ; garde-les (tu 
 - **Mention de la source** : « · via Adzuna » (lien vers `source_lien`) sur chaque offre affichée — obligatoire pour Adzuna.
 - **Tri > Candidatures spontanées** : lien « Écarter toutes les candidatures spontanées (N) » sous « Annuler le dernier
   choix », avec confirmation (`POST /api/tri/entreprises/rejeter-tout`).
-
+- **Configuration > « Ta boîte mail (pour l'envoi groupé) »** : adresse, mot de passe d'application (champ masqué),
+  serveur / port / mails par jour, « Vérifier et enregistrer » (`PUT /api/envoi/config`), lien « Créer un mot de passe
+  d'application » (Gmail, iCloud), « Oublier le mot de passe » (`DELETE /api/envoi/config`).
+- **Mes candidatures > bloc « Candidatures spontanées »** en tête de liste (tous les onglets) : texte d'aide, bouton
+  « Envoyer les N candidature(s) spontanée(s) » (`GET /api/envoi/apercu`) qui fait apparaître la question avec la liste
+  « entreprise → adresse » et deux boutons **Oui, envoyer** (`POST /api/envoi`) / **Non** ; puis progression
+  (`GET /api/envoi/progres` toutes les 3 s) et erreurs ; en dessous, en petit, celles qui ne sont pas prêtes et pourquoi.
+  Uniquement les candidatures spontanées : les candidatures à une offre gardent l'envoi par la messagerie.
+  Sans boîte configurée, le bouton devient « Configurer ma boîte mail ».
