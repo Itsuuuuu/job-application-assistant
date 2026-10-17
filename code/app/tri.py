@@ -15,6 +15,7 @@ from app.memoire import Memoire
 from app.reglages import Reglages, charger_reglages
 
 DECISIONS = {"garder": "gardee", "rejeter": "rejetee", "peut_etre": "peut_etre"}
+REJET_EN_LOT = "rejetee_en_lot"  # marque, dans `decisions`, les rejets faits d'un seul clic (annulés ensemble)
 FICHIERS_AUTOMATIQUES = {"offre.txt", "infos.yaml", "extraits_profil.yaml"}
 
 
@@ -68,6 +69,22 @@ def decider(id_: str, decision: str, memoire: Memoire | None = None, **options) 
     return []
 
 
+def rejeter_toutes_entreprises(memoire: Memoire | None = None) -> int:
+    """Écarte d'un coup toutes les candidatures spontanées à trier. Elles restent en mémoire (statut « rejetee »),
+    donc une prochaine recherche ne les repropose pas ; « Annuler le dernier choix » les remet toutes."""
+    memoire = memoire or Memoire()
+    lignes = memoire.connexion.execute("SELECT id, statut FROM entreprises WHERE statut IN ('a_trier', 'peut_etre')").fetchall()
+    date = datetime.now().isoformat(timespec="seconds")
+    with memoire.connexion:
+        for ligne in lignes:
+            memoire.connexion.execute("UPDATE entreprises SET statut = 'rejetee' WHERE id = ?", (ligne["id"],))
+            memoire.connexion.execute(
+                "INSERT INTO decisions (cible, categorie, ancien_statut, nouveau_statut, date) VALUES (?, 'entreprise', ?, ?, ?)",
+                (ligne["id"], ligne["statut"], REJET_EN_LOT, date),
+            )
+    return len(lignes)
+
+
 def creer_dossiers_gardes(memoire: Memoire | None = None, reglages: Reglages | None = None,
                           racine: Path | None = None, **options) -> list[str]:
     """Crée les dossiers des offres et entreprises gardées qui n'en ont pas encore, dans la limite du jour."""
@@ -109,6 +126,14 @@ def annuler(memoire: Memoire | None = None) -> str:
     derniere = memoire.connexion.execute("SELECT * FROM decisions ORDER BY id DESC LIMIT 1").fetchone()
     if derniere is None:
         return "Rien à annuler."
+    if derniere["nouveau_statut"] == REJET_EN_LOT:
+        lot = memoire.connexion.execute("SELECT * FROM decisions WHERE nouveau_statut = ? AND date = ?",
+                                        (REJET_EN_LOT, derniere["date"])).fetchall()
+        with memoire.connexion:
+            for d in lot:
+                memoire.connexion.execute("UPDATE entreprises SET statut = ? WHERE id = ?", (d["ancien_statut"], d["cible"]))
+                memoire.connexion.execute("DELETE FROM decisions WHERE id = ?", (d["id"],))
+        return f"{len(lot)} candidature(s) spontanée(s) remise(s) à trier."
     categorie, id_ = derniere["categorie"], derniere["cible"]
     message = f"Choix annulé : {id_} revient à « {derniere['ancien_statut']} »."
     dossier = memoire.ligne(categorie, id_)["dossier"]

@@ -1673,6 +1673,7 @@ input[type=range]{accent-color:var(--btn)}
           </div>
           <div class="row" style="justify-content:space-between;margin-top:16px">
             <button class="linkbtn" onClick="{{annuler}}">Annuler le dernier choix <span class="kbd">⌘Z</span></button>
+            <sc-if value="{{isEntrepriseMode}}" hint-placeholder-val="{{ false }}"><button class="linkbtn" style="color:var(--r-ink,#B4232F)" onClick="{{rejeterEntreprises}}" disabled="{{busy}}">{{rejeterLabel}}</button></sc-if>
           </div>
         </div>
         </sc-if>
@@ -2548,6 +2549,15 @@ class Component extends DCLogic {
     const d = await this.safe(() => Promise.all([API.dossiers.liste(), API.dossiers.consigne(), API.bilan()]));
     if (d) this.setState({ dossiers: d[0], consigneD: d[1], bilan: d[2] });
   }
+  async rejeterEntreprises() {
+    const n = this.state.entreprises.length;
+    if (!n || this.state.busy) return;
+    if (!window.confirm('Écarter les ' + n + ' candidatures spontanées à trier ? Elles ne seront plus proposées. « Annuler le dernier choix » les remet toutes.')) return;
+    this.setState({ busy: true });
+    const r = await this.safe(() => API.tri.rejeterEntreprises());
+    this.setState({ busy: false });
+    if (r) { this.say(r.message || 'Écartées'); this.refreshTri(); }
+  }
   async annuler() {
     const r = await this.safe(() => API.tri.annuler());
     if (r) { this.say(r.message || 'Annulé'); this.refreshTri(); }
@@ -3153,7 +3163,7 @@ class Component extends DCLogic {
       triModes, isOffreMode: s.triMode === 'offres', isEntrepriseMode: s.triMode === 'entreprises',
       triHas: list.length > 0, triEmpty: list.length === 0, cur,
       triRemaining: list.length + (list.length > 1 ? ' restantes' : ' restante'),
-      decide, busy: s.busy, annuler: () => this.annuler(), onKey: (e) => this.onKey(e),
+      decide, busy: s.busy, annuler: () => this.annuler(), rejeterEntreprises: () => this.rejeterEntreprises(), rejeterLabel: 'Écarter toutes les candidatures spontanées (' + s.entreprises.length + ')', onKey: (e) => this.onKey(e),
       /* dossiers */
       filtres, liD: liste.length <= 4 ? 'd1' : (liste.length <= 7 ? 'd2' : 'd3'), listeDossiers: liste, listeHas: liste.length > 0, listeVide: liste.length === 0,
       consigneD: s.consigneD || {}, consigneTexte: nAttente + (nAttente > 1 ? ' candidatures à faire rédiger' : ' candidature à faire rédiger') + ' par ' + this.iaInfo(s).court,

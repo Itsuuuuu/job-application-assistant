@@ -237,9 +237,16 @@
       db.histo.push(entry);
       return { messages };
     }
+    if (path === '/api/tri/entreprises/rejeter-tout') {
+      const n = db.entreprises.length;
+      db.histo.push({ kind: 'lot', items: db.entreprises });
+      db.entreprises = [];
+      return { nombre: n, message: n + ' candidature(s) spontanée(s) écartée(s).' };
+    }
     if (path === '/api/tri/annuler') {
       const h = db.histo.pop();
       if (!h) throw new Error('Rien à annuler.');
+      if (h.kind === 'lot') { db.entreprises = h.items.concat(db.entreprises); return { message: h.items.length + ' candidature(s) spontanée(s) remise(s) à trier.' }; }
       (h.kind === 'offre' ? db.offres : db.entreprises).unshift(h.item);
       if (h.dossier) { db.dossiers = db.dossiers.filter((x) => x.id !== h.dossier); db.gardesAujourdhui = Math.max(0, db.gardesAujourdhui - 1); }
       return { message: 'Dernier choix annulé' };
@@ -518,6 +525,7 @@
       entreprises: () => request('GET', '/api/tri/entreprises'),
       decision: (id, decision) => request('POST', '/api/tri/decision', { id, decision }),
       annuler: () => request('POST', '/api/tri/annuler'),
+      rejeterEntreprises: () => request('POST', '/api/tri/entreprises/rejeter-tout'),
     },
     dossiers: {
       liste: () => request('GET', '/api/dossiers'),

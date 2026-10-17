@@ -119,3 +119,20 @@ def test_dossier_spontane_dans_son_propre_dossier(tmp_path, parametres, memoire,
 def test_entreprise_inconnue(memoire):
     with pytest.raises(KeyError):
         preparer_candidature_spontanee("siret:000", memoire=memoire)
+
+
+def test_ecarter_toutes_les_spontanees_puis_annuler(parametres, memoire):
+    from app.tri import annuler, decider, entreprises_a_trier, rejeter_toutes_entreprises
+
+    _lancer(parametres, memoire, entreprises=[entreprise(siret="11111111100011", id_="a"),
+                                              entreprise(siret="22222222200022", id_="b"),
+                                              entreprise(siret="33333333300033", id_="c")])
+    decider("siret:33333333300033", "peut_etre", memoire)
+    assert rejeter_toutes_entreprises(memoire) == 3  # « peut-être » compris
+    assert entreprises_a_trier(memoire) == []
+    # gardées en mémoire : une nouvelle recherche ne les repropose pas
+    assert _lancer(parametres, memoire, entreprises=[entreprise(siret="11111111100011", id_="a")]).entreprises == []
+    assert "3 candidature(s)" in annuler(memoire)  # un seul « Annuler » remet tout le lot
+    assert {e["id"]: e["statut"] for e in entreprises_a_trier(memoire)}["siret:33333333300033"] == "peut_etre"
+    assert len(entreprises_a_trier(memoire)) == 3
+    assert rejeter_toutes_entreprises(memoire) == 3 and rejeter_toutes_entreprises(memoire) == 0

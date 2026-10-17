@@ -23,7 +23,7 @@ from app.memoire import Memoire
 from app.profil import CODE
 from app.recherche import ParametresRecherche, lancer_recherche, parametres_proposes
 from app.reglages import Reglages, charger_reglages, enregistrer_reglages
-from app.tri import a_trier, annuler, decider, entreprises_a_trier
+from app.tri import a_trier, annuler, decider, entreprises_a_trier, rejeter_toutes_entreprises
 from app.validation import (STATUTS_CHOISIS, consigne_dossiers_en_attente, dossiers_en_attente, lister_dossiers,
                             marquer, tous_les_dossiers)
 from app.villes import suggerer
@@ -211,6 +211,13 @@ def tri_decision():
         automatique.rediger_en_arriere_plan()  # le dossier passera seul en « À relire »
         messages = [m.replace("Dossier créé", "Dossier créé, rédaction en cours") for m in messages]
     return jsonify(messages=messages)
+
+
+@app.post("/api/tri/entreprises/rejeter-tout")
+def tri_rejeter_entreprises():
+    nombre = rejeter_toutes_entreprises()
+    return jsonify(nombre=nombre, message=f"{nombre} candidature(s) spontanée(s) écartée(s). "
+                                          "« Annuler le dernier choix » les remet toutes.")
 
 
 @app.post("/api/tri/annuler")
