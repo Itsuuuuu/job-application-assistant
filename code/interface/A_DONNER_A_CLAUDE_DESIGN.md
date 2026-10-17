@@ -59,3 +59,16 @@ Bouton secondaire : **Ouvrir mes documents** (affiche le chemin `dossier_documen
   Les candidatures sans réponse depuis 6 semaines passent seules en `cloturee`.
 - **Offre plus en ligne** : l'écart « L'offre n'est plus en ligne… » arrive en premier dans `ecarts` : le montrer
   comme les autres écarts (avertissement ambre), rien d'autre à faire.
+
+## 5. Déjà ajouté dans index.html (à garder dans ta prochaine version)
+
+Ces éléments ont été ajoutés directement dans `index.html` ; garde-les (tu peux les restyler) :
+- **Configuration > « Sources d'offres »** : sous la liste d'étapes, une ligne par source (`GET /api/sources`) avec
+  pastille, nom, description, détail, bouton « Obtenir ma clé » / « Changer ma clé » (ouvre `inscription` et déplie un
+  champ par clé + « Vérifier et enregistrer » → `PUT /api/sources/{id} {cles}`) et un interrupteur (`{actif}`).
+  Puis une carte « Pages carrières suivies » : liste (nom · outil, « Retirer ») + champ adresse + champ nom + « Ajouter »
+  (`/api/carrieres`).
+- **Mention de la source** : « · via Adzuna » (lien vers `source_lien`) sur chaque offre affichée — obligatoire pour Adzuna.
+- **Tri > Candidatures spontanées** : lien « Écarter toutes les candidatures spontanées (N) » sous « Annuler le dernier
+  choix », avec confirmation (`POST /api/tri/entreprises/rejeter-tout`).
+

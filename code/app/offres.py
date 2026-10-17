@@ -29,6 +29,7 @@ class Offre:
     debut: str = ""
     ouverte: bool = True
     distance_km: float | None = None
+    ecart: str = ""  # raison d'écarter déjà connue de la source (ex. lieu hors de France) : appliquée au pré-filtre
 
     @property
     def description_courte(self) -> str:
@@ -43,7 +44,7 @@ class Offre:
 
 @dataclass
 class Entreprise:
-    """Entreprise susceptible de recruter un alternant, sans offre publiée : catégorie « candidatures spontanées ».
+    """Entreprise susceptible de recruter, sans offre publiée : catégorie « candidatures spontanées ».
 
     Elle ne passe pas par le jugement de Claude (rien à juger) : elle va directement au tri.
     """
@@ -101,7 +102,9 @@ def prefiltrer(offres: list[Offre], types_contrat: list[str], centre: tuple[floa
             o.distance_km = round(distance_km(*centre, o.lat, o.lon), 1)
         texte = normaliser(f"{o.titre} {o.description}")
         cle = (normaliser(o.entreprise), normaliser(o.titre))
-        if o.contrat not in types_contrat:
+        if o.ecart:
+            raison = o.ecart
+        elif o.contrat not in types_contrat:
             raison = f"contrat {o.contrat} non recherché"
         elif not o.ouverte:
             raison = "offre fermée"

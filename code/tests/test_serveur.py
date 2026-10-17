@@ -218,7 +218,7 @@ def test_suivi_crud(client):
 
 def test_reglages_sur_20(client):
     assert _ok(client.get("/api/reglages")) == {"seuil": 12, "max_jugees_par_jour": 50, "max_dossiers_par_jour": 5,
-                                                "modele_cv": "bandeau"}
+                                                "sources_desactivees": [], "modele_cv": "bandeau"}
     assert _ok(client.put("/api/reglages", json={"seuil": 13.5, "max_jugees_par_jour": 20, "max_dossiers_par_jour": 3}))["seuil"] == 13.5
     assert _ok(client.put("/api/reglages", json={"seuil": 25, "max_jugees_par_jour": 20, "max_dossiers_par_jour": 3}), 400)
 

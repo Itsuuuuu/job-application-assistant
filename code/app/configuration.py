@@ -5,7 +5,6 @@ profil · clé de recherche (La Bonne Alternance) · IA · navigateur pour le PD
 
 import re
 
-import requests
 import yaml
 
 from app.cv_modele import MODELES_CV, trouver_navigateur
@@ -16,10 +15,9 @@ from app.sources.commun import ErreurSource, cle_api
 
 FICHIER_ENV = CODE / ".env"
 URL_CLE = "https://api.apprentissage.beta.gouv.fr/fr/compte/profil"
-URL_TEST_CLE = "https://api.apprentissage.beta.gouv.fr/api/geographie/v1/departement"  # lecture seule, sans quota sensible
 
 
-# --- Clé La Bonne Alternance ------------------------------------------------------------
+# --- Clés des sources (La Bonne Alternance, La Bonne Boîte, Adzuna…) ------------------------
 
 def ecrire_env(nom: str, valeur: str) -> None:
     """Met à jour une ligne de code/.env (hors git) sans toucher aux autres."""
@@ -28,25 +26,65 @@ def ecrire_env(nom: str, valeur: str) -> None:
     FICHIER_ENV.write_text("\n".join(lignes) + "\n", encoding="utf-8")
 
 
-def tester_cle_lba(cle: str) -> tuple[bool, str]:
-    try:
-        reponse = requests.get(URL_TEST_CLE, headers={"Authorization": f"Bearer {cle}"}, timeout=20)
-    except requests.RequestException as e:
-        return False, f"Site injoignable : {e}"
-    if reponse.status_code in (401, 403):
-        return False, "Clé refusée : vérifie que tu l'as copiée en entier."
-    return reponse.ok, "Clé valide." if reponse.ok else f"Réponse inattendue du site ({reponse.status_code})."
+def enregistrer_cles(source_id: str, valeurs: dict) -> str:
+    """Vérifie les clés d'une source auprès de son site, puis les enregistre dans code/.env (jamais renvoyées)."""
+    from app.sources import SOURCES
+
+    source = SOURCES.get(source_id)
+    if source is None or not source.CLES:
+        raise ValueError(f"Source inconnue ou sans clé : {source_id}")
+    cles = {nom: re.sub(r"\s+", "", str(valeurs.get(nom) or "")) for nom in source.CLES}
+    manquantes = [libelle for nom, libelle in source.CLES.items() if len(cles[nom]) < 6]
+    if manquantes:
+        raise ValueError(f"Colle en entier : {', '.join(manquantes)}.")
+    valide, message = source.tester(cles)
+    if not valide:
+        raise ValueError(message)
+    for nom, valeur in cles.items():
+        ecrire_env(nom, valeur)
+    return f"{source.LIBELLE} : {message.rstrip('.').lower()}, enregistré."
 
 
 def enregistrer_cle_lba(cle: str) -> str:
-    cle = re.sub(r"\s+", "", cle or "")
-    if len(cle) < 20:
-        raise ValueError("Colle la clé en entier (c'est une longue suite de caractères).")
-    valide, message = tester_cle_lba(cle)
-    if not valide:
-        raise ValueError(message)
-    ecrire_env("LBA_API_KEY", cle)
+    enregistrer_cles("la_bonne_alternance", {"LBA_API_KEY": cle})
     return "Clé enregistrée et vérifiée : la recherche d'offres est prête."
+
+
+def sources() -> list[dict]:
+    """L'écran « Sources » : chaque source, son état, ses clés (jamais leur valeur) et l'interrupteur."""
+    from app.sources import SOURCES, carrieres
+
+    desactivees = charger_reglages().sources_desactivees
+    liste = []
+    for nom, source in SOURCES.items():
+        configuree = source.configuree()
+        liste.append({
+            "id": nom, "nom": source.LIBELLE, "description": source.DESCRIPTION,
+            "contrats": sorted(source.CONTRATS), "actif": nom not in desactivees, "configuree": configuree,
+            "essentielle": source.ESSENTIELLE, "inscription": source.INSCRIPTION,
+            "cles": [{"nom": n, "libelle": l} for n, l in source.CLES.items()],
+            "etat": "ok" if configuree and nom not in desactivees else
+                    ("a_faire" if source.ESSENTIELLE and not configuree else "facultatif"),
+            "detail": _detail_source(nom, configuree, len(carrieres.lister()) if nom == "carrieres" else 0),
+        })
+    return liste
+
+
+def _detail_source(nom: str, configuree: bool, nb_pages: int) -> str:
+    if nom == "carrieres":
+        return f"{nb_pages} entreprise(s) suivie(s)." if nb_pages else "Ajoute la page carrières d'une entreprise."
+    return "Clé enregistrée." if configuree else "Facultative : crée ta clé gratuite, puis colle-la ici."
+
+
+def activer_source(source_id: str, actif: bool) -> None:
+    from app.reglages import Reglages, enregistrer_reglages
+    from app.sources import SOURCES
+
+    if source_id not in SOURCES:
+        raise ValueError(f"Source inconnue : {source_id}")
+    reglages = charger_reglages()
+    desactivees = [s for s in reglages.sources_desactivees if s != source_id] + ([] if actif else [source_id])
+    enregistrer_reglages(Reglages.model_validate(reglages.model_dump() | {"sources_desactivees": desactivees}))
 
 
 # --- Profil -----------------------------------------------------------------------------

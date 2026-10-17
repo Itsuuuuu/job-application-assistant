@@ -14,6 +14,7 @@ class Reglages(BaseModel):
     seuil: float = Field(default=12, ge=0, le=20)  # note sur 20 minimum pour qu'une offre soit retenue
     max_jugees_par_jour: int = Field(default=50, gt=0)  # plafond de tokens pour le jugement
     max_dossiers_par_jour: int = Field(default=5, gt=0)  # plafond de tokens pour la rédaction
+    sources_desactivees: list[str] = []  # sources coupées par l'utilisateur (voir app/sources : SOURCES)
     modele_cv: str = "bandeau"  # mise en page du CV : voir app/cv_modele.py (MODELES_CV)
 
 

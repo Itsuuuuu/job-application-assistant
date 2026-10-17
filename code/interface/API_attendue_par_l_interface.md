@@ -254,3 +254,24 @@ L'interface affiche une carte de consommation en bas de la barre latérale, et l
 - `GET /api/dossiers` : champ en plus `envoi_a_confirmer` (booléen) : le mail a été ouvert (`GET …/mailto`) mais le dossier n'est pas marqué envoyé.
 - `GET /api/suivi` : champ en plus `a_relancer` (booléen) : envoyée depuis plus de 10 jours, sans réponse. Après 6 semaines sans réponse, `etat` passe seul à `cloturee`.
 - Une offre gardée qui n'est plus en ligne ajoute en tête de `ecarts` : « L'offre n'est plus en ligne (vérifié le …) : inutile de l'envoyer. »
+
+
+## Sources d'offres, pages carrières et tri en lot
+
+- `GET /api/sources` → `[ { "id", "nom", "description", "contrats": ["stage", …], "actif": true, "configuree": false,
+  "essentielle": false, "etat": "ok|a_faire|facultatif", "detail": "…", "inscription": "https://…" | null,
+  "cles": [ { "nom": "ADZUNA_APP_ID", "libelle": "App ID" } ] } ]`. Les valeurs des clés ne sont **jamais** renvoyées.
+  Sources : `la_bonne_alternance`, `la_bonne_boite`, `adzuna`, `carrieres`.
+- `PUT /api/sources/{id}` avec `{ "actif": false }` et/ou `{ "cles": { "ADZUNA_APP_ID": "…", "ADZUNA_APP_KEY": "…" } }`
+  → `{ "ok": true, "message": "…", "sources": [ … ] }`. Les clés sont testées auprès du site avant d'être enregistrées
+  (erreur 400 lisible sinon).
+- `GET /api/carrieres` → `[ { "id": "lever:acme", "nom": "Acme", "outil": "lever", "identifiant": "acme", "lien": "…" } ]`.
+- `POST /api/carrieres` avec `{ "lien": "https://…", "nom": "facultatif" }` → `{ "ok": true, "entreprise": {…, "offres": 12},
+  "message": "Acme suivie (Lever) : 12 offre(s)…" }`. Erreur 400 si l'outil n'est pas reconnu.
+- `DELETE /api/carrieres/{id}` → `{ "ok": true }`.
+- `GET /api/tri/offres` : champs en plus `source`, `source_libelle` (« Adzuna », « La Bonne Alternance »…) et
+  `source_lien` (lien vers le site de la source, **obligatoire à afficher pour Adzuna**, sinon `null`). L'interface
+  affiche « · via {source_libelle} » (en lien si `source_lien`) sur chaque offre : liste, fiche et carte de tri.
+- `POST /api/tri/entreprises/rejeter-tout` → `{ "nombre": 32, "message": "…" }` : écarte toutes les candidatures
+  spontanées à trier (gardées en mémoire, jamais reproposées) ; `POST /api/tri/annuler` remet tout le lot d'un coup.
+

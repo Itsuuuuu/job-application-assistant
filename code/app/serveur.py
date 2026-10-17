@@ -194,7 +194,14 @@ def jugement_importer():
 
 @app.get("/api/tri/offres")
 def tri_offres():
-    return jsonify(a_trier())
+    from app.sources import SOURCES, adzuna
+
+    offres = a_trier()
+    for o in offres:  # d'où vient l'offre ; Adzuna exige sa mention, avec un lien, sur chaque annonce affichée
+        source = SOURCES.get(o["source"])
+        o["source_libelle"] = source.LIBELLE if source else o["source"]
+        o["source_lien"] = adzuna.SITE if o["source"] == adzuna.NOM else None
+    return jsonify(offres)
 
 
 @app.get("/api/tri/entreprises")
@@ -490,6 +497,53 @@ def profil_brouillon():
         return jsonify(brouillon=profil_assistant.brouillon_automatique(), consigne=None)
     profil_assistant.sources_du_brouillon()  # erreur claire s'il n'y a ni CV ni questionnaire
     return jsonify(brouillon=None, consigne=profil_assistant.consigne_copier_coller())
+
+
+# --- Sources d'offres et pages carrières ---------------------------------------------------
+
+@app.get("/api/sources")
+def sources_get():
+    from app import configuration
+
+    return jsonify(configuration.sources())
+
+
+@app.put("/api/sources/<id_>")
+def source_put(id_):
+    from app import configuration
+
+    donnees, message = corps(), "Enregistré."
+    if donnees.get("cles"):
+        message = configuration.enregistrer_cles(id_, donnees["cles"])
+    if "actif" in donnees:
+        configuration.activer_source(id_, bool(donnees["actif"]))
+    return jsonify(ok=True, message=message, sources=configuration.sources())
+
+
+@app.get("/api/carrieres")
+def carrieres_get():
+    from app.sources import carrieres
+
+    return jsonify(carrieres.lister())
+
+
+@app.post("/api/carrieres")
+def carrieres_post():
+    from app.sources import carrieres
+
+    donnees = corps()
+    entree = carrieres.ajouter(str(donnees.get("lien", "")), str(donnees.get("nom", "")))
+    return jsonify(ok=True, entreprise=entree,
+                   message=f"{entree['nom']} suivie ({carrieres.OUTILS[entree['outil']]}) : "
+                           f"{entree['offres']} offre(s) publiée(s) en ce moment, triées à la prochaine recherche.")
+
+
+@app.delete("/api/carrieres/<path:id_>")
+def carrieres_delete(id_):
+    from app.sources import carrieres
+
+    carrieres.supprimer(id_)
+    return jsonify(ok=True)
 
 
 @app.get("/api/modeles-cv")

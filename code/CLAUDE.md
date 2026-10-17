@@ -81,10 +81,17 @@ la rédaction dans `code/app/redaction.py`. Deux modes, choisis dans les Réglag
 - `mes_documents/` (cv/, diplomes/, projets/, objectifs/, autres/) : documents donnés par l'utilisateur.
 - Import possible : export de données LinkedIn (archive téléchargée à la main), API publique GitHub (projets).
 
-## Sources d'offres (à vérifier dans la doc officielle avant d'implémenter : conditions, quotas, inscription gratuite)
-- API France Travail (offres d'emploi)
-- API La Bonne Alternance (alternance)
-- Pages carrières d'entreprises ciblées, uniquement si autorisé par leurs conditions
+## Sources d'offres (vérifiées dans la doc officielle le 2026-10-17 ; une source = un module de `code/app/sources/`)
+Réglables dans Réglages > Configuration, « Sources d'offres » (clé, interrupteur). Clés dans `code/.env`, hors git.
+- **La Bonne Alternance** (alternance : offres + recruteurs pour candidatures spontanées), clé gratuite.
+- **La Bonne Boîte v2** (France Travail) : entreprises qui recrutent (stage, CDI), compte francetravail.io, licence Etalab.
+- **Adzuna** (agrégateur : stage, alternance, CDI) : clé gratuite, 250 appels/jour ; mention « Adzuna » avec lien
+  obligatoire sur chaque annonce affichée.
+- **Pages carrières** d'entreprises choisies, via les API publiques officielles de Greenhouse, Lever, Ashby,
+  Recruitee et Personio (sans clé).
+- Écartées : API France Travail « Offres d'emploi » (retirée du public, accès sur demande), Jooble (500 requêtes à vie),
+  SmartRecruiters (clé de l'entreprise), Welcome to the Jungle (API réservée à ses clients), envoi de candidature
+  La Bonne Alternance (refusé aux usages individuels). Le reste s'ajoute à la main (lien ou fichier).
 
 ## Stack proposée
 Python 3.11+, `pydantic` (validation du profil et des sorties JSON), SQLite, `requests`, génération PDF (WeasyPrint ou ReportLab),

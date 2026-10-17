@@ -140,8 +140,15 @@ def test_prefiltre_doublon_meme_entreprise_meme_intitule():
 # --- Mémoire et recherche complète ---------------------------------------------
 
 class FausseSource:
+    """Une source sans réseau, avec les mêmes attributs qu'un vrai module de app/sources."""
+
+    NOM, LIBELLE, CONTRATS, ESSENTIELLE = "fausse", "Fausse source", {"alternance", "stage", "cdi"}, False
+
     def __init__(self, offres, entreprises=()):
         self.offres, self.entreprises = offres, entreprises
+
+    def configuree(self):
+        return True
 
     def chercher(self, parametres, lat, lon):
         return list(self.offres), list(self.entreprises)

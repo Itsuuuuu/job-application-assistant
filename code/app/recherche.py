@@ -104,12 +104,14 @@ def lancer_recherche(parametres: ParametresRecherche, sources=None, geocoder=Non
     Renvoie les nouvelles offres (prêtes à être jugées, étape 5) et, à part,
     les nouvelles entreprises pour candidatures spontanées (directement à trier).
     """
-    from app.sources import SOURCES, ErreurSource
+    from app.reglages import charger_reglages
+    from app.sources import ErreurSource, a_utiliser
     from app.sources import geocoder as geocoder_officiel
 
     enregistrer_parametres(parametres)
-    sources = sources if sources is not None else SOURCES.values()
     bilan = Bilan()
+    if sources is None:  # les sources actives et configurées qui couvrent les contrats cherchés
+        sources, bilan.erreurs = a_utiliser(parametres.types_contrat, charger_reglages().sources_desactivees)
     try:
         lat, lon = (geocoder or geocoder_officiel)(parametres.ville)
     except Exception as e:  # sans centre, aucune recherche possible
@@ -125,6 +127,7 @@ def lancer_recherche(parametres: ParametresRecherche, sources=None, geocoder=Non
             continue
         brutes += offres_source
         entreprises += entreprises_source
+        bilan.erreurs += getattr(source, "AVERTISSEMENTS", [])
     bilan.vues = len(brutes)
 
     memoire = memoire or Memoire()

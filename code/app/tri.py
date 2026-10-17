@@ -29,7 +29,7 @@ def a_trier(memoire: Memoire | None = None) -> list[dict]:
         "id": o["id"], "titre": o["titre"], "entreprise": o["entreprise"], "ville": o["ville"],
         "distance_km": o["distance_km"], "contrat": o["contrat"], "resume": o["description_courte"][:300],
         "score": o["score"],
-        "raison": o["raison"], "lien": o["url"], "statut": o["statut"],
+        "raison": o["raison"], "lien": o["url"], "statut": o["statut"], "source": o["source"],
     } for o in lignes]
 
 

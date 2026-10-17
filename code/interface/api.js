@@ -288,6 +288,31 @@
       if (JSON.stringify(db.profil.projets).includes('A_COMPLETER')) manques.push('Projets : « ma part » reste à compléter');
       return { profil: clone(db.profil), manques, brouillon: db.profilBrouillon ? clone(db.profilBrouillon) : null };
     }
+    if (path === '/api/sources' || path.startsWith('/api/sources/')) {
+      db.sources = db.sources || [
+        { id: 'la_bonne_alternance', nom: 'La Bonne Alternance', description: "Offres d'alternance et entreprises qui recrutent des alternants.", actif: true, configuree: true, etat: 'ok', detail: 'Clé enregistrée.', cles: [{ nom: 'LBA_API_KEY', libelle: "Clé d'API" }], inscription: 'https://exemple.fr' },
+        { id: 'la_bonne_boite', nom: 'La Bonne Boîte (France Travail)', description: 'Entreprises qui devraient recruter (stage, CDI).', actif: true, configuree: false, etat: 'facultatif', detail: 'Facultative : crée ta clé gratuite, puis colle-la ici.', cles: [{ nom: 'FT_CLIENT_ID', libelle: 'Identifiant client' }, { nom: 'FT_CLIENT_SECRET', libelle: 'Clé secrète' }], inscription: 'https://exemple.fr' },
+        { id: 'adzuna', nom: 'Adzuna', description: "Offres de stage, d'alternance et de CDI de nombreux sites.", actif: true, configuree: false, etat: 'facultatif', detail: 'Facultative : crée ta clé gratuite, puis colle-la ici.', cles: [{ nom: 'ADZUNA_APP_ID', libelle: 'App ID' }, { nom: 'ADZUNA_APP_KEY', libelle: 'App key' }], inscription: 'https://exemple.fr' },
+        { id: 'carrieres', nom: "Pages carrières d'entreprises", description: 'Les offres publiées sur le site des entreprises que tu choisis.', actif: true, configuree: false, etat: 'facultatif', detail: "Ajoute la page carrières d'une entreprise.", cles: [], inscription: null },
+      ];
+      if (method === 'PUT') {
+        const id = decodeURIComponent(path.split('/').pop()); const x = db.sources.find((s) => s.id === id);
+        if ('actif' in body) x.actif = !!body.actif;
+        if (body.cles) { x.configuree = true; x.etat = 'ok'; x.detail = 'Clé enregistrée.'; }
+        return { ok: true, message: 'Enregistré.', sources: clone(db.sources) };
+      }
+      return clone(db.sources);
+    }
+    if (path === '/api/carrieres' || path.startsWith('/api/carrieres/')) {
+      db.carrieres = db.carrieres || [];
+      if (method === 'POST') {
+        if (!/^https?:\/\//.test(body.lien || '')) throw new Error("Colle l'adresse complète de la page carrières.");
+        const e = { id: 'lever:' + slug(body.nom || 'entreprise'), nom: body.nom || 'Entreprise', outil: 'lever' };
+        db.carrieres.push(e); return { ok: true, entreprise: e, message: e.nom + ' suivie (Lever) : 3 offre(s) publiée(s).' };
+      }
+      if (method === 'DELETE') { const id = decodeURIComponent(path.split('/').pop()); db.carrieres = db.carrieres.filter((c) => c.id !== id); return { ok: true }; }
+      return clone(db.carrieres);
+    }
     if (path === '/api/modeles-cv') return db.modeles.map((m) => ({ id: m.id, nom: m.nom, choisi: m.choisi, apercu_url: null }));
     if (path === '/api/modele-cv') {
       db.modeles.forEach((m) => { m.choisi = m.id === body.id; });
@@ -584,6 +609,15 @@
       get: () => request('GET', '/api/profil'),
       brouillon: () => request('POST', '/api/profil/brouillon'),
       put: (profil) => request('PUT', '/api/profil', { profil }),
+    },
+    sources: {
+      liste: () => request('GET', '/api/sources'),
+      maj: (id, corps) => request('PUT', '/api/sources/' + enc(id), corps),
+    },
+    carrieres: {
+      liste: () => request('GET', '/api/carrieres'),
+      ajouter: (lien, nom) => request('POST', '/api/carrieres', { lien, nom }),
+      supprimer: (id) => request('DELETE', '/api/carrieres/' + enc(id)),
     },
     modelesCv: {
       liste: () => request('GET', '/api/modeles-cv'),

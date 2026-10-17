@@ -20,7 +20,7 @@ assistant-candidature/
 │   ├── modeles/          profil vierge copié au premier lancement
 │   ├── tests/            pytest, dont la règle n°1 (rien d'inventé)
 │   ├── donnees/          PRIVÉ, hors git : base des offres, paramètres, réglages, consommation
-│   ├── .env              PRIVÉ, hors git : clé La Bonne Alternance
+│   ├── .env              PRIVÉ, hors git : clés des sources (La Bonne Alternance, France Travail, Adzuna)
 │   ├── .venv/            environnement Python, créé par les lanceurs
 │   └── requirements.txt
 └── LISEZ-MOI.md
@@ -43,8 +43,9 @@ assistant-candidature/
    Chrome, Chromium, Edge ou Brave.
 3. Au premier lancement, un profil modèle est créé dans `mes_documents/.profil/profil.yaml` : elle y met ses informations
    (ville, formations, expériences, orientations et leurs mots-clés…). Tout le reste en découle.
-4. Pour la recherche, elle crée sa propre clé gratuite sur https://api.apprentissage.beta.gouv.fr et la colle
-   dans `code/.env`. Sans Claude Code installé, l'IA passe d'elle-même en mode copier-coller.
+4. Pour la recherche, elle crée ses propres clés gratuites et les colle dans Réglages > Configuration (« Sources
+   d'offres ») : elles sont vérifiées puis rangées dans `code/.env`. Sans Claude Code installé, l'IA passe d'elle-même
+   en mode copier-coller.
 
 ## Interface et API
 

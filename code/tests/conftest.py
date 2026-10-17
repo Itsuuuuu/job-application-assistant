@@ -26,7 +26,10 @@ def parametres_isoles(tmp_path, monkeypatch):
     monkeypatch.setattr("app.profil.MES_DOCUMENTS", tmp_path / "mes_documents")
     monkeypatch.setattr("app.sources.commun.CODE", tmp_path)  # jamais ta vraie clé La Bonne Alternance
     monkeypatch.setattr("app.configuration.FICHIER_ENV", tmp_path / ".env")
-    monkeypatch.delenv("LBA_API_KEY", raising=False)
+    monkeypatch.setattr("app.sources.carrieres.CHEMIN", tmp_path / "donnees" / "carrieres.yaml")
+    for cle in ("LBA_API_KEY", "FT_CLIENT_ID", "FT_CLIENT_SECRET", "ADZUNA_APP_ID", "ADZUNA_APP_KEY"):
+        monkeypatch.delenv(cle, raising=False)  # jamais tes vraies clés
+    monkeypatch.setattr("app.sources.la_bonne_boite._jeton", {})
     # Jamais de vrai appel à Claude pendant les tests (ce serait lent et ça consommerait ton abonnement) :
     # le mode automatique est coupé, et un appel oublié échoue tout de suite.
     monkeypatch.setattr("app.automatique.mode_automatique", lambda: False)

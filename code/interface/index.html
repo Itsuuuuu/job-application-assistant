@@ -1522,7 +1522,7 @@ input[type=range]{accent-color:var(--btn)}
           <sc-if value="{{notEcCat}}" hint-placeholder-val="{{ true }}"><div class="card catlist {{catD}}" style="padding:0 20px">
             <sc-for list="{{catOffres}}" as="o" hint-placeholder-count="2">
               <div class="crow">
-                <div class="ct opn" role="button" tabindex="0" onClick="{{o.open}}" onKeyDown="{{o.openKey}}" aria-label="Voir le détail de {{o.titre}}"><span class="t1">{{o.titre}}</span><span class="t2">{{o.entreprise}} · {{o.ville}} · {{o.distTxt}}</span><span class="t3">{{o.raison}}</span></div>
+                <div class="ct opn" role="button" tabindex="0" onClick="{{o.open}}" onKeyDown="{{o.openKey}}" aria-label="Voir le détail de {{o.titre}}"><span class="t1">{{o.titre}}</span><span class="t2">{{o.entreprise}} · {{o.ville}} · {{o.distTxt}}<sc-if value="{{o.viaLien}}" hint-placeholder-val="{{ false }}"> · via <a href="{{o.viaLien}}" target="_blank" rel="noopener">{{o.via}}</a></sc-if><sc-if value="{{o.viaTexte}}" hint-placeholder-val="{{ false }}"> · via {{o.via}}</sc-if></span><span class="t3">{{o.raison}}</span></div>
                 <span class="pill {{o.scoreCls}}">{{o.scoreTxt}} /20</span>
                 <div class="yn">
                   <button class="btn btn-rose" aria-label="Non, rejeter {{o.titre}}" onClick="{{o.non}}">Non</button>
@@ -1648,7 +1648,7 @@ input[type=range]{accent-color:var(--btn)}
               <span class="pill score {{cur.scoreCls}}">{{cur.scoreTxt}} /20</span>
             </div>
             <h2 class="bigtitle">{{cur.titre}}</h2>
-            <div class="meta"><span style="color:var(--ink);font-weight:600">{{cur.entreprise}}</span><span>{{cur.ville}} · {{cur.distTxt}}</span></div>
+            <div class="meta"><span style="color:var(--ink);font-weight:600">{{cur.entreprise}}</span><span>{{cur.ville}} · {{cur.distTxt}}<sc-if value="{{cur.viaLien}}" hint-placeholder-val="{{ false }}"> · via <a href="{{cur.viaLien}}" target="_blank" rel="noopener">{{cur.via}}</a></sc-if><sc-if value="{{cur.viaTexte}}" hint-placeholder-val="{{ false }}"> · via {{cur.via}}</sc-if></span></div>
             <div style="background:var(--field);border-radius:10px;padding:10px 14px;font-size:14px">{{cur.raison}}</div>
             <p class="clamp" style="margin:0">{{cur.resume}}</p>
             <div><a href="{{cur.lien}}" target="_blank" rel="noopener">Voir l'offre</a></div>
@@ -2054,6 +2054,47 @@ input[type=range]{accent-color:var(--btn)}
               <sc-if value="{{cfgCle.err}}" hint-placeholder-val="{{ false }}"><div class="sub" style="color:#B3261E">{{cfgCle.err}}</div></sc-if>
             </div>
           </sc-if>
+          <div class="cfghead" style="margin-top:14px">
+            <div class="cfgtitle" style="font-size:22px">Sources d'offres</div>
+            <div class="sub">Plus de sources, c'est plus d'offres à juger : le plafond par jour (Réglages > Général) reste en place.</div>
+          </div>
+          <div class="group">
+            <sc-for list="{{srcListe}}" as="x" hint-placeholder-count="4">
+              <div class="cfgrow" style="flex-wrap:wrap">
+                <span class="cfgdot {{x.cls}}" aria-label="{{x.etatTxt}}"></span>
+                <div class="cfgtx grow"><b>{{x.nom}}</b><span>{{x.description}}</span><span>{{x.detail}}</span></div>
+                <sc-if value="{{x.hasCles}}" hint-placeholder-val="{{ true }}"><button class="btn" onClick="{{x.ouvrir}}">{{x.btn}}</button></sc-if>
+                <button class="sw {{x.swCls}}" role="switch" aria-checked="{{x.actif}}" aria-label="Utiliser {{x.nom}}" onClick="{{x.basculer}}"></button>
+                <sc-if value="{{x.open}}" hint-placeholder-val="{{ false }}">
+                  <div class="stack" style="width:100%;gap:8px">
+                    <sc-for list="{{x.champs}}" as="k" hint-placeholder-count="2">
+                      <input class="field" type="text" autocomplete="off" placeholder="{{k.libelle}}" aria-label="{{k.libelle}}" value="{{k.val}}" onInput="{{k.set}}">
+                    </sc-for>
+                    <div class="row" style="gap:14px">
+                      <button class="btn btn-primary" onClick="{{x.enregistrer}}" disabled="{{x.busy}}">Vérifier et enregistrer</button>
+                      <sc-if value="{{x.inscription}}" hint-placeholder-val="{{ true }}"><a href="{{x.inscription}}" target="_blank" rel="noopener">Créer ma clé gratuite ↗</a></sc-if>
+                    </div>
+                    <sc-if value="{{x.msg}}" hint-placeholder-val="{{ false }}"><div class="sub" style="color:var(--ink)">{{x.msg}}</div></sc-if>
+                    <sc-if value="{{x.err}}" hint-placeholder-val="{{ false }}"><div class="sub" style="color:#B3261E">{{x.err}}</div></sc-if>
+                  </div>
+                </sc-if>
+              </div>
+            </sc-for>
+          </div>
+          <div class="card stack cfgcle">
+            <b>Pages carrières suivies</b>
+            <div class="sub">Colle l'adresse de la page carrières d'une entreprise : si elle utilise Greenhouse, Lever, Ashby, Recruitee ou Personio, ses offres seront relues à chaque recherche.</div>
+            <sc-for list="{{carrListe}}" as="c" hint-placeholder-count="2">
+              <div class="row" style="justify-content:space-between"><span><b>{{c.nom}}</b> <span class="sub">· {{c.outil}}</span></span><button class="linkbtn" onClick="{{c.retirer}}">Retirer</button></div>
+            </sc-for>
+            <div class="row" style="gap:10px;flex-wrap:nowrap">
+              <input class="field grow" type="url" placeholder="https://… (page carrières)" aria-label="Adresse de la page carrières" value="{{carr.lien}}" onInput="{{carr.setLien}}" onKeyDown="{{carr.key}}">
+              <input class="field" style="width:170px;flex:none" type="text" placeholder="Nom (facultatif)" aria-label="Nom de l'entreprise" value="{{carr.nom}}" onInput="{{carr.setNom}}" onKeyDown="{{carr.key}}">
+              <button class="btn btn-primary" style="flex:none" onClick="{{carr.ajouter}}" disabled="{{carr.busy}}">Ajouter</button>
+            </div>
+            <sc-if value="{{carr.msg}}" hint-placeholder-val="{{ false }}"><div class="sub" style="color:var(--ink)">{{carr.msg}}</div></sc-if>
+            <sc-if value="{{carr.err}}" hint-placeholder-val="{{ false }}"><div class="sub" style="color:#B3261E">{{carr.err}}</div></sc-if>
+          </div>
           <div class="row" style="gap:12px;margin-top:4px">
             <button class="btn" onClick="{{cfgDocs.open}}">Ouvrir mes documents</button>
             <sc-if value="{{cfgDocs.show}}" hint-placeholder-val="{{ false }}"><span class="cfgpath">{{cfgDocs.path}}</span></sc-if>
@@ -2220,7 +2261,7 @@ input[type=range]{accent-color:var(--btn)}
       <div class="obody">
         <div class="orow"><span class="pill {{offer.scoreCls}}">{{offer.scoreTxt}} /20</span><span class="pill p-grey">{{offer.contrat}}</span></div>
         <h2 class="otitle">{{offer.titre}}</h2>
-        <div class="osub">{{offer.entreprise}} · {{offer.ville}} · {{offer.distTxt}}</div>
+        <div class="osub">{{offer.entreprise}} · {{offer.ville}} · {{offer.distTxt}}<sc-if value="{{offer.viaLien}}" hint-placeholder-val="{{ false }}"> · via <a href="{{offer.viaLien}}" target="_blank" rel="noopener">{{offer.via}}</a></sc-if><sc-if value="{{offer.viaTexte}}" hint-placeholder-val="{{ false }}"> · via {{offer.via}}</sc-if></div>
         <div class="osec"><div class="ocap">Pourquoi cette note</div><p>{{offer.raison}}</p></div>
         <sc-if value="{{offer.resume}}" hint-placeholder-val="{{ true }}"><div class="osec"><div class="ocap">Extrait de l'offre</div><p>{{offer.resume}}</p></div></sc-if>
         <sc-if value="{{offer.lien}}" hint-placeholder-val="{{ true }}"><a class="linkbtn olink" href="{{offer.lien}}" target="_blank" rel="noopener">Voir l'offre d'origine ↗</a></sc-if>
@@ -2253,7 +2294,7 @@ class Component extends DCLogic {
     toast: '', busy: false, menuOpen: false, offerSel: null, suivi: [], suiviFiltre: 'tous', histFiltre: 'tous', suiviAdd: false, sv: { entreprise: '', poste: '', date: '', contrat: 'alternance' },
     dispoOpen: false, dMode: 'depuis', dYear: new Date().getFullYear() + 1, dStart: null, dEnd: null, dTarget: 'start',
     cat: 'vrai', domOpen: false, domCustom: '', docs: [], docCat: 'cv', dragOver: false,
-    ia: { fournisseur: 'claude_code', modele: '', url_base: '', mode: 'api', cle_definie: false }, iaKey: '', iaTest: '', redige: false, usage: null, usageBusy: false, config: null, cfgCle: { open: false, val: '', msg: '', err: '', busy: false }, cfgDocs: false, pf: null, pfSaved: null, pfManques: [], pfDraft: false, pfBusy: false, pfConsigne: '', pfOpen: {}, modeles: [], envoiIgnore: {}
+    ia: { fournisseur: 'claude_code', modele: '', url_base: '', mode: 'api', cle_definie: false }, iaKey: '', iaTest: '', redige: false, usage: null, usageBusy: false, config: null, sources: [], carrieres: [], srcEdit: {}, carr: { lien: '', nom: '', busy: false, msg: '', err: '' }, cfgCle: { open: false, val: '', msg: '', err: '', busy: false }, cfgDocs: false, pf: null, pfSaved: null, pfManques: [], pfDraft: false, pfBusy: false, pfConsigne: '', pfOpen: {}, modeles: [], envoiIgnore: {}
   };
 
   componentDidMount() {
@@ -2310,6 +2351,43 @@ class Component extends DCLogic {
     } catch (e) {
       this.setState({ cfgCle: Object.assign({}, this.state.cfgCle, { busy: false, err: (e && e.message) || 'Clé refusée.' }) });
     }
+  }
+  viaDe(o) {
+    const via = o.source_libelle || '';
+    return { via, viaLien: o.source_lien || '', viaTexte: !!via && !o.source_lien };
+  }
+  async loadSources() {
+    const r = await this.safe(() => Promise.all([API.sources.liste(), API.carrieres.liste()]));
+    if (r) this.setState({ sources: r[0], carrieres: r[1] });
+  }
+  async basculerSource(x) {
+    const r = await this.safe(() => API.sources.maj(x.id, { actif: !x.actif }));
+    if (r) { this.setState({ sources: r.sources }); this.say(x.actif ? x.nom + ' coupée' : x.nom + ' activée'); }
+  }
+  async saveSourceCles(x) {
+    const ed = Object.assign({ vals: {} }, (this.state.srcEdit || {})[x.id]);
+    const maj = (patch) => this.setState({ srcEdit: Object.assign({}, this.state.srcEdit, { [x.id]: Object.assign({}, ed, patch) }) });
+    maj({ busy: true, msg: '', err: '' });
+    try {
+      const r = await API.sources.maj(x.id, { cles: ed.vals });
+      this.setState({ sources: r.sources });
+      maj({ busy: false, vals: {}, msg: r.message || 'Enregistré.', err: '' });
+      this.loadConfig();
+    } catch (e) { maj({ busy: false, err: (e && e.message) || 'Clé refusée.' }); }
+  }
+  async ajouterCarriere() {
+    const c = this.state.carr;
+    if (c.busy || !c.lien.trim()) return;
+    this.setState({ carr: Object.assign({}, c, { busy: true, msg: '', err: '' }) });
+    try {
+      const r = await API.carrieres.ajouter(c.lien.trim(), c.nom.trim());
+      this.setState({ carr: { lien: '', nom: '', busy: false, msg: r.message || 'Ajoutée.', err: '' } });
+      this.loadSources();
+    } catch (e) { this.setState({ carr: Object.assign({}, this.state.carr, { busy: false, err: (e && e.message) || 'Page non reconnue.' }) }); }
+  }
+  async retirerCarriere(id) {
+    const r = await this.safe(() => API.carrieres.supprimer(id));
+    if (r) { this.say('Page carrières retirée'); this.loadSources(); }
   }
   async loadProfil() {
     const r = await this.safe(() => API.profil.get());
@@ -2382,6 +2460,29 @@ class Component extends DCLogic {
       cfgPret: !!c.pret, cfgTitre: c.pret ? 'Tout est prêt' : 'Encore ' + nRest + (nRest > 1 ? ' étapes' : ' étape'),
       cfgEtapes,
       cfgCle: { open: cc.open, val: cc.val, msg: cc.msg, err: cc.err, busy: cc.busy, set: (e) => this.setState({ cfgCle: Object.assign({}, this.state.cfgCle, { val: e.target.value, msg: '', err: '' }) }), key: (e) => { if (e.key === 'Enter') { e.preventDefault(); this.saveCle(); } }, save: () => this.saveCle() },
+      srcListe: (s.sources || []).map((x) => {
+        const ed = Object.assign({ vals: {} }, (s.srcEdit || {})[x.id]);
+        const setEd = (patch) => this.setState({ srcEdit: Object.assign({}, this.state.srcEdit, { [x.id]: Object.assign({ vals: {} }, (this.state.srcEdit || {})[x.id], patch) }) });
+        const etat = x.actif ? x.etat : 'facultatif';
+        return {
+          nom: x.nom, description: x.description, detail: x.actif ? x.detail : 'Coupée : elle ne sera pas interrogée.',
+          cls: etat === 'ok' ? 'ok' : (etat === 'a_faire' ? 'a_faire' : 'attention'), etatTxt: etat,
+          actif: !!x.actif, swCls: x.actif ? 'on' : '', basculer: () => this.basculerSource(x),
+          hasCles: (x.cles || []).length > 0, btn: x.configuree ? 'Changer ma clé' : 'Obtenir ma clé',
+          ouvrir: () => { if (!x.configuree && x.inscription) window.open(x.inscription, '_blank', 'noopener'); setEd({ open: !ed.open }); },
+          open: !!ed.open, inscription: x.inscription || '', busy: !!ed.busy, msg: ed.msg || '', err: ed.err || '',
+          champs: (x.cles || []).map((k) => ({ libelle: k.libelle, val: ed.vals[k.nom] || '',
+            set: (e) => setEd({ vals: Object.assign({}, ((this.state.srcEdit || {})[x.id] || {}).vals, { [k.nom]: e.target.value }), msg: '', err: '' }) })),
+          enregistrer: () => this.saveSourceCles(x)
+        };
+      }),
+      carrListe: (s.carrieres || []).map((c) => ({ nom: c.nom, outil: ({ greenhouse: 'Greenhouse', lever: 'Lever', ashby: 'Ashby', recruitee: 'Recruitee', personio: 'Personio' })[c.outil] || c.outil, retirer: () => this.retirerCarriere(c.id) })),
+      carr: Object.assign({}, s.carr, {
+        setLien: (e) => this.setState({ carr: Object.assign({}, this.state.carr, { lien: e.target.value, msg: '', err: '' }) }),
+        setNom: (e) => this.setState({ carr: Object.assign({}, this.state.carr, { nom: e.target.value }) }),
+        key: (e) => { if (e.key === 'Enter') { e.preventDefault(); this.ajouterCarriere(); } },
+        ajouter: () => this.ajouterCarriere()
+      }),
       cfgDocs: { show: s.cfgDocs, path: c.dossier_documents || '', open: () => { if (c.dossier_documents) this.copy(c.dossier_documents, 'Chemin copié'); this.setState({ cfgDocs: true }); } },
       pf: pfv,
       modeles: (s.modeles || []).map((m) => ({ nom: m.nom, choisi: !!m.choisi, libre: !m.choisi, cls: m.choisi ? 'on' : '', apercu: m.apercu_url || '', hasApercu: !!m.apercu_url, noApercu: !m.apercu_url, choisir: () => this.choisirModele(m.id) })),
@@ -2622,7 +2723,7 @@ class Component extends DCLogic {
     if (s === 'documents') this.loadDocs();
     if (s === 'suivi' || s === 'historique') this.loadSuivi();
     if (s === 'offres') this.loadEcartees();
-    if (s === 'configuration') this.loadConfig();
+    if (s === 'configuration') { this.loadConfig(); this.loadSources(); }
     if (s === 'profil') this.loadProfil();
     if (s === 'modeles') this.loadModeles(0);
   }
@@ -2812,6 +2913,7 @@ class Component extends DCLogic {
       distTxt: (o.distance_km != null ? String(o.distance_km).replace('.', ',') : '?') + ' km',
       scoreTxt: String(o.score).replace('.', ','),
       scoreCls: o.score >= 14 ? 'p-gold' : (o.score >= 10 ? 'p-silver' : 'p-bronze'),
+      ...this.viaDe(o),
       non: () => this.quick(o.id, 'rejeter'), oui: () => this.quick(o.id, 'garder'),
       open: (e) => this.openOffer(o.id, e),
       openKey: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.openOffer(o.id, e); } }
@@ -2823,6 +2925,7 @@ class Component extends DCLogic {
       distTxt: (so.distance_km != null ? String(so.distance_km).replace('.', ',') : '?') + ' km',
       scoreTxt: String(so.score).replace('.', ','),
       scoreCls: so.score >= 14 ? 'p-gold' : (so.score >= 10 ? 'p-silver' : 'p-bronze'),
+      ...this.viaDe(so),
       non: () => { this.setState({ offerSel: null }); this.quick(so.id, 'rejeter'); },
       oui: () => { this.setState({ offerSel: null }); this.quick(so.id, 'garder'); }
     }) : {};
@@ -3030,6 +3133,7 @@ class Component extends DCLogic {
       scoreTxt: String(c0.score).replace('.', ','),
       scoreCls: c0.score >= 14 ? 'p-green' : (c0.score >= 10 ? 'p-peach' : 'p-rose'),
       contrat: c0.contrat ? c0.contrat.charAt(0).toUpperCase() + c0.contrat.slice(1) : '',
+      ...this.viaDe(c0),
       taille: c0.taille || '—'
     }) : {};
     const triModes = [['offres', 'Offres'], ['entreprises', 'Candidatures spontanées']].map(([k, label]) => ({

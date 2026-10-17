@@ -17,6 +17,20 @@ Double-clique sur le fichier de ton système, dans le dossier **lancer** :
 La première fois, il installe tout seul ce qu'il faut (environ une minute), puis l'assistant s'ouvre dans ton
 navigateur. Ensuite, l'écran **Réglages** te guide pour le reste (ton profil, ta clé de recherche, ton IA).
 
+## D'où viennent les offres
+
+Dans **Réglages > Configuration**, partie « Sources d'offres » : chaque source a son interrupteur et, si besoin,
+un bouton « Obtenir ma clé » (toutes sont gratuites).
+
+| Source | Ce qu'elle apporte |
+|---|---|
+| La Bonne Alternance | Offres d'alternance et entreprises qui prennent des alternants |
+| La Bonne Boîte (France Travail) | Entreprises qui devraient recruter (stage, CDI), pour des candidatures spontanées |
+| Adzuna | Offres de stage, d'alternance et de CDI reprises de nombreux sites |
+| Pages carrières | Les offres des entreprises que tu choisis (colle l'adresse de leur page carrières) |
+
+LinkedIn, Indeed ou Welcome to the Jungle n'ont pas d'accès autorisé : ajoute ces offres à la main (lien ou fichier).
+
 ## Les dossiers
 
 | Dossier | Ce qu'il contient |

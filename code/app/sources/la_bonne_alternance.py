@@ -13,10 +13,31 @@ from datetime import date, datetime
 import requests
 
 from app.offres import Entreprise, Offre, nettoyer
-from app.sources.commun import ErreurSource, cle_api
+from app.sources.commun import ErreurSource, cle_api, cle_facultative
 
 URL = "https://api.apprentissage.beta.gouv.fr/api/job/v1/search"
 NOM = "la_bonne_alternance"
+LIBELLE = "La Bonne Alternance"
+DESCRIPTION = "Offres d'alternance et entreprises qui recrutent des alternants (candidatures spontanées)."
+CONTRATS = {"alternance"}
+CLES = {"LBA_API_KEY": "Clé d'API"}
+INSCRIPTION = "https://api.apprentissage.beta.gouv.fr/fr/compte/profil"
+ESSENTIELLE = True  # sans elle, la recherche le signale à chaque fois
+URL_TEST = "https://api.apprentissage.beta.gouv.fr/api/geographie/v1/departement"  # lecture seule
+
+
+def configuree() -> bool:
+    return cle_facultative("LBA_API_KEY") is not None
+
+
+def tester(cles: dict) -> tuple[bool, str]:
+    try:
+        reponse = requests.get(URL_TEST, headers={"Authorization": f"Bearer {cles['LBA_API_KEY']}"}, timeout=20)
+    except requests.RequestException as e:
+        return False, f"Site injoignable : {e}"
+    if reponse.status_code in (401, 403):
+        return False, "Clé refusée : vérifie que tu l'as copiée en entier."
+    return reponse.ok, "Clé valide." if reponse.ok else f"Réponse inattendue du site ({reponse.status_code})."
 
 
 def _date(valeur: str | None) -> date | None:

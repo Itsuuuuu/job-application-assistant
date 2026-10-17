@@ -45,7 +45,8 @@ def test_liste_des_etapes(client, profil_modifiable):
 def test_cle_testee_puis_enregistree(client, tmp_path, monkeypatch):
     from app import configuration
 
-    monkeypatch.setattr(configuration, "tester_cle_lba", lambda cle: (cle.startswith("bonne"), "Clé refusée : vérifie."))
+    monkeypatch.setattr("app.sources.la_bonne_alternance.tester",
+                        lambda cles: (cles["LBA_API_KEY"].startswith("bonne"), "Clé refusée : vérifie."))
     assert "en entier" in _ok(client.put("/api/configuration/cle-lba", json={"cle": "court"}), 400)["erreur"]
     assert "refusée" in _ok(client.put("/api/configuration/cle-lba", json={"cle": "mauvaise" + "x" * 30}), 400)["erreur"]
     _ok(client.put("/api/configuration/cle-lba", json={"cle": " bonne" + "x" * 30 + "\n"}))
