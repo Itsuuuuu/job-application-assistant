@@ -104,6 +104,17 @@ def extraits_profil(profil: Profil, angles: list[str], disponibilite: str = "") 
     }
 
 
+def deviner_contrat(texte_offre: str, poste: str = "") -> str:
+    """alternance / stage / cdi d'après l'intitulé puis le texte de l'offre (0 token). Par défaut : alternance."""
+    for texte in (poste, texte_offre):
+        bas = texte.lower()
+        for contrat, mots in (("alternance", ("alternance", "apprentissage", "alternant")), ("stage", ("stage", "stagiaire")),
+                              ("cdi", ("cdi",))):
+            if any(_compter(m, bas) for m in mots):
+                return contrat
+    return "alternance"
+
+
 def _ecrire_yaml(chemin: Path, donnees) -> None:
     chemin.write_text(yaml.safe_dump(donnees, allow_unicode=True, sort_keys=False, width=120), encoding="utf-8")
 
@@ -125,7 +136,7 @@ def preparer_dossier(texte_offre: str, entreprise: str, poste: str, lien: str = 
     dossier.mkdir(parents=True)
     (dossier / "offre.txt").write_text(texte_offre.strip() + "\n", encoding="utf-8")
     infos = {"entreprise": entreprise, "poste": poste, "lien": lien.strip(), "disponibilite": disponibilite,
-             "date": date.today().isoformat()}
+             "contrat": deviner_contrat(texte_offre, poste), "date": date.today().isoformat()}
     _ecrire_yaml(dossier / "infos.yaml", infos)
     _ecrire_yaml(dossier / "extraits_profil.yaml", extraits_profil(profil, detecter_angles(texte_offre), disponibilite))
     return dossier
@@ -324,8 +335,9 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
 
     cv = construire_cv(profil, contenu, infos["poste"])  # valide les identifiants même sans PDF demandé
     fichiers = []
+    avertissements_cv = []
     if "cv" in elements:
-        rendre_cv_humain(cv, dossier / "cv.pdf")
+        avertissements_cv = _rendre_cv(profil, contenu, infos, cv, dossier)
         fichiers.append(dossier / "cv.pdf")
     if "cvats" in elements:
         rendre_cv_ats(cv, dossier / "cv_ats.pdf")
@@ -345,7 +357,7 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
     fichiers.append(dossier / "fiche.md")
 
     avertissements = [f"Écart : {e}" for e in ecarts]
-    avertissements += cv.avertissements
+    avertissements += cv.avertissements + avertissements_cv
     if lettre.exists():
         avertissements += verifier_lettre(lettre.read_text(encoding="utf-8"), profil)
 
@@ -367,6 +379,18 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
         Memoire().noter("dossiers_generes", 1)
     _ecrire_yaml(dossier / "infos.yaml", infos)
     return Resultat(fichiers=fichiers, avertissements=avertissements)
+
+
+def _rendre_cv(profil: Profil, contenu: Contenu, infos: dict, cv, dossier: Path) -> list[str]:
+    """CV mis en forme : reproduction du CV modèle (app/cv_modele.py) avec Chrome ; sinon l'ancien rendu, signalé."""
+    from app.cv_modele import chrome_disponible, rendre_cv_modele
+
+    if not chrome_disponible():
+        rendre_cv_humain(cv, dossier / "cv.pdf")
+        return ["Google Chrome introuvable : CV mis en forme simplifié, pas celui du modèle."]
+    extraits = yaml.safe_load((dossier / "extraits_profil.yaml").read_text(encoding="utf-8")) or {}
+    angle = (extraits.get("angles") or ["reseaux_cyber"])[0]
+    return rendre_cv_modele(profil, contenu, infos, dossier / "cv.pdf", angle=angle)
 
 
 def _marquer_modifie(dossier: Path) -> None:

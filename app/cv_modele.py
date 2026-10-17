@@ -1,0 +1,231 @@
+"""CV mis en forme : reproduction du CV modèle (Canva, CV_alterance_THALES), rendu en PDF par Google Chrome.
+
+Règle d'or (Consigne_generation_CV.md) : le modèle ne change pas. Seuls changent
+1. les couleurs (trois variables, aux couleurs de l'entreprise visée),
+2. certains textes : titre visé, rythme, paragraphe de profil, compétences et projets choisis pour l'offre.
+Règle n°1 : chaque texte vient du profil, de l'offre (entreprise, poste) ou de la recherche (disponibilité).
+Le paragraphe de profil est assemblé par le code, pas écrit par Claude.
+La version ATS (cv_ats.pdf) ne change pas : voir app/cv.py.
+"""
+
+import colorsys
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+from jinja2 import Environment, FileSystemLoader, select_autoescape
+from pypdf import PdfReader
+
+from app.cv import LIBELLES_COMPETENCES, MA_PART, Contenu
+from app.profil import Profil
+
+GABARIT = Path(__file__).parent / "gabarit_cv"
+CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+
+# Couleurs relevées sur le modèle (Thales) : utilisées quand on ne connaît pas la couleur de l'entreprise.
+COULEURS_MODELE = {"bandeau": "#0A1E46", "accent": "#35D0EA", "frise": "#00B7D4", "fond_gauche": "#EDF5F9"}
+
+TITRES_COMPETENCES = LIBELLES_COMPETENCES | {"developpement": "Développement / Scripting"}
+# Ce qui attire le candidat, selon l'angle de l'offre (angles du profil : recherche.angles).
+INTERETS = {"reseaux_cyber": "la cybersécurité", "fullstack": "le développement full stack",
+            "dev_ia": "le développement Python et l'IA"}
+PERMIS = "Permis et véhiculé"
+
+ICONES = {  # SVG simples, colorés par le CSS (blanc sur pastille, ou couleur du bandeau)
+    "telephone": '<svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 006.6 6.6l2.2-2.2a1 1 0 011-.25 11.4 11.4 0 003.6.57 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.45.57 3.57a1 1 0 01-.25 1z"/></svg>',
+    "mail": '<svg viewBox="0 0 24 24"><path d="M2 5.5A1.5 1.5 0 013.5 4h17A1.5 1.5 0 0122 5.5v13a1.5 1.5 0 01-1.5 1.5h-17A1.5 1.5 0 012 18.5zm2 .9v.2l8 5.3 8-5.3v-.2zm16 2.6l-8 5.2-8-5.2V18h16z"/></svg>',
+    "linkedin": '<svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zm4.2 7.4V17h2.1v-6.6zm1-3.3a1.2 1.2 0 100 2.4 1.2 1.2 0 000-2.4zm3.2 3.3V17h2.1v-3.4c0-.9.2-1.8 1.3-1.8s1.1 1 1.1 1.9V17H18v-3.8c0-1.9-.4-3-2.5-3-1 0-1.7.5-2 1v-.8z"/></svg>',
+    "github": '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 00-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.4-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.6.3-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5a3.9 3.9 0 011-2.7 3.6 3.6 0 01.1-2.7s.8-.3 2.8 1a9.6 9.6 0 015 0c1.9-1.3 2.8-1 2.8-1 .4 1 .2 2 .1 2.7a3.9 3.9 0 011 2.7c0 3.9-2.3 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0012 2z"/></svg>',
+    "voiture": '<svg viewBox="0 0 24 24"><path d="M5.5 5.5A2 2 0 017.4 4h9.2a2 2 0 011.9 1.5L20 10h.5a1.5 1.5 0 011.5 1.5V17a1 1 0 01-1 1h-1v1.5a1.5 1.5 0 01-3 0V18H7v1.5a1.5 1.5 0 01-3 0V18H3a1 1 0 01-1-1v-5.5A1.5 1.5 0 013.5 10H4zM7.5 6l-1.2 4h11.4l-1.2-4zM6 12.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zm12 0a1.5 1.5 0 100 3 1.5 1.5 0 000-3z"/></svg>',
+    "lieu": '<svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 00-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 00-7-7zm0 9.5A2.5 2.5 0 1112 6.5a2.5 2.5 0 010 5z"/></svg>',
+    "profil": '<svg viewBox="0 0 24 24"><path d="M12 12a5 5 0 100-10 5 5 0 000 10zm0 2c-4.4 0-8 2.2-8 5v3h16v-3c0-2.8-3.6-5-8-5z"/></svg>',
+    "diplome": '<svg viewBox="0 0 24 24"><path d="M12 3L1 9l11 6 9-4.9V17h2V9zM5 13.2v4L12 21l7-3.8v-4L12 17z"/></svg>',
+    "mallette": '<svg viewBox="0 0 24 24"><path d="M9 3h6a2 2 0 012 2v1h3a2 2 0 012 2v11a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2h3V5a2 2 0 012-2zm0 3h6V5H9zm-5 6v7h16v-7h-6v2h-4v-2z"/></svg>',
+}
+
+
+# --- Couleurs -----------------------------------------------------------------------------
+
+def _rvb(hexa: str) -> tuple[float, float, float]:
+    hexa = hexa.lstrip("#")
+    return tuple(int(hexa[i:i + 2], 16) / 255 for i in (0, 2, 4))
+
+
+def _hexa(rvb) -> str:
+    return "#" + "".join(f"{round(max(0, min(1, c)) * 255):02X}" for c in rvb)
+
+
+def luminance(hexa: str) -> float:
+    lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in _rvb(hexa)]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def contraste(a: str, b: str) -> float:
+    la, lb = sorted((luminance(a), luminance(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+def couleurs_entreprise(marque: str | None) -> dict:
+    """Les trois variables (+ la frise) à partir de la couleur principale de l'entreprise. Sans couleur : celles du modèle."""
+    if not marque:
+        return dict(COULEURS_MODELE)
+    h, l, s = colorsys.rgb_to_hls(*_rvb(marque))
+    bandeau = _hexa(colorsys.hls_to_rgb(h, min(l, 0.2), s))  # assombrie comme #0A1E46
+    while contraste(bandeau, "#FFFFFF") < 4.5:  # texte blanc lisible
+        l = min(l, 0.2) - 0.02
+        bandeau = _hexa(colorsys.hls_to_rgb(h, l, s))
+    l_accent = 0.58
+    accent = _hexa(colorsys.hls_to_rgb(h, l_accent, max(s, 0.75)))
+    while contraste(accent, bandeau) < 3 and l_accent < 0.9:  # vive et lisible sur le bandeau
+        l_accent += 0.03
+        accent = _hexa(colorsys.hls_to_rgb(h, l_accent, max(s, 0.75)))
+    frise = _hexa(colorsys.hls_to_rgb(h, l_accent - 0.1, max(s, 0.75)))
+    fond = _hexa(tuple(0.07 * c + 0.93 for c in _rvb(bandeau)))  # bandeau mélangé à 7 % dans du blanc
+    return {"bandeau": bandeau, "accent": accent, "frise": frise, "fond_gauche": fond}
+
+
+# --- Textes -----------------------------------------------------------------------------
+
+def _tiret(texte: str) -> str:
+    return texte.replace(" - ", " – ")
+
+
+def _formation(f) -> dict:
+    cv = (f.model_extra or {}).get("cv")
+    if cv:
+        return {"gras": cv["gras"], "texte": _tiret(cv["texte"])}
+    return {"gras": f.ecole, "texte": _tiret(f"{f.diplome} ({f.periode})")}
+
+
+def _experience(e) -> dict:
+    gras = (e.model_extra or {}).get("cv_gras") or e.titre.split(" - ")[0]
+    reste = e.titre[len(gras):] if e.titre.startswith(gras) else " – " + e.titre
+    return {"gras": gras, "reste": _tiret(f"{reste} ({e.periode})")}
+
+
+def _paire(qualites: list[str]) -> list[str]:
+    """« Autonomie, travail d'équipe » : la seconde qualité de la ligne commence par une minuscule, comme le modèle."""
+    return qualites[:1] + [q[0].lower() + q[1:] if q[1:2].islower() else q for q in qualites[1:]]
+
+
+def _hobby(texte: str) -> dict:
+    titre, _, details = texte.partition(" : ")
+    return {"titre": titre, "details": [d.strip() for d in details.split(", ") if d.strip()]}
+
+
+def titre_vise(infos: dict) -> str:
+    if infos.get("type") == "candidature_spontanee":
+        return "Candidature spontanée en alternance"
+    contrat = infos.get("contrat", "alternance")
+    poste = infos["poste"]
+    if poste.lower().startswith(contrat + " "):  # « Stage développeur » -> « Recherche stage — Développeur »
+        poste = poste[len(contrat) + 1:]
+        poste = poste[:1].upper() + poste[1:]
+    titre = f"Recherche {'CDI' if contrat == 'cdi' else contrat} — {poste}"
+    if contrat == "stage" and infos.get("disponibilite"):
+        titre += f" ({infos['disponibilite']})"
+    return titre
+
+
+def paragraphe_profil(profil: Profil, infos: dict, angle: str) -> str:
+    """Assemblé par le code : phrase du profil + intérêt selon l'angle + entreprise et disponibilité."""
+    debut = (profil.formation[0].model_extra or {}).get("cv_profil") or \
+        f"Étudiant à {profil.formation[0].ecole}, je prépare : {profil.formation[0].diplome}"
+    phrases = [f"{debut}, avec une forte appétence pour {INTERETS.get(angle, INTERETS['reseaux_cyber'])}."]
+    contrat = "alternance" if infos.get("type") == "candidature_spontanee" else infos.get("contrat", "alternance")
+    recherche = f"Activement à la recherche d'{'un' if contrat in ('stage', 'cdi') else 'une'} {contrat.upper() if contrat == 'cdi' else contrat}"
+    if infos.get("entreprise") and infos["entreprise"] != "À identifier":
+        recherche += f" chez {infos['entreprise']}"
+    if infos.get("disponibilite"):
+        recherche += f", disponible {infos['disponibilite']}"
+    return " ".join(phrases + [recherche + "."])
+
+
+def donnees_cv(profil: Profil, contenu: Contenu, infos: dict, angle: str = "reseaux_cyber",
+               max_projets: int = 3, max_puces: int = 4, max_categories: int = 4) -> dict:
+    """Tout ce que le gabarit affiche. Les réglages max_* servent à tenir sur une page sans réduire les polices."""
+    ident = profil.identite
+    prenom, _, nom = ident.nom.partition(" ")
+    contact = [{"icone": "telephone", "texte": ident.telephone, "lien": ""},
+               {"icone": "mail", "texte": ident.email, "lien": ""}]
+    if ident.linkedin:
+        contact.append({"icone": "linkedin", "texte": ident.nom.lower(), "lien": ident.linkedin})
+    if ident.github:
+        contact.append({"icone": "github", "texte": ident.github.rstrip("/").rsplit("/", 1)[-1].lower(),
+                        "lien": ident.github})
+    if ident.permis_vehicule:
+        contact.append({"icone": "voiture", "texte": PERMIS, "lien": ""})
+    contact.append({"icone": "lieu", "texte": ident.ville, "lien": ""})
+
+    experiences = {e.id: e for e in profil.experiences}
+    ordre = [i for i in contenu.experiences if i in experiences] or [e.id for e in profil.experiences]
+    ordre += [e.id for e in profil.experiences if e.id not in ordre]  # le modèle les liste toutes
+    categories = [c for c in contenu.competences if c in profil.competences and profil.competences[c]][:max_categories]
+    projets = {p.id: p for p in profil.projets}
+
+    liste_projets = []
+    for i in contenu.projets[:max_projets]:
+        p = projets[i]
+        puces = ([f"{MA_PART} {p.ma_part}"] if p.travail_en_equipe and p.ma_part else []) + p.faits[1:]
+        liste_projets.append({"nom": p.nom, "sous_titre": p.faits[0] if p.faits else "", "puces": puces[:max_puces]})
+
+    contrat = infos.get("contrat", "alternance")
+    return {
+        "prenom": prenom, "nom": nom, "titre": titre_vise(infos),
+        "rythme": profil.recherche.rythme_alternance if contrat == "alternance" or infos.get("type") == "candidature_spontanee" else "",
+        "contact": contact,
+        "formation": [_formation(f) for f in profil.formation],
+        # Deux qualités par ligne, comme le modèle (« Autonomie, travail d'équipe »)
+        "softskills": [", ".join(_paire(profil.softskills[i:i + 2])) for i in range(0, len(profil.softskills), 2)],
+        "experiences": [_experience(experiences[i]) for i in ordre if experiences[i].dans_cv],
+        "hobbies": [_hobby(h) for h in profil.hobbies],
+        "profil": paragraphe_profil(profil, infos, angle),
+        "competences": [{"titre": TITRES_COMPETENCES.get(c, c), "elements": profil.competences[c]} for c in categories],
+        "projets": liste_projets,
+        "couleurs": couleurs_entreprise(contenu.couleur_marque),
+    }
+
+
+# --- Rendu PDF ------------------------------------------------------------------------------
+
+def chrome_disponible() -> bool:
+    return CHROME.exists() or bool(shutil.which("google-chrome") or shutil.which("chromium"))
+
+
+def _chrome() -> str:
+    return str(CHROME) if CHROME.exists() else (shutil.which("google-chrome") or shutil.which("chromium") or "")
+
+
+def html_cv(donnees: dict) -> str:
+    env = Environment(loader=FileSystemLoader(GABARIT), autoescape=select_autoescape(["html"]))
+    return env.get_template("cv.html").render(**donnees, icones=ICONES, polices=(GABARIT / "polices").as_uri())
+
+
+def imprimer(html: str, chemin: Path) -> int:
+    """HTML -> PDF avec Chrome sans interface. Renvoie le nombre de pages."""
+    with tempfile.TemporaryDirectory() as tmp:
+        page = Path(tmp) / "cv.html"
+        page.write_text(html, encoding="utf-8")
+        resultat = subprocess.run(
+            [_chrome(), "--headless=new", "--disable-gpu", "--no-pdf-header-footer", f"--user-data-dir={tmp}/profil",
+             "--virtual-time-budget=5000", f"--print-to-pdf={chemin}", page.as_uri()],
+            capture_output=True, text=True, timeout=120,
+        )
+    if resultat.returncode != 0 or not Path(chemin).exists():
+        raise RuntimeError(f"Chrome n'a pas pu créer le PDF : {resultat.stderr.strip()[:300]}")
+    return len(PdfReader(chemin).pages)
+
+
+# Pour tenir sur une page : on raccourcit le contenu, jamais les polices (consigne).
+REDUCTIONS = [{}, {"max_puces": 3}, {"max_puces": 2}, {"max_puces": 2, "max_projets": 2},
+              {"max_puces": 2, "max_projets": 2, "max_categories": 3}, {"max_puces": 1, "max_projets": 2, "max_categories": 3}]
+
+
+def rendre_cv_modele(profil: Profil, contenu: Contenu, infos: dict, chemin: Path, angle: str = "reseaux_cyber") -> list[str]:
+    """Crée cv.pdf sur une seule page. Renvoie les avertissements (contenu raccourci…)."""
+    for n, reduction in enumerate(REDUCTIONS):
+        donnees = donnees_cv(profil, contenu, infos, angle, **reduction)
+        if imprimer(html_cv(donnees), chemin) == 1:
+            return [f"CV raccourci pour tenir sur une page ({', '.join(f'{k}={v}' for k, v in reduction.items())})."] if n else []
+    return ["Le CV dépasse une page même raccourci : à relire."]

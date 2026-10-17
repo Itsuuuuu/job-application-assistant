@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
@@ -75,6 +75,8 @@ class Contenu(BaseModel):
     lettre: str
     fiche: Fiche | None = None  # None : contenu.yaml d'avant l'étape 3
     mail: Mail | None = None
+    # Couleur principale de la marque de l'entreprise (#RRGGBB), seulement si Claude la connaît avec certitude.
+    couleur_marque: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
 
 
 @dataclass

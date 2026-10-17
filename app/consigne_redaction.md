@@ -44,3 +44,7 @@ Règles :
     trouvés dans `offre.txt`. Si tu ne les trouves pas, écris « À identifier ».
 13. Signe la lettre et le mail avec `candidat.nom`, seul sur la dernière ligne. La ville du candidat est
     `candidat.ville` : n'en invente pas d'autre.
+14. Facultatif : `couleur_marque: "#RRGGBB"`, la couleur principale de la marque de l'entreprise, seulement si tu
+    la connais avec certitude (sinon n'écris pas ce champ : les couleurs du modèle sont utilisées).
+15. Pour le CV mis en forme : mets en premier les 4 catégories de `competences` les plus utiles et les 3 projets
+    les plus utiles (le modèle n'en affiche pas plus).

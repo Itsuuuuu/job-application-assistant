@@ -77,6 +77,8 @@ def test_pdf_sans_marqueur_ni_image(dossier_pret, profil):
     for nom in ("cv.pdf", "cv_ats.pdf"):
         lecteur = PdfReader(dossier_pret / nom)
         texte = "".join(page.extract_text() for page in lecteur.pages)
-        assert "Camille Test" in texte and "Mission visible A" in texte
+        # CV mis en forme : comme le modèle, expériences en titres seuls ; la version ATS garde les missions
+        attendu = "CAMILLE TEST" if nom == "cv.pdf" else "Mission visible A"
+        assert attendu in (texte.upper() if nom == "cv.pdf" else texte)
         assert not [m for m in MARQUEURS if m in texte]
         assert all(len(page.images) == 0 for page in lecteur.pages)
