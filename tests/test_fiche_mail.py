@@ -108,7 +108,7 @@ def test_ancien_contenu_sans_fiche_ni_mail_accepte(tmp_path, profil, contenu):
     assert sum("demande à Claude de la compléter" in a for a in resultat.avertissements) == 2
 
 
-@pytest.mark.parametrize("fichier", sorted((Path(__file__).parent.parent / "app").glob("*.py")))
+@pytest.mark.parametrize("fichier", sorted((Path(__file__).parent.parent / "code" / "app").glob("*.py")))
 def test_regle2_aucun_module_d_envoi(fichier):
     """Règle n°2 : rien ne part sans ton clic. Seul app/envoi.py envoie (dossiers validés et cochés, voir test_envoi)."""
     if fichier.name == "envoi.py":

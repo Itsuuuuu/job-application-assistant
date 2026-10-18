@@ -51,7 +51,7 @@ def test_ia_par_defaut_selon_ce_qui_est_installe(monkeypatch, claude_installe, m
 
 
 def test_aucun_chemin_absolu_dans_le_code():
-    racine = Path(__file__).parent.parent / "app"
+    racine = Path(__file__).parent.parent / "code" / "app"
     for f in list(racine.rglob("*.py")) + list(racine.rglob("*.md")) + list(racine.rglob("*.html")):
         texte = f.read_text(encoding="utf-8")
         assert "/Users/" not in texte and "C:\\\\Users" not in texte, f

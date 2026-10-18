@@ -18,11 +18,12 @@ assistant-candidature/
 │   ├── app/              la logique Python ; serveur.py sert l'interface et l'API locale
 │   ├── interface/        index.html + api.js (Claude Design) + support.js ; contrat : API_attendue_par_l_interface.md
 │   ├── modeles/          profil vierge copié au premier lancement
-│   ├── tests/            pytest, dont la règle n°1 (rien d'inventé)
 │   ├── donnees/          PRIVÉ, hors git : base des offres, paramètres, réglages, consommation
 │   ├── .env              PRIVÉ, hors git : clés des sources (La Bonne Alternance, France Travail, Adzuna)
 │   ├── .venv/            environnement Python, créé par les lanceurs
 │   └── requirements.txt
+├── tests/                tests automatiques (pytest) : règle n°1, envoi, sources… ; réglés par pytest.ini
+├── sauvegardes/          PRIVÉ, hors git et hors partage : copies de tes données (ex. avant un test)
 └── LISEZ-MOI.md
 ```
 
@@ -31,8 +32,10 @@ assistant-candidature/
 ```bash
 .venv/bin/python -m app                    # serveur + navigateur sur http://127.0.0.1:8000
 .venv/bin/python -m app --sans-navigateur  # serveur seul
-.venv/bin/python -m pytest                 # tests
 ```
+
+Les tests se lancent depuis le dossier principal (`logiciel_cv/`) : `code/.venv/bin/python -m pytest`.
+Ils n'appellent jamais Claude, n'envoient aucun mail et ne font aucune requête internet.
 
 ## Donner l'application à quelqu'un
 

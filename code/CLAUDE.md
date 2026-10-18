@@ -129,6 +129,6 @@ Procéder par étapes, chacune utilisable seule :
 4. Recherche via API + niveau 0 (nettoyage, pré-filtre, mémoire)
 5. Jugement en lot (niveau 1) + tri + interface de validation
 6. ~~Planification~~ abandonnée (je lance moi-même) ; Mode B (`claude -p`) fait
-Avant chaque étape : annoncer le plan et ce qui sera testé. Écrire des tests pour la règle n°1
+Avant chaque étape : annoncer le plan et ce qui sera testé. Écrire des tests (dossier `tests/` à la racine) pour la règle n°1
 (le CV généré ne contient aucun fait absent du profil), pour le nettoyage/pré-filtre et pour le cache.
 Niveau de l'utilisateur : débutant en code. Expliquer brièvement chaque choix technique.

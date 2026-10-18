@@ -56,5 +56,7 @@ LinkedIn, Indeed ou Welcome to the Jungle n'ont pas d'accès autorisé : ajoute 
 | `mes_cv/candidatures_spontanees/` | Pareil, pour les entreprises que tu démarches sans offre publiée. |
 | `lancer/` | Les fichiers pour ouvrir l'assistant, et `partager_mac.command` pour en donner une copie sans tes données. |
 | `code/` | Le logiciel lui-même : tu n'as pas besoin d'y aller. |
+| `tests/` | Les vérifications automatiques du logiciel (pour le développement) : tu n'as pas besoin d'y aller. |
+| `sauvegardes/` | Des copies de tes données, gardées à part. Jamais copiées quand tu partages l'assistant. |
 
 `mes_documents/` et `mes_cv/` restent sur ton ordinateur et ne sont jamais copiés quand tu partages l'assistant.
