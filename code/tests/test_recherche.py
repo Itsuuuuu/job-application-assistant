@@ -255,3 +255,36 @@ def test_poste_senior_ecarte_sans_claude(parametres, memoire):
                                           offre(id_="2", titre="Lead développeur"), offre(id_="3", titre="Technicien")])
     assert [o.id for o in bilan.nouvelles] == ["la_bonne_alternance:3"]
     assert [r for _, r in bilan.ecartees] == ["poste senior ou de direction"] * 2
+
+
+def test_base_neuve_ouverte_par_plusieurs_requetes_en_meme_temps(tmp_path):
+    """Premier lancement : l'interface fait plusieurs demandes à la fois ; la mise à niveau ne doit pas échouer.
+
+    La collision est une question de hasard : on la rejoue sur dix bases neuves, huit ouvertures simultanées chacune.
+    """
+    import sqlite3
+    import threading
+
+    erreurs = []
+    for essai in range(10):
+        chemin = tmp_path / f"offres_{essai}.db"
+        ancienne = sqlite3.connect(chemin)  # base d'une ancienne version : colonnes ajoutées depuis absentes
+        ancienne.executescript("CREATE TABLE executions (id INTEGER PRIMARY KEY, date TEXT NOT NULL, parametres TEXT,"
+                               " vues INTEGER, deja_connues INTEGER, ecartees_prefiltre INTEGER, nouvelles INTEGER,"
+                               " erreurs TEXT);")
+        ancienne.close()
+        depart = threading.Barrier(8)
+
+        def ouvrir():
+            depart.wait()
+            try:
+                Memoire(chemin).connexion.close()
+            except Exception as e:  # noqa: BLE001
+                erreurs.append(e)
+
+        fils = [threading.Thread(target=ouvrir) for _ in range(8)]
+        for f in fils:
+            f.start()
+        for f in fils:
+            f.join()
+    assert erreurs == []

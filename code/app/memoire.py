@@ -90,8 +90,12 @@ class Memoire:
             colonnes = {ligne[1] for ligne in self.connexion.execute(f"PRAGMA table_info({table})")}
             for nom, definition in ajouts.items():
                 if nom not in colonnes:
-                    with self.connexion:
-                        self.connexion.execute(f"ALTER TABLE {table} ADD COLUMN {nom} {definition}")
+                    try:
+                        with self.connexion:
+                            self.connexion.execute(f"ALTER TABLE {table} ADD COLUMN {nom} {definition}")
+                    except sqlite3.OperationalError as e:  # ajoutée entre-temps par une autre requête (premier lancement)
+                        if "duplicate column" not in str(e):
+                            raise
 
     # --- Outils communs aux deux catégories (offres / entreprises) ---
 
