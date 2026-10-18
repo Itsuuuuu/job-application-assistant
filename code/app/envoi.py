@@ -34,22 +34,46 @@ CHEMIN_CONFIG = DONNEES / "envoi.yaml"
 SERVICE = "assistant-candidature-mail"
 ADRESSE_VALIDE = re.compile(r"^[^@\s]+@[^@\s]+\.[a-z]{2,}$", re.I)
 
-# Serveurs d'envoi des messageries courantes : (serveur, port). 465 = SSL direct, 587 = STARTTLS.
-SERVEURS = {
-    "gmail.com": ("smtp.gmail.com", 465), "googlemail.com": ("smtp.gmail.com", 465),
-    "icloud.com": ("smtp.mail.me.com", 587), "me.com": ("smtp.mail.me.com", 587), "mac.com": ("smtp.mail.me.com", 587),
-    "yahoo.fr": ("smtp.mail.yahoo.com", 465), "yahoo.com": ("smtp.mail.yahoo.com", 465),
-    "orange.fr": ("smtp.orange.fr", 465), "wanadoo.fr": ("smtp.orange.fr", 465),
-    "free.fr": ("smtp.free.fr", 465), "laposte.net": ("smtp.laposte.net", 465),
-}
-AIDE_MOT_DE_PASSE = {
-    "smtp.gmail.com": "https://myaccount.google.com/apppasswords",
-    "smtp.mail.me.com": "https://account.apple.com/account/manage",
-}
+# Messageries courantes : serveur d'envoi (465 = SSL direct, 587 = STARTTLS) et marche à suivre pour le mot de passe.
+FOURNISSEURS = [
+    {"id": "gmail", "nom": "Gmail", "domaines": ["gmail.com", "googlemail.com"], "serveur": "smtp.gmail.com", "port": 465,
+     "aide": "Active la validation en deux étapes sur ton compte Google, puis crée un « mot de passe d'application » "
+             "(16 lettres) et colle-le ici.", "lien": "https://myaccount.google.com/apppasswords"},
+    {"id": "icloud", "nom": "iCloud", "domaines": ["icloud.com", "me.com", "mac.com"], "serveur": "smtp.mail.me.com",
+     "port": 587, "aide": "Sur ton compte Apple : Connexion et sécurité > Mots de passe pour app > crée-en un pour "
+                          "« Assistant candidature », puis colle-le ici.", "lien": "https://account.apple.com/account/manage"},
+    {"id": "outlook", "nom": "Outlook / Hotmail", "domaines": ["outlook.com", "outlook.fr", "hotmail.com", "hotmail.fr",
+                                                                 "live.com", "live.fr", "msn.com"],
+     "serveur": "smtp-mail.outlook.com", "port": 587,
+     "aide": "Active la validation en deux étapes sur ton compte Microsoft, puis crée un mot de passe d'application. "
+             "Microsoft limite de plus en plus cette méthode : si la connexion est refusée, utilise une autre messagerie.",
+     "lien": "https://account.live.com/proofs/AppPassword"},
+    {"id": "yahoo", "nom": "Yahoo", "domaines": ["yahoo.fr", "yahoo.com"], "serveur": "smtp.mail.yahoo.com", "port": 465,
+     "aide": "Sécurité du compte > « Générer un mot de passe d'application », puis colle-le ici.",
+     "lien": "https://login.yahoo.com/account/security"},
+    {"id": "orange", "nom": "Orange", "domaines": ["orange.fr", "wanadoo.fr"], "serveur": "smtp.orange.fr", "port": 465,
+     "aide": "Utilise le mot de passe de ta messagerie Orange.", "lien": None},
+    {"id": "free", "nom": "Free", "domaines": ["free.fr"], "serveur": "smtp.free.fr", "port": 465,
+     "aide": "Utilise le mot de passe de ta boîte Free.", "lien": None},
+    {"id": "laposte", "nom": "La Poste", "domaines": ["laposte.net"], "serveur": "smtp.laposte.net", "port": 465,
+     "aide": "Utilise le mot de passe de ta boîte laposte.net.", "lien": None},
+    {"id": "autre", "nom": "Autre", "domaines": [], "serveur": "", "port": 587,
+     "aide": "Indique le serveur d'envoi (SMTP) et le port donnés par ta messagerie, et son mot de passe "
+             "(ou un mot de passe d'application si elle en propose).", "lien": None},
+]
+SERVEURS = {domaine: (f["serveur"], f["port"]) for f in FOURNISSEURS for domaine in f["domaines"]}
+AIDE_MOT_DE_PASSE = {f["serveur"]: f["lien"] for f in FOURNISSEURS if f["lien"]}
+
+
+def fournisseur(adresse: str = "", serveur: str = "") -> dict:
+    domaine = adresse.rpartition("@")[2].lower()
+    return next((f for f in FOURNISSEURS if domaine in f["domaines"] or (serveur and f["serveur"] == serveur)),
+                FOURNISSEURS[-1])
 
 
 class ConfigEnvoi(BaseModel):
     adresse: str = ""
+    nom_expediteur: str = ""  # nom affiché chez le destinataire ; vide = le nom de ton profil
     serveur: str = ""
     port: int = 465
     max_par_jour: int = Field(default=10, ge=1, le=50)
@@ -93,7 +117,9 @@ def etat() -> dict:
         "pret": bool(config.adresse and config.serveur and _mot_de_passe(config.adresse)),
         "envoyes_aujourd_hui": envoyes_aujourd_hui(),
         "aide_mot_de_passe": AIDE_MOT_DE_PASSE.get(config.serveur),
-        "serveurs_connus": sorted(set(SERVEURS)),
+        "fournisseur": fournisseur(config.adresse, config.serveur)["id"] if config.adresse else None,
+        "fournisseurs": FOURNISSEURS,
+        "nom_profil": _nom_candidat(),
     }
 
 
@@ -115,7 +141,8 @@ def _connexion(config: ConfigEnvoi, mot_de_passe: str) -> smtplib.SMTP:
 
 
 def configurer(adresse: str, mot_de_passe: str = "", serveur: str = "", port: int | None = None,
-               max_par_jour: int | None = None, pause_secondes: int | None = None, copie_a_moi: bool | None = None) -> str:
+               max_par_jour: int | None = None, pause_secondes: int | None = None, copie_a_moi: bool | None = None,
+               nom_expediteur: str | None = None) -> str:
     """Vérifie la connexion (aucun mail envoyé), puis range le mot de passe dans le trousseau."""
     adresse = adresse.strip()
     if not ADRESSE_VALIDE.match(adresse):
@@ -131,6 +158,7 @@ def configurer(adresse: str, mot_de_passe: str = "", serveur: str = "", port: in
         **({"max_par_jour": max_par_jour} if max_par_jour else {}),
         **({"pause_secondes": pause_secondes} if pause_secondes else {}),
         **({"copie_a_moi": copie_a_moi} if copie_a_moi is not None else {}),
+        **({"nom_expediteur": nom_expediteur.strip()} if nom_expediteur is not None else {}),
     })
     mot_de_passe = re.sub(r"\s+", "", mot_de_passe or "") or _mot_de_passe(adresse)
     if not mot_de_passe:
@@ -226,7 +254,7 @@ def _nom_candidat() -> str:
 
 def construire(dossier: Path, config: ConfigEnvoi) -> EmailMessage:
     destinataire, objet, corps = lire_mail(dossier)
-    nom = _nom_candidat()
+    nom = config.nom_expediteur or _nom_candidat()
     message = EmailMessage()
     message["From"] = f"{nom} <{config.adresse}>" if nom else config.adresse
     message["To"] = destinataire

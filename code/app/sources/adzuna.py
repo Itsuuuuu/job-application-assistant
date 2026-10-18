@@ -9,7 +9,7 @@ Conditions : chaque annonce affichée porte la mention « Adzuna » avec un lien
 from datetime import datetime
 
 from app.offres import Offre, nettoyer
-from app.sources.commun import ErreurSource, appeler, cle_facultative, contrat_du_texte
+from app.sources.commun import ErreurSource, appeler, cle_facultative, contrat_du_texte, mots_du_sujet
 
 NOM = "adzuna"
 LIBELLE = "Adzuna"
@@ -44,19 +44,6 @@ def tester(cles: dict) -> tuple[bool, str]:
     except ErreurSource as e:
         return False, str(e)
     return True, "Clés valides."
-
-
-def mots_du_sujet(parametres) -> str:
-    """Les mots cherchés : mots-clés et domaines saisis, sinon les orientations du profil."""
-    mots = [m.strip() for m in parametres.mots_cles.split(",") if m.strip()] + list(parametres.domaines)
-    if not mots:
-        try:
-            from app.profil import charger_profil
-
-            mots = [m for angle in charger_profil().recherche.angles for m in angle.mots][:15]
-        except (ValueError, OSError):
-            mots = []
-    return " ".join(dict.fromkeys(mots))
 
 
 def convertir(annonce: dict, contrat: str) -> Offre:

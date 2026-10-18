@@ -61,9 +61,13 @@ def juger_automatiquement(memoire: Memoire | None = None, reglages: Reglages | N
 def _rediger_tant_qu_il_y_en_a(lancer=None) -> None:
     from app.redaction import rediger_tous
 
+    from app import adresses
+
     while True:
         _encore.clear()
         bilan = rediger_tous(lancer=lancer)
+        if not bilan.erreurs:  # candidatures spontanées rédigées : on cherche leur adresse (vérifiée, plafond par jour)
+            adresses.completer(lancer=lancer)
         if bilan.erreurs or not _encore.is_set():
             return
 

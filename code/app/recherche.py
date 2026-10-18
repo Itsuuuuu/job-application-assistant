@@ -94,6 +94,7 @@ class Bilan:
     # Catégorie à part : candidatures spontanées, directement au tri (pas de jugement Claude)
     entreprises: list[Entreprise] = field(default_factory=list)
     entreprises_deja_connues: int = 0
+    doublons: int = 0  # même offre déjà vue sur un autre site : ignorée
     erreurs: list[str] = field(default_factory=list)
 
 
@@ -133,6 +134,9 @@ def lancer_recherche(parametres: ParametresRecherche, sources=None, geocoder=Non
     memoire = memoire or Memoire()
     inconnues = [o for o in brutes if not memoire.deja_vue(o)]
     bilan.deja_connues = bilan.vues - len(inconnues)
+    nouvelles_vraiment = [o for o in inconnues if not memoire.doublon(o)]  # déjà vue ailleurs, sous un autre nom
+    bilan.doublons = len(inconnues) - len(nouvelles_vraiment)
+    inconnues = nouvelles_vraiment
     gardees, bilan.ecartees = prefiltrer(
         inconnues, parametres.types_contrat, (lat, lon), parametres.rayon_km, parametres.age_max_jours,
         parametres.mots_cles,

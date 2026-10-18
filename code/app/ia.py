@@ -118,8 +118,12 @@ def _lire_flux(stdout: str) -> tuple[dict | None, dict | None]:
     return resultat, abonnement
 
 
-def lancer_claude(consigne: str, modele: str = "", delai: int = 900, systeme: str = SYSTEME) -> tuple[str, dict]:
+def lancer_claude(consigne: str, modele: str = "", delai: int = 900, systeme: str = SYSTEME,
+                  outils: str = "") -> tuple[str, dict]:
     """Lance `claude -p` sans aucun outil (il ne peut ni lire ni écrire de fichier) : texte en entrée, texte en sortie.
+
+    `outils` : seule exception, « WebSearch,WebFetch » pour chercher une adresse publiée sur le web (app/adresses.py) ;
+    toujours sans accès aux fichiers ni aux commandes.
 
     Économie de tokens (CLAUDE.md, priorité n°1) : instruction système courte au lieu de celle de Claude Code,
     aucun serveur MCP ni compétence, et lancement depuis un dossier neutre pour qu'aucun CLAUDE.md ne soit chargé.
@@ -127,11 +131,15 @@ def lancer_claude(consigne: str, modele: str = "", delai: int = 900, systeme: st
 
     Renvoie (réponse, consommation). Lève ErreurIA si Claude Code est absent, en erreur ou à court de limite d'usage.
     """
+    if outils and set(outils.split(",")) - {"WebSearch", "WebFetch"}:
+        raise ErreurIA("Seules la recherche web et la lecture de pages peuvent être autorisées.")
     if not shutil.which("claude"):
         raise ErreurIA("La commande « claude » est introuvable : installe Claude Code ou passe en mode copier-coller.")
     verifier_connexion()
-    commande = ["claude", "-p", "--output-format", "stream-json", "--verbose", "--no-session-persistence", "--tools", "",
+    commande = ["claude", "-p", "--output-format", "stream-json", "--verbose", "--no-session-persistence", "--tools", outils,
                 "--system-prompt", systeme, "--strict-mcp-config", "--disable-slash-commands"]
+    if outils:
+        commande += ["--allowedTools", outils]
     if modele:
         commande += ["--model", modele]
     try:

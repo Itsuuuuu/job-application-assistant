@@ -30,6 +30,22 @@ def parametres_isoles(tmp_path, monkeypatch):
     for cle in ("LBA_API_KEY", "FT_CLIENT_ID", "FT_CLIENT_SECRET", "ADZUNA_APP_ID", "ADZUNA_APP_KEY"):
         monkeypatch.delenv(cle, raising=False)  # jamais tes vraies clés
     monkeypatch.setattr("app.sources.la_bonne_boite._jeton", {})
+    # Sources publiques sans clé : coupées par défaut (les tests qui en parlent les appellent directement)
+    for source in ("fonction_publique", "himalayas", "remotive"):
+        monkeypatch.setattr(f"app.sources.{source}.configuree", lambda: False)
+    # Jamais de vraie requête internet pendant les tests : lent, et dépendant du réseau
+    import requests.adapters
+
+    def reseau_interdit(self, requete, *a, **k):
+        raise AssertionError(f"Un test a tenté une vraie requête internet : {requete.url}")
+
+    monkeypatch.setattr(requests.adapters.HTTPAdapter, "send", reseau_interdit)
+    monkeypatch.setattr("app.sources.fonction_publique.CACHE", tmp_path / "donnees" / "fonction_publique.json.gz")
+    monkeypatch.setattr("app.sources.remotive.CACHE", tmp_path / "donnees" / "remotive.json")
+    from app.sources import commun
+
+    commun.commune_exacte.cache_clear()
+    commun.commune_par_code_postal.cache_clear()
     # Jamais de vrai appel à Claude pendant les tests (ce serait lent et ça consommerait ton abonnement) :
     # le mode automatique est coupé, et un appel oublié échoue tout de suite.
     monkeypatch.setattr("app.automatique.mode_automatique", lambda: False)
@@ -53,6 +69,9 @@ def parametres_isoles(tmp_path, monkeypatch):
 
     monkeypatch.setattr("app.redaction.lancer_claude", interdit)
     monkeypatch.setattr("app.automatique.lancer_claude", interdit)
+    monkeypatch.setattr("app.adresses.lancer_claude", interdit)
+    monkeypatch.setattr("app.adresses.FICHIER_MANUEL", tmp_path / "donnees" / "adresses.json")
+    monkeypatch.setattr("app.imports.MARQUE", tmp_path / "donnees" / "accueil_fait")
 
 
 @pytest.fixture

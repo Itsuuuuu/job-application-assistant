@@ -36,6 +36,17 @@ class Offre:
         return tronquer(self.description)
 
     @property
+    def cle_doublon(self) -> str:
+        """Même entreprise, même intitulé, même contrat = même offre, quel que soit le site qui la publie.
+
+        Vide si l'entreprise est inconnue (on ne fusionne pas deux offres anonymes).
+        """
+        entreprise = nom_entreprise(self.entreprise)
+        if not entreprise or entreprise in ("entreprise non precisee", "entreprise a identifier"):
+            return ""
+        return f"{entreprise}|{intitule(self.titre)}|{self.contrat}"
+
+    @property
     def empreinte(self) -> str:
         """Même texte = même offre, même publiée sous un autre identifiant."""
         texte = "|".join(normaliser(x) for x in (self.titre, self.entreprise, self.description_courte))
@@ -82,6 +93,21 @@ def normaliser(texte: str) -> str:
     return " ".join(re.findall(r"[a-z0-9]+", ascii_))
 
 
+FORMES_JURIDIQUES = re.compile(r"\b(sas|sasu|sarl|sa|eurl|sci|snc|scop|sca|selarl|groupe|group|inc|ltd|gmbh|holding)\b")
+SEXE = re.compile(r"\b(h f|f h|hf|fh|h f x|f h x|h f n|m f|f m|m w d)\b")
+SENIOR = re.compile(r"\b(senior|sr|lead|principal|staff|head of|directeur|directrice|director|chief|vp|cto|cio)\b")
+
+
+def nom_entreprise(nom: str) -> str:
+    """« JP Énergie Environnement SAS » et « jp energie environnement » -> la même chose."""
+    return " ".join(FORMES_JURIDIQUES.sub(" ", normaliser(nom)).split())
+
+
+def intitule(titre: str) -> str:
+    """« Administrateur·rice Systèmes et Réseaux H/F (H/F) » -> « administrateur rice systemes et reseaux »."""
+    return " ".join(SEXE.sub(" ", normaliser(titre)).split())
+
+
 def distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     """Distance à vol d'oiseau (formule de haversine)."""
     p1, p2 = math.radians(lat1), math.radians(lat2)
@@ -101,13 +127,15 @@ def prefiltrer(offres: list[Offre], types_contrat: list[str], centre: tuple[floa
         if o.lat is not None and o.lon is not None:
             o.distance_km = round(distance_km(*centre, o.lat, o.lon), 1)
         texte = normaliser(f"{o.titre} {o.description}")
-        cle = (normaliser(o.entreprise), normaliser(o.titre))
+        cle = o.cle_doublon or o.id
         if o.ecart:
             raison = o.ecart
         elif o.contrat not in types_contrat:
             raison = f"contrat {o.contrat} non recherché"
         elif not o.ouverte:
             raison = "offre fermée"
+        elif SENIOR.search(normaliser(o.titre)):
+            raison = "poste senior ou de direction"
         elif o.distance_km is not None and o.distance_km > rayon_km:
             raison = f"hors rayon ({o.distance_km} km)"
         elif o.date_publication and (aujourd_hui - o.date_publication).days > age_max_jours:
@@ -115,7 +143,7 @@ def prefiltrer(offres: list[Offre], types_contrat: list[str], centre: tuple[floa
         elif mots and not any(re.search(rf"\b{re.escape(m)}\b", texte) for m in mots):
             raison = "aucun mot-clé trouvé"
         elif cle in vues:
-            raison = "doublon (même entreprise, même intitulé)"
+            raison = "doublon (même offre publiée sur un autre site)"
         else:
             vues.add(cle)
             gardees.append(o)

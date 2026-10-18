@@ -296,3 +296,23 @@ L'interface affiche une carte de consommation en bas de la barre latérale, et l
   plafond du jour ; la candidature passe ensuite en `envoye` et entre dans le suivi. Erreur 400 si aucune n'est prête.
 - `GET /api/envoi/progres` → `{ "en_cours", "total", "envoyes", "erreurs", "fin" }` : à relire toutes les 3 s pendant l'envoi.
 - `GET /api/dossiers` : champ en plus `envoi_possible` (candidature spontanée prête pour le bouton).
+
+
+## Doublons, nouvelles sources, adresses, boîte mail, imports (2026-10-18)
+
+- `POST /api/recherche` : champ en plus `doublons` (même offre déjà vue sur un autre site, ignorée).
+- `GET /api/sources` : sources en plus `fonction_publique`, `himalayas`, `remotive` (sans clé). `GET /api/tri/offres` :
+  `source_lien` renseigné pour toute source qui a un site (mention « via … » avec lien).
+- `GET /api/envoi` : champs en plus `nom_expediteur`, `fournisseur` (id), `fournisseurs` ([{id, nom, domaines, serveur,
+  port, aide, lien}]), `nom_profil`. `PUT /api/envoi/config` accepte aussi `nom_expediteur` ; `mot_de_passe` vide =
+  garder celui du trousseau. L'interface ouvre une fenêtre « Ma boîte mail » (messagerie, compte, envoi, serveur).
+- `GET /api/adresses` → `{ "sans_adresse": 2, "cherchees_aujourd_hui": 0, "max_par_jour": 3, "automatique": true,
+  "progres": { "en_cours", "total", "trouvees": ["Entreprise : email"], "non_trouvees": ["Entreprise : raison"], "fin" } }`.
+- `POST /api/adresses/chercher` → mode automatique : lance la recherche en arrière-plan `{ "consigne": null, "progres" }` ;
+  copier-coller : `{ "consigne": "…" }` à donner à l'IA, puis `POST /api/adresses/importer` → `{ "trouvees": [], "refusees": [] }`
+  (chaque adresse vérifiée sur sa page). Erreur 400 si plafond du jour atteint ou rien à chercher.
+- `GET /api/accueil` → `{ "afficher": bool }` (première utilisation) ; `POST /api/accueil/fini`.
+- `POST /api/import/linkedin` (multipart, champ `fichier` = archive .zip) et `POST /api/import/github` `{ "utilisateur" }`
+  → `{ "ok": true, "ajouts": { "expériences": 2, … }, "message" }` : tout va dans le brouillon du profil (`GET /api/profil`
+  → `brouillon`), à relire avant `PUT /api/profil`.
+

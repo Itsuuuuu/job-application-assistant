@@ -134,7 +134,7 @@ def test_prefiltre_mots_cles_sans_accents_ni_majuscules():
 
 def test_prefiltre_doublon_meme_entreprise_meme_intitule():
     gardees, raisons = _raisons([offre(id_="1"), offre(id_="2", description="Autre texte")])
-    assert gardees == ["la_bonne_alternance:1"] and raisons == ["doublon (même entreprise, même intitulé)"]
+    assert gardees == ["la_bonne_alternance:1"] and raisons == ["doublon (même offre publiée sur un autre site)"]
 
 
 # --- Mémoire et recherche complète ---------------------------------------------
@@ -220,3 +220,38 @@ def test_env_jamais_dans_git():
     lignes = (RACINE / ".gitignore").read_text(encoding="utf-8").splitlines()
     assert ".env" in lignes and "donnees/" in lignes
 
+
+
+def test_meme_offre_sur_deux_sites_une_seule_fois(parametres, memoire):
+    """Même entreprise (forme juridique en plus), même intitulé (« H/F » en plus), autre site, autre texte."""
+    lba = offre(id_="1", titre="Administrateur systèmes et réseaux", entreprise="Port Numérique")
+    autre = offre(id_="2", titre="Administrateur Systèmes et Réseaux (H/F)", entreprise="PORT NUMERIQUE SAS")
+    autre.id, autre.source, autre.description = "adzuna:99", "adzuna", "Un autre texte, repris par un agrégateur."
+    assert lba.cle_doublon == autre.cle_doublon and lba.empreinte != autre.empreinte
+    premiere = _lancer(parametres, memoire, [lba])
+    seconde = _lancer(parametres, memoire, [autre])
+    assert [o.id for o in premiere.nouvelles] == ["la_bonne_alternance:1"]
+    assert seconde.nouvelles == [] and seconde.doublons == 1
+
+
+def test_doublon_dans_la_meme_recherche_la_premiere_source_gagne(parametres, memoire):
+    lba = offre(id_="1", titre="Technicien support H/F", entreprise="Acme")
+    autre = offre(id_="2", titre="Technicien support", entreprise="ACME SARL")
+    autre.id, autre.source = "adzuna:2", "adzuna"
+    bilan = _lancer(parametres, memoire, [lba, autre])
+    assert [o.id for o in bilan.nouvelles] == ["la_bonne_alternance:1"]
+    assert [r for _, r in bilan.ecartees] == ["doublon (même offre publiée sur un autre site)"]
+
+
+def test_entreprise_inconnue_jamais_fusionnee(parametres, memoire):
+    a = offre(id_="1", titre="Technicien support", entreprise="Entreprise non précisée")
+    b = offre(id_="2", titre="Technicien support", entreprise="Entreprise non précisée")
+    b.description = "Autre texte."
+    assert len(_lancer(parametres, memoire, [a, b]).nouvelles) == 2
+
+
+def test_poste_senior_ecarte_sans_claude(parametres, memoire):
+    bilan = _lancer(parametres, memoire, [offre(id_="1", titre="Senior DevOps Engineer"),
+                                          offre(id_="2", titre="Lead développeur"), offre(id_="3", titre="Technicien")])
+    assert [o.id for o in bilan.nouvelles] == ["la_bonne_alternance:3"]
+    assert [r for _, r in bilan.ecartees] == ["poste senior ou de direction"] * 2

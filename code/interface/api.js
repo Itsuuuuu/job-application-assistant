@@ -290,8 +290,29 @@
       if (JSON.stringify(db.profil.projets).includes('A_COMPLETER')) manques.push('Projets : « ma part » reste à compléter');
       return { profil: clone(db.profil), manques, brouillon: db.profilBrouillon ? clone(db.profilBrouillon) : null };
     }
+    if (path === '/api/accueil') return { afficher: !db.accueilFait };
+    if (path === '/api/accueil/fini') { db.accueilFait = true; return { ok: true }; }
+    if (path === '/api/import/github') {
+      await wait(600);
+      if (!/^[A-Za-z0-9-]+$/.test(String(body.utilisateur || '').split('/').filter(Boolean).pop() || '')) throw new Error("Nom d'utilisateur GitHub invalide.");
+      return { ok: true, ajouts: { projets: 3 }, message: 'GitHub : 3 projets ajouté(s) au brouillon. Relis-le dans « Mon profil » avant d\'enregistrer.' };
+    }
+    if (path === '/api/import/linkedin') { await wait(600); return { ok: true, ajouts: { 'expériences': 2, formations: 1 }, message: 'LinkedIn : 2 expériences, 1 formations ajouté(s) au brouillon.' }; }
+    if (path.startsWith('/api/adresses')) {
+      db.adr = db.adr || { sans_adresse: 1, cherchees_aujourd_hui: 0, max_par_jour: 3, automatique: true, progres: { en_cours: false, total: 0, trouvees: [], non_trouvees: [], fin: null } };
+      if (path === '/api/adresses/chercher') {
+        await wait(800);
+        db.adr = Object.assign({}, db.adr, { sans_adresse: 0, cherchees_aujourd_hui: 1, progres: { en_cours: false, total: 1, trouvees: ['Estuaire Réseaux : contact@exemple.fr'], non_trouvees: [], fin: new Date().toISOString() } });
+        return { consigne: null, progres: clone(db.adr.progres) };
+      }
+      if (path === '/api/adresses/importer') return { trouvees: [], refusees: [] };
+      return clone(db.adr);
+    }
     if (path.startsWith('/api/envoi')) {
-      db.env = db.env || { adresse: '', serveur: '', port: 465, max_par_jour: 10, pause_secondes: 30, copie_a_moi: true, pret: false, envoyes_aujourd_hui: 0, aide_mot_de_passe: null };
+      db.env = db.env || { adresse: '', nom_expediteur: '', serveur: '', port: 465, max_par_jour: 10, pause_secondes: 30, copie_a_moi: true, pret: false, envoyes_aujourd_hui: 0, aide_mot_de_passe: null, fournisseur: null, nom_profil: 'Camille Martin',
+        fournisseurs: [{ id: 'gmail', nom: 'Gmail', domaines: ['gmail.com'], serveur: 'smtp.gmail.com', port: 465, aide: "Crée un « mot de passe d'application » puis colle-le ici.", lien: 'https://myaccount.google.com/apppasswords' },
+          { id: 'icloud', nom: 'iCloud', domaines: ['icloud.com', 'me.com'], serveur: 'smtp.mail.me.com', port: 587, aide: 'Mots de passe pour app sur ton compte Apple.', lien: 'https://account.apple.com/account/manage' },
+          { id: 'autre', nom: 'Autre', domaines: [], serveur: '', port: 587, aide: "Indique le serveur d'envoi et le port de ta messagerie.", lien: null }] };
       db.envProg = db.envProg || { en_cours: false, total: 0, envoyes: [], erreurs: [], fin: null };
       if (path === '/api/envoi/config' && method === 'PUT') {
         if (!/@/.test(body.adresse || '')) throw new Error('Adresse mail invalide.');
@@ -634,6 +655,27 @@
       get: () => request('GET', '/api/profil'),
       brouillon: () => request('POST', '/api/profil/brouillon'),
       put: (profil) => request('PUT', '/api/profil', { profil }),
+    },
+    accueil: {
+      get: () => request('GET', '/api/accueil'),
+      fini: () => request('POST', '/api/accueil/fini'),
+    },
+    imports: {
+      github: (utilisateur) => request('POST', '/api/import/github', { utilisateur }),
+      linkedin: async (fichier) => {
+        if (cfg.demo) return request('POST', '/api/import/linkedin', { nom: fichier.name });
+        const fd = new FormData();
+        fd.append('fichier', fichier);
+        const res = await fetch(cfg.base + '/api/import/linkedin', { method: 'POST', body: fd });
+        let data = null; try { data = await res.json(); } catch (e) { /* vide */ }
+        if (!res.ok) throw new Error((data && data.erreur) || 'Erreur ' + res.status);
+        return data;
+      },
+    },
+    adresses: {
+      get: () => request('GET', '/api/adresses'),
+      chercher: () => request('POST', '/api/adresses/chercher'),
+      importer: () => request('POST', '/api/adresses/importer'),
     },
     envoi: {
       get: () => request('GET', '/api/envoi'),

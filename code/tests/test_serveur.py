@@ -73,7 +73,7 @@ def test_recherche_sans_disponibilite_refusee(client):
 
 def test_recherche_complete(client):
     bilan = _ok(client.post("/api/recherche", json=RECHERCHE))
-    assert bilan == {"vues": 2, "deja_connues": 0, "ecartees": 0, "nouvelles": 2, "entreprises": 1, "erreurs": []}
+    assert bilan == {"vues": 2, "deja_connues": 0, "doublons": 0, "ecartees": 0, "nouvelles": 2, "entreprises": 1, "erreurs": []}
     sauve = _ok(client.get("/api/recherche"))
     assert sauve["romes"] == "M1810,M1805" and sauve["domaines"] == ["Réseaux"] and sauve["niveau_diplome"] == "Bac+5"
 
@@ -218,7 +218,8 @@ def test_suivi_crud(client):
 
 def test_reglages_sur_20(client):
     assert _ok(client.get("/api/reglages")) == {"seuil": 12, "max_jugees_par_jour": 50, "max_dossiers_par_jour": 5,
-                                                "sources_desactivees": [], "modele_cv": "bandeau"}
+                                                "max_adresses_par_jour": 3, "sources_desactivees": [],
+                                                "modele_cv": "bandeau"}
     assert _ok(client.put("/api/reglages", json={"seuil": 13.5, "max_jugees_par_jour": 20, "max_dossiers_par_jour": 3}))["seuil"] == 13.5
     assert _ok(client.put("/api/reglages", json={"seuil": 25, "max_jugees_par_jour": 20, "max_dossiers_par_jour": 3}), 400)
 

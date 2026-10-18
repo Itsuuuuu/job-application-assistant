@@ -66,6 +66,52 @@ def contrat_du_texte(titre: str, par_defaut: str) -> str:
     return par_defaut
 
 
+def mots_du_sujet(parametres) -> str:
+    """Les mots cherchés : mots-clés et domaines saisis, sinon les orientations du profil."""
+    mots = [m.strip() for m in parametres.mots_cles.split(",") if m.strip()] + list(parametres.domaines)
+    if not mots:
+        try:
+            from app.profil import charger_profil
+
+            mots = [m for angle in charger_profil().recherche.angles for m in angle.mots][:15]
+        except (ValueError, OSError):
+            mots = []
+    return " ".join(dict.fromkeys(mots))
+
+
+def liste_du_sujet(parametres) -> list[str]:
+    """Les mots du sujet, un par élément (mots-clés et domaines gardent leurs espaces : « cybersécurité », « réseaux »)."""
+    mots = [m.strip() for m in parametres.mots_cles.split(",") if m.strip()] + list(parametres.domaines)
+    return mots or mots_du_sujet(parametres).split()
+
+
+# Pour les sites en anglais (Himalayas, Remotive) : les mots courants du sujet, traduits (clé sans accents).
+ANGLAIS = {
+    "reseau": ["network"], "reseaux": ["network"], "cybersecurite": ["security", "cybersecurity"],
+    "securite": ["security"], "systeme": ["system administrator"], "systemes": ["system administrator", "sysadmin"],
+    "administrateur": ["administrator"], "administration": ["administrator"], "developpement": ["developer"],
+    "developpeur": ["developer"], "logiciel": ["software"], "donnees": ["data"], "base de donnees": ["database"],
+    "informatique": ["IT"], "technicien": ["technician"], "supervision": ["monitoring"], "infrastructure": ["infrastructure"],
+    "intelligence artificielle": ["AI"], "ia": ["AI"], "embarque": ["embedded"], "telecom": ["telecom"],
+    "developpement web": ["web developer"], "support": ["support"], "cloud": ["cloud"], "devops": ["devops"],
+}
+
+
+def mots_en_anglais(mots: list[str]) -> list[str]:
+    """« Réseaux, Cybersécurité » -> ["network", "security", "cybersecurity"] ; un mot inconnu est gardé tel quel."""
+    resultat = []
+    for mot in mots:
+        cle = normaliser(mot)
+        resultat += ANGLAIS.get(cle) or [w for p in cle.split() for w in ANGLAIS.get(p, [])] or [mot]
+    return list(dict.fromkeys(resultat))
+
+
+def correspond_au_sujet(texte: str, mots: list[str]) -> bool:
+    """Le texte contient-il au moins un des mots du sujet (sans accents ni majuscules, mot entier) ?"""
+    texte = f" {normaliser(texte)} "
+    return any(f" {normaliser(m)} " in texte for m in mots if normaliser(m))
+
+
 def geocoder(ville: str) -> tuple[float, float]:
     """Ville -> (latitude, longitude) avec l'API officielle geo.api.gouv.fr (gratuite, sans clé)."""
     reponse = requests.get(
@@ -98,3 +144,19 @@ def commune_exacte(nom: str) -> tuple[float, float] | None:
             lon, lat = commune["centre"]["coordinates"]
             return lat, lon
     return None
+
+
+@lru_cache(maxsize=4096)
+def commune_par_code_postal(code_postal: str) -> tuple[float, float] | None:
+    """Coordonnées de la première commune d'un code postal (geo.api.gouv.fr, officiel, sans clé). None si inconnu."""
+    try:
+        reponse = requests.get("https://geo.api.gouv.fr/communes",
+                               params={"codePostal": code_postal, "fields": "centre", "limit": 1}, timeout=15)
+        reponse.raise_for_status()
+        communes = reponse.json()
+    except (requests.RequestException, ValueError):
+        return None
+    if not communes:
+        return None
+    lon, lat = communes[0]["centre"]["coordinates"]
+    return lat, lon

@@ -7,7 +7,7 @@ import requests
 
 from app.memoire import Memoire
 from app.recherche import ParametresRecherche, lancer_recherche
-from app.sources import a_utiliser, adzuna, carrieres, commun, la_bonne_boite
+from app.sources import a_utiliser, adzuna, carrieres, commun, himalayas, la_bonne_boite, remotive
 from app.sources.commun import ErreurSource
 from tests.test_spontanees import entreprise as entreprise_lba
 
@@ -239,7 +239,8 @@ def test_recherche_pages_carrieres_prefiltre_et_page_en_panne(reseau, memoire, t
 def test_ecran_sources_cles_jamais_renvoyees(client_sources, monkeypatch, tmp_path):
     monkeypatch.setattr("app.sources.adzuna.tester", lambda c: (c["ADZUNA_APP_KEY"] == "bonne-cle", "Clé refusée."))
     sources = {s["id"]: s for s in client_sources.get("/api/sources").get_json()}
-    assert list(sources) == ["la_bonne_alternance", "la_bonne_boite", "adzuna", "carrieres"]
+    assert list(sources) == ["la_bonne_alternance", "la_bonne_boite", "fonction_publique", "carrieres", "adzuna",
+                             "himalayas", "remotive"]
     assert sources["adzuna"]["etat"] == "facultatif" and sources["la_bonne_alternance"]["etat"] == "a_faire"
     assert [c["nom"] for c in sources["adzuna"]["cles"]] == ["ADZUNA_APP_ID", "ADZUNA_APP_KEY"]
     refus = client_sources.put("/api/sources/adzuna", json={"cles": {"ADZUNA_APP_ID": "abcdef", "ADZUNA_APP_KEY": "mauvaise"}})
@@ -258,3 +259,89 @@ def client_sources():
 
     app.config["TESTING"] = True
     return app.test_client()
+
+
+# --- Fonction publique (open data), Himalayas, Remotive ---------------------------------------
+
+CSV_FP = ("Organisme de rattachement;Référence;Versant;Métier;Statut du poste;Nature de l'emploi;Durée du contrat;"
+          "Intitulé du poste;Localisation du poste;Lieu d'affectation;Niveau d'études;Niveau d'expérience min. requis;"
+          "Date de vacance de l'emploi;Date de début de publication par défaut;Date de fin de publication par défaut;"
+          "Date de première publication;Spécialisation;Télétravail;Management;Employeur;Catégorie;Temps Plein;"
+          "Durée du poste;Langues;Niveaux;Lieu d'affectation (sans géolocalisation);Avis de vacances au JO;"
+          "Compétences attendues;Documents à transmettre;Nature de contrat\n"
+          "Ville du Havre;O076;FPT;Administrateur systèmes et réseaux;Vacant;Emploi ouvert aux contractuels;;"
+          "Apprenti administrateur réseaux (H/F);Seine-Maritime (76);Hôtel de ville : 76600 Le Havre;;;;01/09/2026;"
+          "31/12/2026;01/09/2026;;Oui;;Ville du Havre;Catégorie B;Oui;;;;Le Havre;;\"Réseaux, Linux\nsupervision\";;\n"
+          "Ville de Caen;O014;FPT;Cuisinier;Vacant;Titulaires;;Cuisinier (H/F);Calvados (14);14000 Caen;;;;"
+          "01/09/2026;31/12/2026;01/09/2026;;;;;Catégorie C;Oui;;;;Caen;;Cuisine;;\n"
+          "Ville de Rouen;O075;FPT;Technicien réseaux;Vacant;Titulaires;;Technicien réseaux;Seine-Maritime (76);"
+          "76000 Rouen;;;;01/01/2026;31/01/2026;01/01/2026;;;;;Catégorie B;Oui;;;;Rouen;;Réseaux;;\n")
+
+
+class FauxFlux:
+    def __init__(self, texte):
+        import io
+
+        self.raw = io.BytesIO(texte.encode("utf-8"))
+
+    def raise_for_status(self):
+        pass
+
+
+def test_fonction_publique_flux_cache_sujet_et_lieu(monkeypatch, reseau, parametres):
+    from datetime import date
+
+    from app.sources import fonction_publique
+
+    telechargements = []
+    monkeypatch.setattr(fonction_publique, "url_du_fichier", lambda: "https://static.data.gouv.fr/offres.csv")
+    monkeypatch.setattr(fonction_publique.requests, "get",
+                        lambda url, **o: telechargements.append(url) or FauxFlux(CSV_FP))
+    monkeypatch.setattr(fonction_publique, "date", type("D", (), {"today": staticmethod(lambda: date(2026, 10, 18))}))
+    monkeypatch.setattr(fonction_publique, "commune_par_code_postal", lambda cp: LE_HAVRE if cp == "76600" else None)
+    publiees = fonction_publique.offres_publiees()
+    assert [o["ref"] for o in publiees] == ["O076", "O014"]  # l'offre de Rouen n'est plus publiée
+    assert publiees[0]["competences"] == "Réseaux, Linux\nsupervision"  # texte sur plusieurs lignes bien lu
+    fonction_publique.offres_publiees()
+    assert len(telechargements) == 1  # gardé une semaine : un seul téléchargement
+    offres, _ = fonction_publique.chercher(parametres, *LE_HAVRE)  # domaine « Réseaux »
+    assert [(o.id, o.contrat, o.lat) for o in offres] == [("fonction_publique:O076", "alternance", LE_HAVRE[0])]
+    assert offres[0].url == "https://choisirleservicepublic.gouv.fr/offre-emploi/reference-O076/"
+    assert "Compétences attendues : Réseaux, Linux supervision" in offres[0].description
+
+
+def test_himalayas_france_contrat_et_seniorite(reseau, parametres):
+    reseau.routes["himalayas.app"] = lambda url, o: Reponse({"jobs": [
+        {"title": "Junior Network Engineer", "companyName": "Acme", "guid": "https://himalayas.app/j/1",
+         "applicationLink": "https://himalayas.app/j/1/apply", "description": "<p>Réseaux</p>", "pubDate": "1792087770",
+         "seniority": ["Entry-level"]},
+        {"title": "Senior Network Engineer", "companyName": "Acme", "guid": "https://himalayas.app/j/2",
+         "applicationLink": "https://himalayas.app/j/2/apply", "seniority": ["Senior"]}]})
+    offres, _ = himalayas.chercher(parametres, *LE_HAVRE)
+    requetes = [a[2]["params"] for a in reseau.appels if "himalayas" in a[1]]
+    assert [(r["employment_type"], r["q"]) for r in requetes] == [("Intern", "network"), ("Full Time", "network")]
+    assert requetes[0]["country"] == "France"
+    assert [o.id for o in offres] == ["himalayas:https://himalayas.app/j/1", "himalayas:https://himalayas.app/j/2"]
+    assert offres[0].url == "https://himalayas.app/j/1/apply" and offres[1].ecart == "poste senior ou de direction"
+
+
+def test_mots_traduits_pour_les_sites_en_anglais():
+    from app.sources.commun import mots_en_anglais
+
+    assert mots_en_anglais(["Réseaux", "Cybersécurité", "Linux", "Développement web"]) == [
+        "network", "security", "cybersecurity", "Linux", "web developer"]
+
+
+def test_remotive_une_lecture_toutes_les_6_heures_et_lieu(reseau, parametres):
+    reseau.routes["remotive.com"] = Reponse({"jobs": [
+        {"id": 1, "title": "Network Support Engineer", "company_name": "A", "category": "Customer Service", "tags": [],
+         "job_type": "full_time", "candidate_required_location": "Europe", "url": "https://remotive.com/j/1",
+         "publication_date": "2026-10-10T08:00:00"},
+        {"id": 2, "title": "Network intern", "company_name": "B", "category": "Réseaux", "job_type": "internship",
+         "candidate_required_location": "USA Only", "url": "https://remotive.com/j/2"},
+        {"id": 3, "title": "Designer", "company_name": "C", "category": "Design", "candidate_required_location": "France"}]})
+    offres, _ = remotive.chercher(parametres, *LE_HAVRE)
+    remotive.chercher(parametres, *LE_HAVRE)
+    assert len([a for a in reseau.appels if "remotive" in a[1]]) == 1  # gardé 6 heures
+    assert [(o.id, o.contrat, o.ecart) for o in offres] == [("remotive:1", "cdi", ""),
+                                                             ("remotive:2", "stage", "télétravail réservé à : USA Only")]

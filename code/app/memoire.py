@@ -68,7 +68,7 @@ CREATE TABLE IF NOT EXISTS evenements (
 # Colonnes ajoutées après la première version : ajoutées aux bases existantes sans rien perdre.
 COLONNES_AJOUTEES = {
     "executions": {"entreprises_nouvelles": "INTEGER DEFAULT 0"},
-    "offres": {"niveau_requis": "TEXT", "juge_le": "TEXT", "dossier": "TEXT", "verifie_le": "TEXT"},
+    "offres": {"niveau_requis": "TEXT", "juge_le": "TEXT", "dossier": "TEXT", "verifie_le": "TEXT", "cle_doublon": "TEXT"},
     "entreprises": {"dossier": "TEXT"},
 }
 TABLES = {"offre": "offres", "entreprise": "entreprises"}
@@ -82,6 +82,7 @@ class Memoire:
         self.connexion.row_factory = sqlite3.Row
         self.connexion.executescript(SCHEMA)
         self._mettre_a_niveau()
+        self.connexion.execute("CREATE INDEX IF NOT EXISTS idx_cle_doublon ON offres(cle_doublon)")
 
     def _mettre_a_niveau(self) -> None:
         """Ajoute les colonnes apparues après la création d'une base existante, sans rien perdre."""
@@ -133,16 +134,25 @@ class Memoire:
         ).fetchone()
         return ligne is not None
 
+    def doublon(self, offre: Offre) -> str | None:
+        """Le site où cette même offre a déjà été vue (autre identifiant, autre texte), ou None."""
+        if not offre.cle_doublon:
+            return None
+        ligne = self.connexion.execute("SELECT source FROM offres WHERE cle_doublon = ? AND id != ? LIMIT 1",
+                                       (offre.cle_doublon, offre.id)).fetchone()
+        return ligne["source"] if ligne else None
+
     def enregistrer(self, offre: Offre, statut: str, raison: str = "") -> None:
         with self.connexion:
             self.connexion.execute(
                 "INSERT OR IGNORE INTO offres (id, empreinte, source, titre, entreprise, ville, contrat, url, distance_km,"
-                " date_publication, debut, description, description_courte, statut, raison, vue_le)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " date_publication, debut, description, description_courte, statut, raison, vue_le, cle_doublon)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (offre.id, offre.empreinte, offre.source, offre.titre, offre.entreprise, offre.ville, offre.contrat,
                  offre.url, offre.distance_km,
                  offre.date_publication.isoformat() if offre.date_publication else None, offre.debut,
-                 offre.description, offre.description_courte, statut, raison, datetime.now().isoformat(timespec="seconds")),
+                 offre.description, offre.description_courte, statut, raison, datetime.now().isoformat(timespec="seconds"),
+                 offre.cle_doublon),
             )
 
     def entreprise_deja_vue(self, entreprise: Entreprise) -> bool:

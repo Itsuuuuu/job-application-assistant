@@ -28,7 +28,22 @@ un bouton « Obtenir ma clé » (toutes sont gratuites).
 | La Bonne Alternance | Offres d'alternance et entreprises qui prennent des alternants |
 | La Bonne Boîte (France Travail) | Entreprises qui devraient recruter (stage, CDI), pour des candidatures spontanées |
 | Adzuna | Offres de stage, d'alternance et de CDI reprises de nombreux sites |
+| Fonction publique | Offres de l'État, des collectivités et des hôpitaux (données publiques, chaque semaine) |
 | Pages carrières | Les offres des entreprises que tu choisis (colle l'adresse de leur page carrières) |
+| Himalayas, Remotive | Offres en télétravail ouvertes depuis la France |
+
+Une même offre publiée sur plusieurs sites n'apparaît qu'une fois.
+
+## Au premier lancement
+
+Une fenêtre « Bienvenue » te propose d'importer ton CV, ton archive LinkedIn et tes projets GitHub : tout va dans
+un brouillon de profil que tu relis avant d'enregistrer (bouton « Importer LinkedIn / GitHub » dans « Mon profil »).
+
+## Candidatures spontanées
+
+Dans « Mes candidatures », le bloc « Candidatures spontanées » : « Chercher les adresses avec l'IA » trouve l'adresse
+publiée par chaque entreprise (vérifiée sur la page, jamais inventée ; 3 par jour), puis un bouton te demande « Oui »
+ou « Non » pour toutes les envoyer d'un coup depuis ta boîte mail (bouton « Configurer ma boîte mail »).
 
 LinkedIn, Indeed ou Welcome to the Jungle n'ont pas d'accès autorisé : ajoute ces offres à la main (lien ou fichier).
 

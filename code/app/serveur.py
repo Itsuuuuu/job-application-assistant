@@ -117,7 +117,7 @@ def recherche_post():
         raise ValueError("Indique une ville autour de laquelle chercher.")
     bilan = lancer_recherche(ParametresRecherche.model_validate(donnees))
     erreurs = bilan.erreurs + automatique.apres_recherche()  # revérifie les offres, puis juge seul (mode automatique)
-    return jsonify(vues=bilan.vues, deja_connues=bilan.deja_connues, ecartees=len(bilan.ecartees),
+    return jsonify(vues=bilan.vues, deja_connues=bilan.deja_connues, doublons=bilan.doublons, ecartees=len(bilan.ecartees),
                    nouvelles=len(bilan.nouvelles), entreprises=len(bilan.entreprises), erreurs=erreurs)
 
 
@@ -194,13 +194,13 @@ def jugement_importer():
 
 @app.get("/api/tri/offres")
 def tri_offres():
-    from app.sources import SOURCES, adzuna
+    from app.sources import SOURCES
 
     offres = a_trier()
-    for o in offres:  # d'où vient l'offre ; Adzuna exige sa mention, avec un lien, sur chaque annonce affichée
+    for o in offres:  # d'où vient l'offre ; Adzuna, Himalayas et Remotive exigent leur mention, avec un lien
         source = SOURCES.get(o["source"])
         o["source_libelle"] = source.LIBELLE if source else o["source"]
-        o["source_lien"] = adzuna.SITE if o["source"] == adzuna.NOM else None
+        o["source_lien"] = getattr(source, "SITE", None)
     return jsonify(offres)
 
 
@@ -259,7 +259,8 @@ def envoi_config():
                                int(d["port"]) if d.get("port") else None,
                                int(d["max_par_jour"]) if d.get("max_par_jour") else None,
                                int(d["pause_secondes"]) if d.get("pause_secondes") else None,
-                               d.get("copie_a_moi") if isinstance(d.get("copie_a_moi"), bool) else None)
+                               d.get("copie_a_moi") if isinstance(d.get("copie_a_moi"), bool) else None,
+                               d.get("nom_expediteur") if isinstance(d.get("nom_expediteur"), str) else None)
     return jsonify(ok=True, message=message, envoi=envoi.etat())
 
 
@@ -279,6 +280,35 @@ def envoi_lancer():
     resultat = envoi.envoyer()  # toutes les candidatures spontanées prêtes, rien d'autre
     return jsonify(resultat | {"message": f"Envoi lancé : {resultat['total']} mail(s), un toutes les "
                                           f"{envoi.charger_config().pause_secondes} s."})
+
+
+@app.get("/api/adresses")
+def adresses_get():
+    from app import adresses
+
+    return jsonify(sans_adresse=len(adresses.sans_adresse()), cherchees_aujourd_hui=adresses.cherchees_aujourd_hui(),
+                   max_par_jour=charger_reglages().max_adresses_par_jour, automatique=automatique.mode_automatique(),
+                   progres=adresses.progres())
+
+
+@app.post("/api/adresses/chercher")
+def adresses_chercher():
+    from app import adresses
+
+    if not automatique.mode_automatique():  # copier-coller : la consigne à donner à ton IA (avec recherche web)
+        return jsonify(consigne=adresses.consigne_copier_coller(), progres=adresses.progres())
+    if not adresses.sans_adresse():
+        raise ValueError("Aucune candidature spontanée rédigée sans adresse.")
+    if charger_reglages().max_adresses_par_jour <= adresses.cherchees_aujourd_hui():
+        raise ValueError("Plafond du jour atteint pour la recherche d'adresses : réessaie demain (Réglages pour le changer).")
+    return jsonify(consigne=None, progres=adresses.completer(attendre=False))
+
+
+@app.post("/api/adresses/importer")
+def adresses_importer():
+    from app import adresses
+
+    return jsonify(adresses.importer())
 
 
 @app.get("/api/envoi/progres")
@@ -451,6 +481,49 @@ def usage_actualiser():
 @app.get("/api/documents")
 def documents_liste():
     return jsonify(documents.lister())
+
+
+# --- Première utilisation et imports (LinkedIn, GitHub) dans le brouillon du profil ----------
+
+def _message_import(compte: dict, source: str) -> str:
+    if not compte:
+        return f"{source} : rien de nouveau, tout est déjà dans ton profil."
+    detail = ", ".join(f"{n} {rubrique}" for rubrique, n in compte.items())
+    return f"{source} : {detail} ajouté(s) au brouillon. Relis-le dans « Mon profil » avant d'enregistrer."
+
+
+@app.get("/api/accueil")
+def accueil_get():
+    from app import imports
+
+    return jsonify(afficher=imports.accueil_a_afficher())
+
+
+@app.post("/api/accueil/fini")
+def accueil_fini():
+    from app import imports
+
+    imports.accueil_fini()
+    return jsonify(ok=True)
+
+
+@app.post("/api/import/linkedin")
+def import_linkedin():
+    from app import imports
+
+    archive = request.files.get("fichier")
+    if archive is None:
+        raise ValueError("Choisis l'archive .zip téléchargée depuis LinkedIn.")
+    compte = imports.importer_linkedin(archive.read())
+    return jsonify(ok=True, ajouts=compte, message=_message_import(compte, "LinkedIn"))
+
+
+@app.post("/api/import/github")
+def import_github():
+    from app import imports
+
+    compte = imports.importer_github(str(corps().get("utilisateur", "")))
+    return jsonify(ok=True, ajouts=compte, message=_message_import(compte, "GitHub"))
 
 
 @app.post("/api/documents")

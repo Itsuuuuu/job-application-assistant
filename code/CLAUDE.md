@@ -84,24 +84,42 @@ la rédaction dans `code/app/redaction.py`. Deux modes, choisis dans les Réglag
 - `mes_documents/.profil/` : source de vérité en YAML (expériences, formations, compétences, projets, infos perso)
   + `resume_court.md` pour le jugement. Le PDF n'est qu'une sortie, jamais une source.
 - `mes_documents/` (cv/, diplomes/, projets/, objectifs/, autres/) : documents donnés par l'utilisateur.
-- Import possible : export de données LinkedIn (archive téléchargée à la main), API publique GitHub (projets).
+- Imports : archive LinkedIn et GitHub (voir « Imports » ci-dessous).
 
-## Sources d'offres (vérifiées dans la doc officielle le 2026-10-17 ; une source = un module de `code/app/sources/`)
+## Sources d'offres (vérifiées dans la doc officielle les 17 et 18 octobre 2026 ; une source = un module de `code/app/sources/`)
 Réglables dans Réglages > Configuration, « Sources d'offres » (clé, interrupteur). Clés dans `code/.env`, hors git.
+L'ordre de `SOURCES` compte : une même offre vue sur plusieurs sites (même entreprise sans forme juridique, même intitulé
+sans « H/F », même contrat) n'est gardée qu'une fois, depuis la première source ; ensuite elle est ignorée (« doublons »).
 - **La Bonne Alternance** (alternance : offres + recruteurs pour candidatures spontanées), clé gratuite.
 - **La Bonne Boîte v2** (France Travail) : entreprises qui recrutent (stage, CDI), compte francetravail.io, licence Etalab.
-- **Adzuna** (agrégateur : stage, alternance, CDI) : clé gratuite, 250 appels/jour ; mention « Adzuna » avec lien
-  obligatoire sur chaque annonce affichée.
+- **Fonction publique** : open data « Offres diffusées sur Choisir le Service Public » (data.gouv, Licence Ouverte,
+  hebdomadaire, ~120 Mo) : téléchargé au plus une fois par semaine, réduit aux offres publiées, filtré par sujet et lieu.
 - **Pages carrières** d'entreprises choisies, via les API publiques officielles de Greenhouse, Lever, Ashby,
   Recruitee et Personio (sans clé).
-- Écartées : API France Travail « Offres d'emploi » (retirée du public, accès sur demande), Jooble (500 requêtes à vie),
-  SmartRecruiters (clé de l'entreprise), Welcome to the Jungle (API réservée à ses clients), envoi de candidature
-  La Bonne Alternance (refusé aux usages individuels). Le reste s'ajoute à la main (lien ou fichier).
+- **Adzuna** (agrégateur : stage, alternance, CDI) : clé gratuite, 250 appels/jour.
+- **Himalayas** et **Remotive** (télétravail ouvert à la France / l'Europe) : sans clé ; sites en anglais (mots du sujet
+  traduits) ; Remotive lu au plus toutes les 6 h.
+- Mention « via <source> » avec lien sur chaque offre affichée (obligatoire pour Adzuna, Himalayas, Remotive).
+- Écartées : API France Travail « Offres d'emploi » (retirée du public), Careerjet (compte éditeur de site + IP du visiteur),
+  Jooble (500 requêtes à vie), SmartRecruiters, Workable, Breezy, Teamtailor (clé de l'entreprise), Pinpoint (doc floue),
+  Welcome to the Jungle, HelloWork, APEC, JobTeaser, LinkedIn, Indeed (pas d'API publique pour un candidat), envoi de
+  candidature La Bonne Alternance (refusé aux usages individuels). Le reste s'ajoute à la main (lien ou fichier).
+- Pré-filtre évident en plus (0 token) : intitulé « senior / lead / directeur… » écarté avec sa raison.
+
+## Adresses des candidatures spontanées (`code/app/adresses.py`)
+Les sources n'en donnent pas. Code d'abord (pages contact / mentions légales du site connu, 0 token), sinon Claude (Haiku)
+avec la recherche web pour seul outil donne une adresse ET la page où elle est écrite ; le code relit la page : l'adresse
+doit y être écrite et la page doit citer l'entreprise (nom ou SIREN), sinon refus. Jamais d'adresse personnelle devinée.
+≈ 35 000 tokens par entreprise (mesuré) : plafond `max_adresses_par_jour` (3 par défaut).
+
+## Imports (`code/app/imports.py`), proposés à la première utilisation (fenêtre « Bienvenue »)
+Archive LinkedIn (.zip téléchargé à la main, pas de scraping) et dépôts publics GitHub (API officielle) -> brouillon
+du profil, relu avant d'être enregistré. Rien d'inventé (« A_COMPLETER »), rien de dupliqué, 0 token.
 
 ## Stack proposée
 Python 3.11+, `pydantic` (validation du profil et des sorties JSON), SQLite, `requests`, génération PDF (WeasyPrint ou ReportLab),
 interface locale simple (Streamlit ou Flask), notification système (ex. `plyer`) ou mail à moi-même.
-Planification via cron / Planificateur de tâches : l'ordinateur doit être allumé.
+Pas de planification : c'est moi qui lance l'application et la recherche quand je veux (décision du 2026-10-18).
 
 ## Méthode de travail
 Procéder par étapes, chacune utilisable seule :
@@ -110,7 +128,7 @@ Procéder par étapes, chacune utilisable seule :
 3. Mail + fiche entreprise
 4. Recherche via API + niveau 0 (nettoyage, pré-filtre, mémoire)
 5. Jugement en lot (niveau 1) + tri + interface de validation
-6. Planification + notification (puis test du Mode B)
+6. ~~Planification~~ abandonnée (je lance moi-même) ; Mode B (`claude -p`) fait
 Avant chaque étape : annoncer le plan et ce qui sera testé. Écrire des tests pour la règle n°1
 (le CV généré ne contient aucun fait absent du profil), pour le nettoyage/pré-filtre et pour le cache.
 Niveau de l'utilisateur : débutant en code. Expliquer brièvement chaque choix technique.

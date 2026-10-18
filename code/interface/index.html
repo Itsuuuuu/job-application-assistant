@@ -1765,6 +1765,17 @@ input[type=range]{accent-color:var(--btn)}
                 </sc-if>
                 <sc-if value="{{envBar.pasDemande}}" hint-placeholder-val="{{ true }}"><button class="btn btn-primary" onClick="{{envBar.envoyer}}" disabled="{{envBar.off}}">{{envBar.label}}</button></sc-if>
                 <sc-for list="{{envBar.bloquees}}" as="b" hint-placeholder-count="0"><div class="sub" style="font-size:12.5px">{{b.t}}</div></sc-for>
+                <sc-if value="{{adr.show}}" hint-placeholder-val="{{ false }}">
+                  <div class="stack" style="gap:6px;border-top:.5px solid var(--line);padding-top:10px">
+                    <div class="sub" style="font-size:13px">{{adr.texte}}</div>
+                    <button class="btn" onClick="{{adr.chercher}}" disabled="{{adr.off}}">{{adr.label}}</button>
+                    <sc-if value="{{adr.consigne}}" hint-placeholder-val="{{ false }}">
+                      <div class="copybox">{{adr.consigne}}</div>
+                      <div class="row" style="gap:8px"><button class="btn" onClick="{{adr.copier}}">Copier la demande</button><button class="btn btn-green" onClick="{{adr.importer}}">J'ai fini</button></div>
+                    </sc-if>
+                    <sc-for list="{{adr.lignes}}" as="l" hint-placeholder-count="0"><div class="sub" style="font-size:12.5px">{{l.t}}</div></sc-for>
+                  </div>
+                </sc-if>
                 <sc-if value="{{envBar.progres}}" hint-placeholder-val="{{ false }}"><div class="sub" style="color:var(--ink)">{{envBar.progres}}</div></sc-if>
                 <sc-for list="{{envBar.erreurs}}" as="er" hint-placeholder-count="0"><div class="sub" style="color:#B3261E;font-size:13px">{{er.t}}</div></sc-for>
               </div>
@@ -2116,26 +2127,9 @@ input[type=range]{accent-color:var(--btn)}
             <sc-if value="{{carr.msg}}" hint-placeholder-val="{{ false }}"><div class="sub" style="color:var(--ink)">{{carr.msg}}</div></sc-if>
             <sc-if value="{{carr.err}}" hint-placeholder-val="{{ false }}"><div class="sub" style="color:#B3261E">{{carr.err}}</div></sc-if>
           </div>
-          <div class="card stack cfgcle">
-            <b>Ta boîte mail (pour l'envoi groupé)</b>
-            <div class="sub">{{envCfg.etatTxt}}</div>
-            <div class="row" style="gap:10px;flex-wrap:nowrap">
-              <input class="field grow" type="email" autocomplete="off" placeholder="ton.adresse@gmail.com" aria-label="Ton adresse mail" value="{{envCfg.adresse}}" onInput="{{envCfg.setAdresse}}">
-              <input class="field grow" type="password" autocomplete="new-password" placeholder="Mot de passe d'application" aria-label="Mot de passe d'application" value="{{envCfg.mdp}}" onInput="{{envCfg.setMdp}}" onKeyDown="{{envCfg.key}}">
-            </div>
-            <div class="row sub" style="gap:10px;flex-wrap:nowrap;font-size:12px;margin-bottom:-6px"><span class="grow">Serveur d'envoi</span><span style="width:90px;flex:none">Port</span><span style="width:130px;flex:none">Mails par jour, au plus</span></div>
-            <div class="row" style="gap:10px;flex-wrap:nowrap">
-              <input class="field grow" type="text" autocomplete="off" placeholder="Serveur d'envoi (trouvé seul pour Gmail, iCloud…)" aria-label="Serveur d'envoi" value="{{envCfg.serveur}}" onInput="{{envCfg.setServeur}}">
-              <input class="field" style="width:90px;flex:none" type="number" placeholder="Port" aria-label="Port" value="{{envCfg.port}}" onInput="{{envCfg.setPort}}">
-              <input class="field" style="width:130px;flex:none" type="number" min="1" max="50" placeholder="Max par jour" aria-label="Mails au plus par jour" value="{{envCfg.max}}" onInput="{{envCfg.setMax}}">
-            </div>
-            <div class="row" style="gap:14px">
-              <button class="btn btn-primary" onClick="{{envCfg.save}}" disabled="{{envCfg.busy}}">Vérifier et enregistrer</button>
-              <sc-if value="{{envCfg.aide}}" hint-placeholder-val="{{ true }}"><a href="{{envCfg.aide}}" target="_blank" rel="noopener">Créer un mot de passe d'application ↗</a></sc-if>
-              <sc-if value="{{envCfg.pret}}" hint-placeholder-val="{{ false }}"><button class="linkbtn" onClick="{{envCfg.oublier}}">Oublier le mot de passe</button></sc-if>
-            </div>
-            <sc-if value="{{envCfg.msg}}" hint-placeholder-val="{{ false }}"><div class="sub" style="color:var(--ink)">{{envCfg.msg}}</div></sc-if>
-            <sc-if value="{{envCfg.err}}" hint-placeholder-val="{{ false }}"><div class="sub" style="color:#B3261E">{{envCfg.err}}</div></sc-if>
+          <div class="card cfgcle" style="display:flex;align-items:center;gap:16px">
+            <div class="grow stack" style="gap:4px"><b>Ta boîte mail (pour l'envoi des candidatures spontanées)</b><span class="sub">{{mbResume}}</span></div>
+            <button class="btn btn-primary" style="flex:none" onClick="{{ouvrirBoite}}">{{mbBouton}}</button>
           </div>
           <div class="row" style="gap:12px;margin-top:4px">
             <button class="btn" onClick="{{cfgDocs.open}}">Ouvrir mes documents</button>
@@ -2162,7 +2156,7 @@ input[type=range]{accent-color:var(--btn)}
           <div class="card stack pfprep">
             <div class="row" style="justify-content:space-between;gap:14px;flex-wrap:nowrap;align-items:center">
               <div><b style="font-size:15px">Préparer mon profil depuis mon CV</b><div class="sub" style="font-size:13px;margin-top:2px">Rien n'est inventé : ce qui manque reste « à compléter », à toi de le remplir.</div></div>
-              <button class="btn btn-primary" style="flex:none" onClick="{{pf.prepare}}" disabled="{{pf.busy}}">{{pf.prepareLabel}}</button>
+              <div class="row" style="gap:8px;flex:none"><button class="btn" onClick="{{ouvrirImports}}">Importer LinkedIn / GitHub</button><button class="btn btn-primary" style="flex:none" onClick="{{pf.prepare}}" disabled="{{pf.busy}}">{{pf.prepareLabel}}</button></div>
             </div>
             <sc-if value="{{pf.consigne}}" hint-placeholder-val="{{ false }}">
               <div class="copybox">{{pf.consigne}}</div>
@@ -2295,6 +2289,75 @@ input[type=range]{accent-color:var(--btn)}
   </div>
   </sc-if>
 
+  <!-- Fenêtre : bienvenue / imports (première utilisation, puis depuis « Mon profil ») -->
+  <sc-if value="{{acc.open}}" hint-placeholder-val="{{ false }}">
+  <div class="scrim">
+    <div class="sheet offsheet" role="dialog" aria-label="Bienvenue" style="width:min(620px,94vw);max-height:92vh;overflow:auto">
+      <h2>{{acc.titre}}</h2>
+      <div class="sub" style="font-size:14px;margin-top:-6px">Gagne du temps : importe ce que tu as déjà. Tout va dans un brouillon que tu relis dans « Mon profil » avant de l'enregistrer. Rien n'est inventé : ce qui manque reste « à compléter ».</div>
+      <div class="label">1. Ton CV (PDF, Word…)</div>
+      <label class="btn" style="align-self:flex-start">Ajouter mon CV<input class="vh" type="file" accept=".pdf,.doc,.docx,.odt,.rtf,.txt,.md" onChange="{{acc.cv}}"></label>
+      <div class="label">2. Ton profil LinkedIn</div>
+      <div class="sub" style="font-size:13px">Sur LinkedIn : Moi &gt; Paramètres et confidentialité &gt; Confidentialité des données &gt; « Obtenir une copie de vos données ». LinkedIn t'envoie une archive .zip par mail : choisis-la ici.</div>
+      <label class="btn" style="align-self:flex-start">Choisir l'archive LinkedIn (.zip)<input class="vh" type="file" accept=".zip" onChange="{{acc.linkedin}}"></label>
+      <div class="label">3. Tes projets GitHub</div>
+      <div class="row" style="gap:8px;flex-wrap:nowrap">
+        <input class="field grow" type="text" placeholder="Ton nom d'utilisateur GitHub (ou l'adresse de ton profil)" aria-label="Nom d'utilisateur GitHub" value="{{acc.github}}" onInput="{{acc.setGithub}}" onKeyDown="{{acc.keyGithub}}">
+        <button class="btn" style="flex:none" onClick="{{acc.importerGithub}}" disabled="{{acc.busy}}">Importer</button>
+      </div>
+      <sc-for list="{{acc.messages}}" as="m" hint-placeholder-count="0"><div class="sub" style="color:{{m.couleur}};font-size:13px">{{m.t}}</div></sc-for>
+      <div class="row" style="justify-content:flex-end;gap:8px">
+        <button class="btn btn-rose" onClick="{{acc.plusTard}}">{{acc.plusTardLabel}}</button>
+        <button class="btn btn-green" onClick="{{acc.voirProfil}}">Voir mon profil</button>
+      </div>
+    </div>
+  </div>
+  </sc-if>
+
+  <!-- Fenêtre : ma boîte mail (envoi des candidatures spontanées) -->
+  <sc-if value="{{mb.open}}" hint-placeholder-val="{{ false }}">
+  <div class="scrim">
+    <div class="sheet offsheet" role="dialog" aria-label="Ma boîte mail" style="width:min(620px,94vw);max-height:92vh;overflow:auto">
+      <h2>Ma boîte mail</h2>
+      <div class="sub" style="font-size:14px;margin-top:-6px">Elle sert seulement à envoyer d'un coup tes candidatures spontanées, après ton « Oui ». Le mot de passe reste dans le trousseau de ton ordinateur : il n'est jamais écrit dans un fichier.</div>
+      <div class="label">1. Ta messagerie</div>
+      <div class="seg" role="group" aria-label="Ta messagerie" style="flex-wrap:wrap;align-self:flex-start">
+        <sc-for list="{{mb.fournisseurs}}" as="f" hint-placeholder-count="5"><button class="{{f.cls}}" onClick="{{f.choisir}}">{{f.nom}}</button></sc-for>
+      </div>
+      <div class="notice sub" style="font-size:13px">{{mb.aide}}<sc-if value="{{mb.lien}}" hint-placeholder-val="{{ true }}"> <a href="{{mb.lien}}" target="_blank" rel="noopener">Ouvrir la page ↗</a></sc-if></div>
+      <div class="label">2. Ton compte</div>
+      <div><label class="label" for="mb-adresse">Adresse mail</label><input id="mb-adresse" class="field" type="email" autocomplete="off" placeholder="ton.adresse@gmail.com" value="{{mb.adresse}}" onInput="{{mb.set.adresse}}"></div>
+      <div><label class="label" for="mb-nom">Nom affiché chez le destinataire</label><input id="mb-nom" class="field" type="text" placeholder="{{mb.nomProfil}}" value="{{mb.nom}}" onInput="{{mb.set.nom}}"></div>
+      <div><label class="label" for="mb-mdp">{{mb.libelleMdp}}</label>
+        <div class="row" style="gap:8px;flex-wrap:nowrap"><input id="mb-mdp" class="field grow" type="{{mb.typeMdp}}" autocomplete="new-password" placeholder="{{mb.placeholderMdp}}" value="{{mb.mdp}}" onInput="{{mb.set.mdp}}"><button class="btn" style="flex:none" onClick="{{mb.voir}}">{{mb.voirLabel}}</button></div>
+      </div>
+      <div class="label">3. Envoi</div>
+      <div class="row" style="gap:12px;flex-wrap:nowrap">
+        <div class="grow"><label class="label" for="mb-max">Mails par jour, au plus</label><input id="mb-max" class="field" type="number" min="1" max="50" value="{{mb.max}}" onInput="{{mb.set.max}}"></div>
+        <div class="grow"><label class="label" for="mb-pause">Pause entre deux mails (secondes)</label><input id="mb-pause" class="field" type="number" min="5" max="600" value="{{mb.pause}}" onInput="{{mb.set.pause}}"></div>
+      </div>
+      <label class="chk {{mb.copieCls}}"><input type="checkbox" checked="{{mb.copie}}" onChange="{{mb.toggleCopie}}"><span>M'envoyer une copie de chaque mail</span></label>
+      <button class="linkbtn" style="align-self:flex-start" onClick="{{mb.toggleAvance}}">{{mb.avanceLabel}}</button>
+      <sc-if value="{{mb.avance}}" hint-placeholder-val="{{ false }}">
+        <div class="row" style="gap:12px;flex-wrap:nowrap">
+          <div class="grow"><label class="label" for="mb-serveur">Serveur d'envoi (SMTP)</label><input id="mb-serveur" class="field" type="text" placeholder="smtp.exemple.fr" value="{{mb.serveur}}" onInput="{{mb.set.serveur}}"></div>
+          <div style="width:110px;flex:none"><label class="label" for="mb-port">Port</label><input id="mb-port" class="field" type="number" value="{{mb.port}}" onInput="{{mb.set.port}}"></div>
+        </div>
+      </sc-if>
+      <sc-if value="{{mb.msg}}" hint-placeholder-val="{{ false }}"><div class="sub" style="color:var(--ink)">{{mb.msg}}</div></sc-if>
+      <sc-if value="{{mb.err}}" hint-placeholder-val="{{ false }}"><div class="sub" style="color:#B3261E">{{mb.err}}</div></sc-if>
+      <div class="row" style="justify-content:space-between;gap:8px;align-items:center">
+        <sc-if value="{{mb.pret}}" hint-placeholder-val="{{ false }}"><button class="linkbtn" onClick="{{mb.oublier}}">Oublier le mot de passe</button></sc-if>
+        <span class="grow"></span>
+        <div class="row" style="gap:8px">
+          <button class="btn btn-rose" onClick="{{mb.fermer}}">Fermer</button>
+          <button class="btn btn-green" onClick="{{mb.save}}" disabled="{{mb.busy}}">{{mb.saveLabel}}</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  </sc-if>
+
   <sc-if value="{{offerOpen}}" hint-placeholder-val="{{ false }}">
   <div class="omod" onKeyDown="{{offerKey}}">
     <div class="oscrim" onClick="{{closeOffer}}" aria-hidden="true"></div>
@@ -2336,7 +2399,7 @@ class Component extends DCLogic {
     toast: '', busy: false, menuOpen: false, offerSel: null, suivi: [], suiviFiltre: 'tous', histFiltre: 'tous', suiviAdd: false, sv: { entreprise: '', poste: '', date: '', contrat: 'alternance' },
     dispoOpen: false, dMode: 'depuis', dYear: new Date().getFullYear() + 1, dStart: null, dEnd: null, dTarget: 'start',
     cat: 'vrai', domOpen: false, domCustom: '', docs: [], docCat: 'cv', dragOver: false,
-    ia: { fournisseur: 'claude_code', modele: '', url_base: '', mode: 'api', cle_definie: false }, iaKey: '', iaTest: '', redige: false, usage: null, usageBusy: false, config: null, env: null, envApercu: null, envAsk: false, envProg: null, envForm: { adresse: '', mdp: '', serveur: '', port: '', max: '', busy: false, msg: '', err: '' }, sources: [], carrieres: [], srcEdit: {}, carr: { lien: '', nom: '', busy: false, msg: '', err: '' }, cfgCle: { open: false, val: '', msg: '', err: '', busy: false }, cfgDocs: false, pf: null, pfSaved: null, pfManques: [], pfDraft: false, pfBusy: false, pfConsigne: '', pfOpen: {}, modeles: [], envoiIgnore: {}
+    ia: { fournisseur: 'claude_code', modele: '', url_base: '', mode: 'api', cle_definie: false }, iaKey: '', iaTest: '', redige: false, usage: null, usageBusy: false, config: null, accOpen: false, accPremiere: false, accGithub: '', accBusy: false, accMsgs: [], env: null, envApercu: null, envAsk: false, adr: null, adrConsigne: '', adrBilan: null, envProg: null, mbOpen: false, mbForm: null, sources: [], carrieres: [], srcEdit: {}, carr: { lien: '', nom: '', busy: false, msg: '', err: '' }, cfgCle: { open: false, val: '', msg: '', err: '', busy: false }, cfgDocs: false, pf: null, pfSaved: null, pfManques: [], pfDraft: false, pfBusy: false, pfConsigne: '', pfOpen: {}, modeles: [], envoiIgnore: {}
   };
 
   componentDidMount() {
@@ -2374,6 +2437,7 @@ class Component extends DCLogic {
     this.loadUsage();
     const cfg = await this.loadConfig();
     if (first && cfg && !cfg.pret) this.setState({ screen: 'configuration' });
+    if (first) { try { const a = await API.accueil.get(); if (a.afficher) this.setState({ accOpen: true, accPremiere: true }); } catch (e) { /* pas grave */ } }
     if (first && r[3].length) {
       const prem = r[3].find((d) => ['a_relire', 'modifie'].includes(d.statut)) || r[3][0];
       this.openDossier(prem.id);
@@ -2417,28 +2481,82 @@ class Component extends DCLogic {
       this.loadConfig();
     } catch (e) { maj({ busy: false, err: (e && e.message) || 'Clé refusée.' }); }
   }
+  accMessage(t, ok) { this.setState({ accMsgs: this.state.accMsgs.concat([{ t, couleur: ok ? 'var(--ink)' : '#B3261E' }]) }); }
+  async accImport(fn) {
+    if (this.state.accBusy) return;
+    this.setState({ accBusy: true });
+    try { const r = await fn(); this.accMessage(r.message || 'Importé.', true); this.loadProfil(); }
+    catch (e) { this.accMessage((e && e.message) || 'Import impossible.', false); }
+    this.setState({ accBusy: false });
+  }
+  async accFermer(versProfil) {
+    if (this.state.accPremiere) { try { await API.accueil.fini(); } catch (e) { /* on redemandera */ } }
+    this.setState({ accOpen: false, accPremiere: false, accMsgs: [] });
+    if (versProfil) this.goTo('profil');
+  }
   async loadEnvoi() {
     const r = await this.safe(() => API.envoi.get());
-    if (!r) return;
-    const f = this.state.envForm;
-    this.setState({ env: r, envForm: Object.assign({}, f, { adresse: f.adresse || r.adresse || '', serveur: f.serveur || r.serveur || '', port: f.port || (r.serveur ? String(r.port) : ''), max: f.max || String(r.max_par_jour || '') }) });
+    if (!r) return null;
+    this.setState({ env: r });
     if (r.progres && r.progres.en_cours) this.suivreEnvoi();
+    return r;
   }
-  async saveEnvoi() {
-    const f = this.state.envForm;
-    if (f.busy) return;
-    this.setState({ envForm: Object.assign({}, f, { busy: true, msg: '', err: '' }) });
+  async ouvrirBoite() {
+    const e = (await this.loadEnvoi()) || {};
+    const f = (e.fournisseurs || []).find((x) => x.id === e.fournisseur) || (e.fournisseurs || [])[0] || {};
+    this.setState({ mbOpen: true, mbForm: { fournisseur: f.id || 'gmail', adresse: e.adresse || '', nom: e.nom_expediteur || '', mdp: '', voir: false,
+      max: String(e.max_par_jour || 10), pause: String(e.pause_secondes || 30), copie: e.copie_a_moi !== false,
+      serveur: e.serveur || f.serveur || '', port: String(e.port || f.port || 587), avance: f.id === 'autre', busy: false, msg: '', err: '' } });
+  }
+  async saveBoite() {
+    const f = this.state.mbForm;
+    if (!f || f.busy) return;
+    const maj = (patch) => this.setState({ mbForm: Object.assign({}, this.state.mbForm, patch) });
+    maj({ busy: true, msg: '', err: '' });
     try {
-      const r = await API.envoi.config({ adresse: f.adresse.trim(), mot_de_passe: f.mdp, serveur: f.serveur.trim(), port: f.port ? Number(f.port) : null, max_par_jour: f.max ? Number(f.max) : null });
-      this.setState({ env: Object.assign({}, this.state.env, r.envoi), envForm: Object.assign({}, this.state.envForm, { busy: false, mdp: '', serveur: r.envoi.serveur, port: String(r.envoi.port), msg: r.message, err: '' }) });
-    } catch (e) { this.setState({ envForm: Object.assign({}, this.state.envForm, { busy: false, err: (e && e.message) || 'Connexion refusée.' }) }); }
+      const r = await API.envoi.config({ adresse: f.adresse.trim(), mot_de_passe: f.mdp, nom_expediteur: f.nom.trim(),
+        serveur: f.serveur.trim(), port: f.port ? Number(f.port) : null, max_par_jour: f.max ? Number(f.max) : null,
+        pause_secondes: f.pause ? Number(f.pause) : null, copie_a_moi: !!f.copie });
+      this.setState({ env: Object.assign({}, this.state.env, r.envoi) });
+      maj({ busy: false, mdp: '', msg: r.message, err: '' });
+      this.loadApercu();
+    } catch (e) { maj({ busy: false, err: (e && e.message) || 'Connexion refusée.' }); }
   }
   async oublierEnvoi() {
     const r = await this.safe(() => API.envoi.oublier());
     if (r) { this.setState({ env: Object.assign({}, this.state.env, r.envoi) }); this.say('Mot de passe retiré du trousseau'); }
   }
   async loadApercu() {
-    try { const a = await API.envoi.apercu(); this.setState({ envApercu: a }); return a; } catch (e) { return null; }
+    try {
+      const r = await Promise.all([API.envoi.apercu(), API.adresses.get()]);
+      this.setState({ envApercu: r[0], adr: r[1] });
+      if (r[1].progres && r[1].progres.en_cours) this.suivreAdresses();
+      return r[0];
+    } catch (e) { return null; }
+  }
+  async chercherAdresses() {
+    try {
+      const r = await API.adresses.chercher();
+      if (r.consigne) { this.setState({ adrConsigne: r.consigne }); return; }
+      this.setState({ adr: Object.assign({}, this.state.adr, { progres: r.progres }), adrBilan: null });
+      this.say('Recherche des adresses lancée');
+      this.suivreAdresses();
+    } catch (e) { this.say((e && e.message) || 'Recherche impossible'); }
+  }
+  suivreAdresses() {
+    clearTimeout(this._adrT);
+    this._adrT = setTimeout(async () => {
+      try {
+        const a = await API.adresses.get();
+        this.setState({ adr: a });
+        if (a.progres.en_cours) this.suivreAdresses();
+        else { this.say(a.progres.trouvees.length + ' adresse(s) trouvée(s)'); this.refreshDossiers(); }
+      } catch (e) { /* on réessaiera au prochain chargement */ }
+    }, 4000);
+  }
+  async importerAdresses() {
+    const r = await this.safe(() => API.adresses.importer());
+    if (r) { this.setState({ adrConsigne: '', adrBilan: r }); this.say(r.trouvees.length + ' adresse(s) gardée(s)'); this.refreshDossiers(); }
   }
   async demanderEnvoi() {
     const a = await this.loadApercu();
@@ -2564,18 +2682,62 @@ class Component extends DCLogic {
           enregistrer: () => this.saveSourceCles(x)
         };
       }),
-      envCfg: (() => {
-        const e = s.env || {}; const f = s.envForm;
-        const dom = (f.adresse.split('@')[1] || '').toLowerCase();
-        const aide = /^(gmail|googlemail)\.com$/.test(dom) ? 'https://myaccount.google.com/apppasswords' : (/^(icloud|me|mac)\.com$/.test(dom) ? 'https://account.apple.com/account/manage' : (e.aide_mot_de_passe || ''));
-        const set = (k) => (ev) => this.setState({ envForm: Object.assign({}, this.state.envForm, { [k]: ev.target.value, msg: '', err: '' }) });
+      ouvrirImports: () => this.setState({ accOpen: true, accMsgs: [] }),
+      acc: !s.accOpen ? { open: false } : {
+        open: true, titre: s.accPremiere ? 'Bienvenue !' : 'Importer dans mon profil', github: s.accGithub, busy: s.accBusy,
+        messages: s.accMsgs, plusTardLabel: s.accPremiere ? 'Plus tard' : 'Fermer',
+        setGithub: (e) => this.setState({ accGithub: e.target.value }),
+        keyGithub: (e) => { if (e.key === 'Enter') { e.preventDefault(); this.accImport(() => API.imports.github(this.state.accGithub)); } },
+        importerGithub: () => this.accImport(() => API.imports.github(this.state.accGithub)),
+        linkedin: (e) => { const f = e.target.files && e.target.files[0]; if (f) this.accImport(() => API.imports.linkedin(f)); e.target.value = ''; },
+        cv: (e) => { const fs = e.target.files; if (fs && fs.length) this.accImport(async () => { await API.documents.ajouter(fs, 'cv'); return { message: 'CV ajouté : dans « Mon profil », clique sur « Préparer mon profil depuis mon CV ».' }; }); },
+        plusTard: () => this.accFermer(false), voirProfil: () => this.accFermer(true)
+      },
+      mbResume: (s.env || {}).pret ? 'Prête : ' + s.env.adresse + ' · ' + s.env.envoyes_aujourd_hui + ' / ' + s.env.max_par_jour + " mail(s) envoyé(s) aujourd'hui."
+        : "Facultatif : pour envoyer d'un coup tes candidatures spontanées, après ton « Oui ».",
+      mbBouton: (s.env || {}).pret ? 'Modifier' : 'Configurer ma boîte mail',
+      ouvrirBoite: () => this.ouvrirBoite(),
+      mb: (() => {
+        const f = s.mbForm; const e = s.env || {};
+        if (!s.mbOpen || !f) return { open: false };
+        const fourn = e.fournisseurs || [];
+        const cur = fourn.find((x) => x.id === f.fournisseur) || {};
+        const maj = (patch) => this.setState({ mbForm: Object.assign({}, this.state.mbForm, patch, { msg: '', err: '' }) });
+        const set = {}; ['adresse', 'nom', 'mdp', 'max', 'pause', 'serveur', 'port'].forEach((k) => { set[k] = (ev) => {
+          const patch = { [k]: ev.target.value };
+          if (k === 'adresse') { const dom = (ev.target.value.split('@')[1] || '').toLowerCase(); const x = fourn.find((y) => (y.domaines || []).includes(dom));
+            if (x) Object.assign(patch, { fournisseur: x.id, serveur: x.serveur, port: String(x.port), avance: false }); }
+          maj(patch); }; });
+        const motDePasseApp = !!cur.lien;
         return {
-          adresse: f.adresse, mdp: f.mdp, serveur: f.serveur, port: f.port, max: f.max, busy: f.busy, msg: f.msg, err: f.err, aide, pret: !!e.pret,
-          etatTxt: e.pret ? 'Prête : ' + e.adresse + ' · ' + e.envoyes_aujourd_hui + ' / ' + e.max_par_jour + ' mail(s) envoyé(s) aujourd\'hui. Le mot de passe est dans le trousseau de ton ordinateur.'
-            : "Facultatif. Avec un « mot de passe d'application » (pas ton mot de passe habituel), tu pourras envoyer d'un clic les candidatures que tu as validées.",
-          setAdresse: set('adresse'), setMdp: set('mdp'), setServeur: set('serveur'), setPort: set('port'), setMax: set('max'),
-          key: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); this.saveEnvoi(); } },
-          save: () => this.saveEnvoi(), oublier: () => this.oublierEnvoi()
+          open: true, adresse: f.adresse, nom: f.nom, nomProfil: e.nom_profil || 'Ton prénom et ton nom', mdp: f.mdp,
+          typeMdp: f.voir ? 'text' : 'password', voirLabel: f.voir ? 'Masquer' : 'Afficher', voir: () => maj({ voir: !f.voir }),
+          libelleMdp: motDePasseApp ? "Mot de passe d'application" : 'Mot de passe de la messagerie',
+          placeholderMdp: e.pret && e.adresse === f.adresse ? 'Déjà enregistré (laisse vide pour le garder)' : (motDePasseApp ? '16 caractères, donnés par ta messagerie' : ''),
+          max: f.max, pause: f.pause, copie: !!f.copie, copieCls: f.copie ? 'on' : '', toggleCopie: () => maj({ copie: !f.copie }),
+          serveur: f.serveur, port: f.port, avance: !!f.avance, avanceLabel: f.avance ? 'Masquer les réglages du serveur' : 'Réglages du serveur (SMTP)',
+          toggleAvance: () => maj({ avance: !f.avance }),
+          fournisseurs: fourn.map((x) => ({ nom: x.nom, cls: x.id === f.fournisseur ? 'on' : '', choisir: () => maj({ fournisseur: x.id, serveur: x.serveur || f.serveur, port: String(x.port || f.port), avance: x.id === 'autre' }) })),
+          aide: cur.aide || '', lien: cur.lien || '', set, msg: f.msg, err: f.err, busy: f.busy, pret: !!e.pret,
+          saveLabel: f.busy ? 'Connexion…' : 'Tester et enregistrer', save: () => this.saveBoite(),
+          oublier: () => this.oublierEnvoi(), fermer: () => this.setState({ mbOpen: false })
+        };
+      })(),
+      adr: (() => {
+        const a = s.adr; if (!a) return { show: false };
+        const p = a.progres || {}; const enCours = !!p.en_cours;
+        const lignes = (p.trouvees || []).map((t) => ({ t: '✓ ' + t })).concat((p.non_trouvees || []).map((t) => ({ t: '✗ ' + t })))
+          .concat(s.adrBilan ? s.adrBilan.trouvees.map((t) => ({ t: '✓ ' + t })).concat(s.adrBilan.refusees.map((t) => ({ t: '✗ refusée : ' + t }))) : []);
+        const reste = Math.max(a.max_par_jour - a.cherchees_aujourd_hui, 0);
+        return {
+          show: a.sans_adresse > 0 || enCours || lignes.length > 0,
+          texte: a.sans_adresse + " candidature(s) spontanée(s) sans adresse mail. L'IA cherche sur le web l'adresse publiée par chaque entreprise ; je relis la page citée et je refuse toute adresse qui n'y est pas écrite."
+            + (a.automatique ? ' Coût : environ 35 000 tokens par entreprise ; ' + reste + ' recherche(s) encore possible(s) aujourd\'hui.' : ''),
+          label: enCours ? 'Recherche en cours : ' + ((p.trouvees || []).length + (p.non_trouvees || []).length) + ' / ' + p.total + '…' : (a.automatique ? "Chercher les adresses avec l'IA" : "Préparer la demande pour mon IA"),
+          off: enCours || a.sans_adresse === 0 || (a.automatique && reste === 0),
+          chercher: () => this.chercherAdresses(),
+          consigne: s.adrConsigne, copier: () => this.copy(s.adrConsigne, 'Copié'), importer: () => this.importerAdresses(),
+          lignes
         };
       })(),
       envBar: (() => {
@@ -2584,7 +2746,7 @@ class Component extends DCLogic {
         const enCours = !!(p && p.en_cours);
         const bloq = a.bloquees.map((b) => ({ t: b.entreprise + ' : ' + b.raison }));
         return {
-          show: n > 0 || a.bloquees.length > 0 || !!p,
+          show: n > 0 || a.bloquees.length > 0 || !!p || !!(s.adr && s.adr.sans_adresse),
           aide: !e.pret ? "Pour les envoyer d'un coup, configure d'abord ta boîte mail (Réglages > Configuration). Les candidatures à une offre, tu les envoies toi-même."
             : 'Prêtes : ' + n + '. Elles partent depuis ' + e.adresse + ' avec le CV et la lettre, une copie pour toi, une pause entre deux mails (' + a.reste_aujourd_hui + ' encore possible(s) aujourd\'hui). Les candidatures à une offre, tu les envoies toi-même.',
           demande: !!s.envAsk && n > 0, pasDemande: !(s.envAsk && n > 0),
@@ -2593,7 +2755,7 @@ class Component extends DCLogic {
           oui: () => this.confirmerEnvoi(), non: () => this.setState({ envAsk: false }),
           label: !e.pret ? 'Configurer ma boîte mail' : (enCours ? 'Envoi en cours…' : 'Envoyer les ' + n + ' candidature(s) spontanée(s)'),
           off: e.pret ? (n === 0 || enCours) : false,
-          envoyer: () => (e.pret ? this.demanderEnvoi() : this.goTo('configuration')),
+          envoyer: () => (e.pret ? this.demanderEnvoi() : this.ouvrirBoite()),
           bloquees: bloq.length > 6 ? bloq.slice(0, 6).concat([{ t: '… et ' + (bloq.length - 6) + ' autre(s) pas encore prête(s).' }]) : bloq,
           progres: p ? (p.en_cours ? 'Envoi en cours : ' + p.envoyes.length + ' / ' + p.total + ' (une pause entre deux mails)…' : (p.fin ? 'Terminé : ' + p.envoyes.length + ' / ' + p.total + ' envoyée(s).' : '')) : '',
           erreurs: ((p && p.erreurs) || []).map((t) => ({ t }))
