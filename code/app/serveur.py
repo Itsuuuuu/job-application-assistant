@@ -194,13 +194,15 @@ def jugement_importer():
 
 @app.get("/api/tri/offres")
 def tri_offres():
-    from app.sources import SOURCES
+    from app.sources import SOURCES, alertes_mail
 
     offres = a_trier()
     for o in offres:  # d'où vient l'offre ; Adzuna, Himalayas et Remotive exigent leur mention, avec un lien
         source = SOURCES.get(o["source"])
         o["source_libelle"] = source.LIBELLE if source else o["source"]
         o["source_lien"] = getattr(source, "SITE", None)
+        if o["source"] == alertes_mail.NOM:  # « via Indeed (alerte mail) »
+            o["source_libelle"] = f"{alertes_mail.site_de(o['id'])} (alerte mail)"
     return jsonify(offres)
 
 
@@ -260,7 +262,10 @@ def envoi_config():
                                int(d["max_par_jour"]) if d.get("max_par_jour") else None,
                                int(d["pause_secondes"]) if d.get("pause_secondes") else None,
                                d.get("copie_a_moi") if isinstance(d.get("copie_a_moi"), bool) else None,
-                               d.get("nom_expediteur") if isinstance(d.get("nom_expediteur"), str) else None)
+                               d.get("nom_expediteur") if isinstance(d.get("nom_expediteur"), str) else None,
+                               d.get("lire_alertes") if isinstance(d.get("lire_alertes"), bool) else None,
+                               d.get("serveur_imap") if isinstance(d.get("serveur_imap"), str) else None,
+                               d.get("expediteurs_alertes") if isinstance(d.get("expediteurs_alertes"), list) else None)
     return jsonify(ok=True, message=message, envoi=envoi.etat())
 
 

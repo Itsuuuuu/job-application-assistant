@@ -130,7 +130,7 @@ def prefiltrer(offres: list[Offre], types_contrat: list[str], centre: tuple[floa
         cle = o.cle_doublon or o.id
         if o.ecart:
             raison = o.ecart
-        elif o.contrat not in types_contrat:
+        elif o.contrat and o.contrat not in types_contrat:  # contrat vide (alerte mail sans précision) : Claude en juge
             raison = f"contrat {o.contrat} non recherché"
         elif not o.ouverte:
             raison = "offre fermée"

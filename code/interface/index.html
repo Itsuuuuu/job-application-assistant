@@ -692,6 +692,8 @@ input[type=range]{accent-color:var(--btn)}
 @media (prefers-color-scheme:dark){.app.theme-auto{--ecart1:#5A606A;--ecart2:#464B54;--ecart-ink:#ECEFF3;--ecart-line:#B7BFCB}}
 .app .ovtile.o4{background:linear-gradient(135deg,var(--ecart1),var(--ecart2));color:var(--ecart-ink)}
 .app .ovtile.o4.sel,.app .ovtile.o4:hover{box-shadow:inset 0 0 0 1.5px var(--ecart-line),var(--shadow)}
+.app .ovtile.o5{background:linear-gradient(135deg,var(--blue-soft,#E3EDFB),color-mix(in srgb,var(--blue-soft,#E3EDFB) 70%,var(--card)));color:var(--b-ink,#1F4E8C)}
+.app .ovtile.o5.sel,.app .ovtile.o5:hover{box-shadow:inset 0 0 0 1.5px var(--link,#3A94FA),var(--shadow)}
 .app .why{color:var(--ink);font-size:14px;margin-top:2px}
 .app .stat.lnk{cursor:pointer;transition:box-shadow .15s}
 .app .stat.lnk:hover{box-shadow:inset 0 0 0 1.5px var(--ecart-line)}
@@ -1487,6 +1489,7 @@ input[type=range]{accent-color:var(--btn)}
             <button class="ovtile o2 {{catSel.pert}}" onClick="{{catPick.pert}}"><b>{{ov.pert}}</b><span>Offres pertinentes</span><small>Score de 10 à 13,5 sur 20</small></button>
             <button class="ovtile o1 {{catSel.peu}}" onClick="{{catPick.peu}}"><b>{{ov.peu}}</b><span>Offres peu pertinentes</span><small>Score de 0 à 9,5 sur 20</small></button>
             <button class="ovtile o4 {{catSel.ecart}}" onClick="{{catPick.ecart}}"><b>{{ov.ecart}}</b><span>Écartées par l'IA</span><small>Refusées, avec la raison</small></button>
+            <button class="ovtile o5 {{catSel.alerte}}" onClick="{{catPick.alerte}}"><b>{{ov.alerte}}</b><span>Alertes emploi (mail)</span><small>Indeed, LinkedIn, Safran… lues dans ta boîte</small></button>
           </div>
         </div>
 
@@ -1530,7 +1533,14 @@ input[type=range]{accent-color:var(--btn)}
                 </div>
               </div>
             </sc-for>
-            <sc-if value="{{catEmpty}}" hint-placeholder-val="{{ false }}"><div class="docs-empty">Aucune offre dans cette catégorie.</div></sc-if>
+            <sc-if value="{{catEmptySimple}}" hint-placeholder-val="{{ false }}"><div class="docs-empty">Aucune offre dans cette catégorie.</div></sc-if>
+            <sc-if value="{{alerteGuide}}" hint-placeholder-val="{{ false }}"><div class="stack sub" style="padding:18px 0;gap:8px;font-size:13.5px">
+              <b style="color:var(--ink)">Recevoir ici les offres d'Indeed, LinkedIn, Welcome to the Jungle, HelloWork, l'APEC, Safran…</b>
+              <span>1. Sur chaque site, crée une alerte emploi (métier, contrat, ville) avec ton adresse mail. Pour Safran : « Mon espace candidat » &gt; alertes.</span>
+              <span>2. Dans « Ma boîte mail », coche « Lire mes alertes emploi » (lecture seule : rien n'est marqué comme lu ni supprimé).</span>
+              <span>3. À chaque recherche, les offres de ces mails arrivent ici, triées et jugées comme les autres. Aucun token pour les lire.</span>
+              <button class="btn" style="align-self:flex-start" onClick="{{ouvrirBoite}}">{{alerteBouton}}</button>
+            </div></sc-if>
           </div></sc-if>
           <sc-if value="{{isEcCat}}" hint-placeholder-val="{{ false }}"><div class="card catlist {{catD}}" style="padding:0 20px">
             <sc-for list="{{ecList}}" as="o" hint-placeholder-count="3">
@@ -2337,12 +2347,17 @@ input[type=range]{accent-color:var(--btn)}
         <div class="grow"><label class="label" for="mb-pause">Pause entre deux mails (secondes)</label><input id="mb-pause" class="field" type="number" min="5" max="600" value="{{mb.pause}}" onInput="{{mb.set.pause}}"></div>
       </div>
       <label class="chk {{mb.copieCls}}"><input type="checkbox" checked="{{mb.copie}}" onChange="{{mb.toggleCopie}}"><span>M'envoyer une copie de chaque mail</span></label>
+      <div class="label">4. Alertes emploi</div>
+      <label class="chk {{mb.lireCls}}"><input type="checkbox" checked="{{mb.lire}}" onChange="{{mb.toggleLire}}"><span>Lire mes alertes emploi dans cette boîte (lecture seule)</span></label>
+      <div class="sub" style="font-size:12.5px;margin-top:-6px">Seuls les mails d'Indeed, LinkedIn, Welcome to the Jungle, HelloWork, APEC, JobTeaser, France Travail, Meteojob, Cadremploi et Safran sont ouverts. Rien n'est marqué comme lu, déplacé ni supprimé. Gmail : l'accès IMAP doit être activé dans ses réglages.</div>
+      <sc-if value="{{mb.lire}}" hint-placeholder-val="{{ false }}"><div><label class="label" for="mb-exp">Autres expéditeurs d'alertes (facultatif, séparés par des virgules)</label><input id="mb-exp" class="field" type="text" placeholder="ex. thalesgroup.com, airbus.com" value="{{mb.expediteurs}}" onInput="{{mb.set.expediteurs}}"></div></sc-if>
       <button class="linkbtn" style="align-self:flex-start" onClick="{{mb.toggleAvance}}">{{mb.avanceLabel}}</button>
       <sc-if value="{{mb.avance}}" hint-placeholder-val="{{ false }}">
         <div class="row" style="gap:12px;flex-wrap:nowrap">
           <div class="grow"><label class="label" for="mb-serveur">Serveur d'envoi (SMTP)</label><input id="mb-serveur" class="field" type="text" placeholder="smtp.exemple.fr" value="{{mb.serveur}}" onInput="{{mb.set.serveur}}"></div>
           <div style="width:110px;flex:none"><label class="label" for="mb-port">Port</label><input id="mb-port" class="field" type="number" value="{{mb.port}}" onInput="{{mb.set.port}}"></div>
         </div>
+        <div><label class="label" for="mb-imap">Serveur de lecture (IMAP, pour les alertes)</label><input id="mb-imap" class="field" type="text" placeholder="{{mb.imapDefaut}}" value="{{mb.imap}}" onInput="{{mb.set.imap}}"></div>
       </sc-if>
       <sc-if value="{{mb.msg}}" hint-placeholder-val="{{ false }}"><div class="sub" style="color:var(--ink)">{{mb.msg}}</div></sc-if>
       <sc-if value="{{mb.err}}" hint-placeholder-val="{{ false }}"><div class="sub" style="color:#B3261E">{{mb.err}}</div></sc-if>
@@ -2506,7 +2521,8 @@ class Component extends DCLogic {
     const f = (e.fournisseurs || []).find((x) => x.id === e.fournisseur) || (e.fournisseurs || [])[0] || {};
     this.setState({ mbOpen: true, mbForm: { fournisseur: f.id || 'gmail', adresse: e.adresse || '', nom: e.nom_expediteur || '', mdp: '', voir: false,
       max: String(e.max_par_jour || 10), pause: String(e.pause_secondes || 30), copie: e.copie_a_moi !== false,
-      serveur: e.serveur || f.serveur || '', port: String(e.port || f.port || 587), avance: f.id === 'autre', busy: false, msg: '', err: '' } });
+      serveur: e.serveur || f.serveur || '', port: String(e.port || f.port || 587), avance: f.id === 'autre', busy: false, msg: '', err: '',
+      lire: !!e.lire_alertes, imap: e.serveur_imap || '', expediteurs: (e.expediteurs_alertes || []).join(', ') } });
   }
   async saveBoite() {
     const f = this.state.mbForm;
@@ -2516,7 +2532,8 @@ class Component extends DCLogic {
     try {
       const r = await API.envoi.config({ adresse: f.adresse.trim(), mot_de_passe: f.mdp, nom_expediteur: f.nom.trim(),
         serveur: f.serveur.trim(), port: f.port ? Number(f.port) : null, max_par_jour: f.max ? Number(f.max) : null,
-        pause_secondes: f.pause ? Number(f.pause) : null, copie_a_moi: !!f.copie });
+        pause_secondes: f.pause ? Number(f.pause) : null, copie_a_moi: !!f.copie, lire_alertes: !!f.lire,
+        serveur_imap: (f.imap || '').trim(), expediteurs_alertes: (f.expediteurs || '').split(',').map((x) => x.trim()).filter(Boolean) });
       this.setState({ env: Object.assign({}, this.state.env, r.envoi) });
       maj({ busy: false, mdp: '', msg: r.message, err: '' });
       this.loadApercu();
@@ -2703,7 +2720,7 @@ class Component extends DCLogic {
         const fourn = e.fournisseurs || [];
         const cur = fourn.find((x) => x.id === f.fournisseur) || {};
         const maj = (patch) => this.setState({ mbForm: Object.assign({}, this.state.mbForm, patch, { msg: '', err: '' }) });
-        const set = {}; ['adresse', 'nom', 'mdp', 'max', 'pause', 'serveur', 'port'].forEach((k) => { set[k] = (ev) => {
+        const set = {}; ['adresse', 'nom', 'mdp', 'max', 'pause', 'serveur', 'port', 'imap', 'expediteurs'].forEach((k) => { set[k] = (ev) => {
           const patch = { [k]: ev.target.value };
           if (k === 'adresse') { const dom = (ev.target.value.split('@')[1] || '').toLowerCase(); const x = fourn.find((y) => (y.domaines || []).includes(dom));
             if (x) Object.assign(patch, { fournisseur: x.id, serveur: x.serveur, port: String(x.port), avance: false }); }
@@ -2715,6 +2732,8 @@ class Component extends DCLogic {
           libelleMdp: motDePasseApp ? "Mot de passe d'application" : 'Mot de passe de la messagerie',
           placeholderMdp: e.pret && e.adresse === f.adresse ? 'Déjà enregistré (laisse vide pour le garder)' : (motDePasseApp ? '16 caractères, donnés par ta messagerie' : ''),
           max: f.max, pause: f.pause, copie: !!f.copie, copieCls: f.copie ? 'on' : '', toggleCopie: () => maj({ copie: !f.copie }),
+          lire: !!f.lire, lireCls: f.lire ? 'on' : '', toggleLire: () => maj({ lire: !f.lire }), imap: f.imap, expediteurs: f.expediteurs,
+          imapDefaut: cur.imap || 'imap.exemple.fr',
           serveur: f.serveur, port: f.port, avance: !!f.avance, avanceLabel: f.avance ? 'Masquer les réglages du serveur' : 'Réglages du serveur (SMTP)',
           toggleAvance: () => maj({ avance: !f.avance }),
           fournisseurs: fourn.map((x) => ({ nom: x.nom, cls: x.id === f.fournisseur ? 'on' : '', choisir: () => maj({ fournisseur: x.id, serveur: x.serveur || f.serveur, port: String(x.port || f.port), avance: x.id === 'autre' }) })),
@@ -3194,8 +3213,8 @@ class Component extends DCLogic {
     const f = s.f; const doms = f.domaines || [];
     const SUG = ['Réseaux', 'Cybersécurité', 'Développement web', 'Développement logiciel', 'Systèmes et Linux', 'Cloud et DevOps', 'Données et IA', 'Support et infrastructure', 'Bases de données', 'Systèmes embarqués'];
     const docs = s.docs || [];
-    const catOf = (o) => (o.score >= 14 ? 'vrai' : (o.score >= 10 ? 'pert' : 'peu'));
-    const TIT = { ecart: "Offres écartées par l'IA", vrai: 'Offres vraiment pertinentes', pert: 'Offres pertinentes', peu: 'Offres peu pertinentes' };
+    const catOf = (o) => (o.source === 'alertes_mail' ? 'alerte' : (o.score >= 14 ? 'vrai' : (o.score >= 10 ? 'pert' : 'peu')));
+    const TIT = { alerte: 'Offres de tes alertes emploi (mail)', ecart: "Offres écartées par l'IA", vrai: 'Offres vraiment pertinentes', pert: 'Offres pertinentes', peu: 'Offres peu pertinentes' };
     const catOffres = s.offres.filter((o) => catOf(o) === s.cat).map((o) => Object.assign({}, o, {
       distTxt: (o.distance_km != null ? String(o.distance_km).replace('.', ',') : '?') + ' km',
       scoreTxt: String(o.score).replace('.', ','),
@@ -3254,11 +3273,12 @@ class Component extends DCLogic {
       addCustomDom: () => this.addCustomDom(),
       attachObjectif: (e) => { const files = Array.from(e.target.files || []); e.target.value = ''; this.addFiles(files, 'objectif'); },
       /* catégories de pertinence */
-      catPick: { ecart: () => this.setState({ cat: 'ecart' }), vrai: () => this.setState({ cat: 'vrai' }), pert: () => this.setState({ cat: 'pert' }), peu: () => this.setState({ cat: 'peu' }) },
-      catSel: { ecart: s.cat === 'ecart' ? 'sel' : '', vrai: s.cat === 'vrai' ? 'sel' : '', pert: s.cat === 'pert' ? 'sel' : '', peu: s.cat === 'peu' ? 'sel' : '' },
+      catPick: { alerte: () => this.setState({ cat: 'alerte' }), ecart: () => this.setState({ cat: 'ecart' }), vrai: () => this.setState({ cat: 'vrai' }), pert: () => this.setState({ cat: 'pert' }), peu: () => this.setState({ cat: 'peu' }) },
+      catSel: { alerte: s.cat === 'alerte' ? 'sel' : '', ecart: s.cat === 'ecart' ? 'sel' : '', vrai: s.cat === 'vrai' ? 'sel' : '', pert: s.cat === 'pert' ? 'sel' : '', peu: s.cat === 'peu' ? 'sel' : '' },
       offerOpen: !!so, offer: offerView, closeOffer: () => this.setState({ offerSel: null }), offerKey: (e) => { if (e.key === 'Escape') this.setState({ offerSel: null }); },
       catD: (() => { const n = s.cat === 'ecart' ? (s.ecartees || []).length : catOffres.length; return n <= 3 ? 'd1' : (n <= 6 ? 'd2' : 'd3'); })(), docD: (s.docs || []).length <= 4 ? 'd1' : ((s.docs || []).length <= 7 ? 'd2' : 'd3'),
-      catTitle: TIT[s.cat] + ' · ' + (s.cat === 'ecart' ? (s.ecartees || []).length : catOffres.length), catOffres, catEmpty: catOffres.length === 0,
+      catTitle: TIT[s.cat] + ' · ' + (s.cat === 'ecart' ? (s.ecartees || []).length : catOffres.length), catOffres, catEmpty: catOffres.length === 0, catEmptySimple: catOffres.length === 0 && s.cat !== 'alerte', alerteGuide: catOffres.length === 0 && s.cat === 'alerte',
+      alerteBouton: (s.env || {}).lire_alertes ? 'Ma boîte mail (lecture des alertes activée)' : 'Activer la lecture de mes alertes',
       isEcCat: s.cat === 'ecart', notEcCat: s.cat !== 'ecart', ecEmpty: (s.ecartees || []).length === 0,
       ecList: (s.ecartees || []).map((e) => ({ titre: e.titre, entreprise: e.entreprise, raison: e.raison, reprendre: () => this.reprendre(e.id) })),
       /* documents */
@@ -3497,7 +3517,7 @@ class Component extends DCLogic {
       accent: this.props.accent ?? '#E4D6BE',
       nav, go,
       countTri: nTri || '', countOffres: s.offres.length || '', countDossiers: nRelire || '',
-      ov: { ecart: (s.ecartees || []).length, tri: nTri, relire: nRelire, attente: nAttente, peu: s.offres.filter((o) => o.score < 10).length, pert: s.offres.filter((o) => o.score >= 10 && o.score < 14).length, vrai: s.offres.filter((o) => o.score >= 14).length },
+      ov: (() => { const parScore = s.offres.filter((o) => o.source !== 'alertes_mail'); return { ecart: (s.ecartees || []).length, tri: nTri, relire: nRelire, attente: nAttente, alerte: s.offres.length - parScore.length, peu: parScore.filter((o) => o.score < 10).length, pert: parScore.filter((o) => o.score >= 10 && o.score < 14).length, vrai: parScore.filter((o) => o.score >= 14).length }; })(),
       menuOpen: s.menuOpen, sidePos: 'left', sideCls: s.menuOpen ? 'open' : '', scrimCls: s.menuOpen ? 'open' : '',
       menuBadge: (nTri + nRelire) || '',
       ...this.dispoVals(s),

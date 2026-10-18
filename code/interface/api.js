@@ -37,6 +37,9 @@
         raison: 'Admin systèmes/réseaux et cyber (NIS 2) en alternance : cœur de cible, mais Caen à 50 km',
         resume: "Intégré·e à l'équipe Informatique, vous participez à l'administration des systèmes et réseaux et aux actions de cybersécurité liées à la conformité NIS 2…",
         lien: 'https://exemple.fr/offre', statut: 'retenue' },
+      { id: 'alertes_mail:indeed:0123456789abcdef', source: 'alertes_mail', source_libelle: 'Indeed (alerte mail)', titre: 'Alternance technicien réseaux H/F', entreprise: 'Seine Télécom',
+        ville: 'Le Havre (76)', distance_km: null, contrat: 'alternance', score: 15, raison: 'Réseaux en alternance au Havre, reçue par ton alerte Indeed',
+        resume: 'Alerte Indeed reçue le 2026-10-17. Alternance technicien réseaux…', lien: 'https://fr.indeed.com/', statut: 'retenue' },
       { id: 'la_bonne_alternance:91d2', titre: 'Technicien·ne support et infrastructure', entreprise: 'Port Numérique Normandie',
         ville: '76600 Le Havre', distance_km: 2.1, contrat: 'alternance', score: 16.5,
         raison: 'Infrastructure et support à deux pas de chez toi, rythme 3 jours entreprise / 2 jours école',
@@ -309,14 +312,14 @@
       return clone(db.adr);
     }
     if (path.startsWith('/api/envoi')) {
-      db.env = db.env || { adresse: '', nom_expediteur: '', serveur: '', port: 465, max_par_jour: 10, pause_secondes: 30, copie_a_moi: true, pret: false, envoyes_aujourd_hui: 0, aide_mot_de_passe: null, fournisseur: null, nom_profil: 'Camille Martin',
+      db.env = db.env || { lire_alertes: false, serveur_imap: '', expediteurs_alertes: [], adresse: '', nom_expediteur: '', serveur: '', port: 465, max_par_jour: 10, pause_secondes: 30, copie_a_moi: true, pret: false, envoyes_aujourd_hui: 0, aide_mot_de_passe: null, fournisseur: null, nom_profil: 'Camille Martin',
         fournisseurs: [{ id: 'gmail', nom: 'Gmail', domaines: ['gmail.com'], serveur: 'smtp.gmail.com', port: 465, aide: "Crée un « mot de passe d'application » puis colle-le ici.", lien: 'https://myaccount.google.com/apppasswords' },
           { id: 'icloud', nom: 'iCloud', domaines: ['icloud.com', 'me.com'], serveur: 'smtp.mail.me.com', port: 587, aide: 'Mots de passe pour app sur ton compte Apple.', lien: 'https://account.apple.com/account/manage' },
           { id: 'autre', nom: 'Autre', domaines: [], serveur: '', port: 587, aide: "Indique le serveur d'envoi et le port de ta messagerie.", lien: null }] };
       db.envProg = db.envProg || { en_cours: false, total: 0, envoyes: [], erreurs: [], fin: null };
       if (path === '/api/envoi/config' && method === 'PUT') {
         if (!/@/.test(body.adresse || '')) throw new Error('Adresse mail invalide.');
-        Object.assign(db.env, { adresse: body.adresse, serveur: 'smtp.gmail.com', pret: true });
+        Object.assign(db.env, { adresse: body.adresse, serveur: 'smtp.gmail.com', pret: true, lire_alertes: !!body.lire_alertes, expediteurs_alertes: body.expediteurs_alertes || [] });
         return { ok: true, message: 'Connexion réussie (démo).', envoi: clone(db.env) };
       }
       if (path === '/api/envoi/config' && method === 'DELETE') { db.env.pret = false; return { ok: true, envoi: clone(db.env) }; }

@@ -61,6 +61,7 @@ def parametres_isoles(tmp_path, monkeypatch):
 
     monkeypatch.setattr("smtplib.SMTP", smtp_interdit)
     monkeypatch.setattr("smtplib.SMTP_SSL", smtp_interdit)
+    monkeypatch.setattr("imaplib.IMAP4_SSL", smtp_interdit)  # ni vraie lecture de boîte mail
     monkeypatch.setattr("app.envoi.CHEMIN_CONFIG", tmp_path / "donnees" / "envoi.yaml")
     trousseau = {}
     monkeypatch.setattr("keyring.get_password", lambda service, compte: trousseau.get((service, compte)))

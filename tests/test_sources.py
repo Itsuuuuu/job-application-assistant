@@ -240,7 +240,7 @@ def test_ecran_sources_cles_jamais_renvoyees(client_sources, monkeypatch, tmp_pa
     monkeypatch.setattr("app.sources.adzuna.tester", lambda c: (c["ADZUNA_APP_KEY"] == "bonne-cle", "Clé refusée."))
     sources = {s["id"]: s for s in client_sources.get("/api/sources").get_json()}
     assert list(sources) == ["la_bonne_alternance", "la_bonne_boite", "fonction_publique", "carrieres", "adzuna",
-                             "himalayas", "remotive"]
+                             "himalayas", "remotive", "alertes_mail"]
     assert sources["adzuna"]["etat"] == "facultatif" and sources["la_bonne_alternance"]["etat"] == "a_faire"
     assert [c["nom"] for c in sources["adzuna"]["cles"]] == ["ADZUNA_APP_ID", "ADZUNA_APP_KEY"]
     refus = client_sources.put("/api/sources/adzuna", json={"cles": {"ADZUNA_APP_ID": "abcdef", "ADZUNA_APP_KEY": "mauvaise"}})

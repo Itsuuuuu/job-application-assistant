@@ -316,3 +316,13 @@ L'interface affiche une carte de consommation en bas de la barre latérale, et l
   → `{ "ok": true, "ajouts": { "expériences": 2, … }, "message" }` : tout va dans le brouillon du profil (`GET /api/profil`
   → `brouillon`), à relire avant `PUT /api/profil`.
 
+
+## Alertes emploi par mail (2026-10-19)
+
+- Source `alertes_mail` dans `GET /api/sources` (sans clé ; active si la boîte mail est configurée avec `lire_alertes`).
+- `GET /api/envoi` / `PUT /api/envoi/config` : champs en plus `lire_alertes` (bool), `serveur_imap` (vide = celui de la
+  messagerie), `expediteurs_alertes` (liste de domaines en plus des sites connus). `fournisseurs[].imap` donne le serveur
+  de lecture par défaut. La connexion de lecture est testée à l'enregistrement si `lire_alertes` est vrai.
+- `GET /api/tri/offres` : les offres d'alertes ont `source: "alertes_mail"` et `source_libelle` « Indeed (alerte mail) »… ;
+  l'interface les range dans la tuile « Alertes emploi (mail) » (pas dans les tuiles par score).
+

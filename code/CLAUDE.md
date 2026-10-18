@@ -99,6 +99,11 @@ sans « H/F », même contrat) n'est gardée qu'une fois, depuis la première so
 - **Adzuna** (agrégateur : stage, alternance, CDI) : clé gratuite, 250 appels/jour.
 - **Himalayas** et **Remotive** (télétravail ouvert à la France / l'Europe) : sans clé ; sites en anglais (mots du sujet
   traduits) ; Remotive lu au plus toutes les 6 h.
+- **Alertes emploi par mail** (`alertes_mail.py`) : l'utilisateur crée des alertes chez Indeed, LinkedIn, Welcome to the
+  Jungle, HelloWork, APEC, JobTeaser, France Travail, Meteojob, Cadremploi, Safran (ou tout expéditeur qu'il ajoute) ;
+  l'assistant lit ces mails dans SA boîte, en LECTURE SEULE (IMAP `readonly`, `BODY.PEEK`), offres extraites par le code
+  (0 token), catégorie à part « Alertes emploi (mail) » dans Offres trouvées. Seule voie légale pour ces sites sans API
+  (ex. Safran : site propre derrière Cloudflare, conditions exigeant une autorisation écrite).
 - Mention « via <source> » avec lien sur chaque offre affichée (obligatoire pour Adzuna, Himalayas, Remotive).
 - Écartées : API France Travail « Offres d'emploi » (retirée du public), Careerjet (compte éditeur de site + IP du visiteur),
   Jooble (500 requêtes à vie), SmartRecruiters, Workable, Breezy, Teamtailor (clé de l'entreprise), Pinpoint (doc floue),

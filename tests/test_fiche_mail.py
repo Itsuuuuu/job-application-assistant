@@ -115,3 +115,12 @@ def test_regle2_aucun_module_d_envoi(fichier):
         return
     code = fichier.read_text(encoding="utf-8")
     assert not [m for m in ("smtplib", "yagmail", "sendgrid", "imaplib") if m in code]
+
+
+def test_alertes_mail_en_lecture_seule():
+    """La lecture des alertes ne peut rien envoyer ni modifier : lecture seule, BODY.PEEK, aucune commande d'écriture."""
+    import re
+
+    code = (Path(__file__).parent.parent / "code" / "app" / "sources" / "alertes_mail.py").read_text(encoding="utf-8")
+    assert "smtplib" not in code and "readonly=True" in code and "BODY.PEEK" in code
+    assert not re.search(r"boite\.(store|expunge|copy|move|append|delete|uid)\(", code)  # commandes qui modifient la boîte

@@ -10,14 +10,14 @@ Chaque source est un module qui expose :
 Ajouter une source = ajouter un module ici et l'inscrire dans SOURCES.
 """
 
-from app.sources import (adzuna, carrieres, fonction_publique, himalayas, la_bonne_alternance, la_bonne_boite,
-                         remotive)
+from app.sources import (adzuna, alertes_mail, carrieres, fonction_publique, himalayas, la_bonne_alternance,
+                         la_bonne_boite, remotive)
 from app.sources.commun import ErreurSource, geocoder  # noqa: F401  (raccourcis utilisés par app.recherche)
 
 # L'ordre compte : pour une même offre vue sur plusieurs sites dans la même recherche, la première source gagne.
 # D'abord les sources officielles et complètes, ensuite les agrégateurs qui reprennent des offres publiées ailleurs.
 SOURCES = {s.NOM: s for s in (la_bonne_alternance, la_bonne_boite, fonction_publique, carrieres, adzuna, himalayas,
-                              remotive)}
+                              remotive, alertes_mail)}  # alertes mail en dernier : textes plus pauvres que les API
 
 
 def a_utiliser(types_contrat: list[str], desactivees: list[str]) -> tuple[list, list[str]]:

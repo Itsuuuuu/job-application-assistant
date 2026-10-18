@@ -31,6 +31,7 @@ un bouton « Obtenir ma clé » (toutes sont gratuites).
 | Fonction publique | Offres de l'État, des collectivités et des hôpitaux (données publiques, chaque semaine) |
 | Pages carrières | Les offres des entreprises que tu choisis (colle l'adresse de leur page carrières) |
 | Himalayas, Remotive | Offres en télétravail ouvertes depuis la France |
+| Tes alertes emploi par mail | Indeed, LinkedIn, Welcome to the Jungle, HelloWork, APEC, Safran… : crée tes alertes sur ces sites, coche « Lire mes alertes emploi » dans « Ma boîte mail » ; leurs offres arrivent dans « Offres trouvées > Alertes emploi (mail) » (lecture seule de ta boîte) |
 
 Une même offre publiée sur plusieurs sites n'apparaît qu'une fois.
 

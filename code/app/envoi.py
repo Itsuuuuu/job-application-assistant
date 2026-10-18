@@ -36,28 +36,28 @@ ADRESSE_VALIDE = re.compile(r"^[^@\s]+@[^@\s]+\.[a-z]{2,}$", re.I)
 
 # Messageries courantes : serveur d'envoi (465 = SSL direct, 587 = STARTTLS) et marche à suivre pour le mot de passe.
 FOURNISSEURS = [
-    {"id": "gmail", "nom": "Gmail", "domaines": ["gmail.com", "googlemail.com"], "serveur": "smtp.gmail.com", "port": 465,
+    {"id": "gmail", "imap": "imap.gmail.com", "nom": "Gmail", "domaines": ["gmail.com", "googlemail.com"], "serveur": "smtp.gmail.com", "port": 465,
      "aide": "Active la validation en deux étapes sur ton compte Google, puis crée un « mot de passe d'application » "
              "(16 lettres) et colle-le ici.", "lien": "https://myaccount.google.com/apppasswords"},
-    {"id": "icloud", "nom": "iCloud", "domaines": ["icloud.com", "me.com", "mac.com"], "serveur": "smtp.mail.me.com",
+    {"id": "icloud", "imap": "imap.mail.me.com", "nom": "iCloud", "domaines": ["icloud.com", "me.com", "mac.com"], "serveur": "smtp.mail.me.com",
      "port": 587, "aide": "Sur ton compte Apple : Connexion et sécurité > Mots de passe pour app > crée-en un pour "
                           "« Assistant candidature », puis colle-le ici.", "lien": "https://account.apple.com/account/manage"},
-    {"id": "outlook", "nom": "Outlook / Hotmail", "domaines": ["outlook.com", "outlook.fr", "hotmail.com", "hotmail.fr",
+    {"id": "outlook", "imap": "outlook.office365.com", "nom": "Outlook / Hotmail", "domaines": ["outlook.com", "outlook.fr", "hotmail.com", "hotmail.fr",
                                                                  "live.com", "live.fr", "msn.com"],
      "serveur": "smtp-mail.outlook.com", "port": 587,
      "aide": "Active la validation en deux étapes sur ton compte Microsoft, puis crée un mot de passe d'application. "
              "Microsoft limite de plus en plus cette méthode : si la connexion est refusée, utilise une autre messagerie.",
      "lien": "https://account.live.com/proofs/AppPassword"},
-    {"id": "yahoo", "nom": "Yahoo", "domaines": ["yahoo.fr", "yahoo.com"], "serveur": "smtp.mail.yahoo.com", "port": 465,
+    {"id": "yahoo", "imap": "imap.mail.yahoo.com", "nom": "Yahoo", "domaines": ["yahoo.fr", "yahoo.com"], "serveur": "smtp.mail.yahoo.com", "port": 465,
      "aide": "Sécurité du compte > « Générer un mot de passe d'application », puis colle-le ici.",
      "lien": "https://login.yahoo.com/account/security"},
-    {"id": "orange", "nom": "Orange", "domaines": ["orange.fr", "wanadoo.fr"], "serveur": "smtp.orange.fr", "port": 465,
+    {"id": "orange", "imap": "imap.orange.fr", "nom": "Orange", "domaines": ["orange.fr", "wanadoo.fr"], "serveur": "smtp.orange.fr", "port": 465,
      "aide": "Utilise le mot de passe de ta messagerie Orange.", "lien": None},
-    {"id": "free", "nom": "Free", "domaines": ["free.fr"], "serveur": "smtp.free.fr", "port": 465,
+    {"id": "free", "imap": "imap.free.fr", "nom": "Free", "domaines": ["free.fr"], "serveur": "smtp.free.fr", "port": 465,
      "aide": "Utilise le mot de passe de ta boîte Free.", "lien": None},
-    {"id": "laposte", "nom": "La Poste", "domaines": ["laposte.net"], "serveur": "smtp.laposte.net", "port": 465,
+    {"id": "laposte", "imap": "imap.laposte.net", "nom": "La Poste", "domaines": ["laposte.net"], "serveur": "smtp.laposte.net", "port": 465,
      "aide": "Utilise le mot de passe de ta boîte laposte.net.", "lien": None},
-    {"id": "autre", "nom": "Autre", "domaines": [], "serveur": "", "port": 587,
+    {"id": "autre", "imap": "", "nom": "Autre", "domaines": [], "serveur": "", "port": 587,
      "aide": "Indique le serveur d'envoi (SMTP) et le port donnés par ta messagerie, et son mot de passe "
              "(ou un mot de passe d'application si elle en propose).", "lien": None},
 ]
@@ -79,6 +79,10 @@ class ConfigEnvoi(BaseModel):
     max_par_jour: int = Field(default=10, ge=1, le=50)
     pause_secondes: int = Field(default=30, ge=5, le=600)
     copie_a_moi: bool = True  # chaque mail t'est aussi envoyé en copie cachée : tu gardes une trace
+    # Lecture de tes alertes emploi (app/sources/alertes_mail.py) : en lecture seule, rien n'est modifié dans ta boîte
+    lire_alertes: bool = False
+    serveur_imap: str = ""  # vide = celui de ta messagerie (FOURNISSEURS)
+    expediteurs_alertes: list[str] = []  # expéditeurs en plus des sites connus (ex. une entreprise dont tu reçois les alertes)
 
 
 class ErreurEnvoi(ValueError):
@@ -142,7 +146,8 @@ def _connexion(config: ConfigEnvoi, mot_de_passe: str) -> smtplib.SMTP:
 
 def configurer(adresse: str, mot_de_passe: str = "", serveur: str = "", port: int | None = None,
                max_par_jour: int | None = None, pause_secondes: int | None = None, copie_a_moi: bool | None = None,
-               nom_expediteur: str | None = None) -> str:
+               nom_expediteur: str | None = None, lire_alertes: bool | None = None, serveur_imap: str | None = None,
+               expediteurs_alertes: list[str] | None = None) -> str:
     """Vérifie la connexion (aucun mail envoyé), puis range le mot de passe dans le trousseau."""
     adresse = adresse.strip()
     if not ADRESSE_VALIDE.match(adresse):
@@ -159,17 +164,26 @@ def configurer(adresse: str, mot_de_passe: str = "", serveur: str = "", port: in
         **({"pause_secondes": pause_secondes} if pause_secondes else {}),
         **({"copie_a_moi": copie_a_moi} if copie_a_moi is not None else {}),
         **({"nom_expediteur": nom_expediteur.strip()} if nom_expediteur is not None else {}),
+        **({"lire_alertes": lire_alertes} if lire_alertes is not None else {}),
+        **({"serveur_imap": serveur_imap.strip()} if serveur_imap is not None else {}),
+        **({"expediteurs_alertes": [e.strip().lower() for e in expediteurs_alertes if e.strip()]}
+           if expediteurs_alertes is not None else {}),
     })
     mot_de_passe = re.sub(r"\s+", "", mot_de_passe or "") or _mot_de_passe(adresse)
     if not mot_de_passe:
         raise ErreurEnvoi("Colle le mot de passe d'application de ta messagerie.")
     _connexion(config, mot_de_passe).quit()  # simple connexion : rien n'est envoyé
+    if config.lire_alertes:  # simple connexion en lecture : rien n'est lu ni modifié
+        from app.sources import alertes_mail
+
+        alertes_mail.tester_connexion(config, mot_de_passe)
     try:
         keyring.set_password(SERVICE, adresse, mot_de_passe)
     except KeyringError as e:
         raise ErreurEnvoi(f"Impossible de ranger le mot de passe dans le trousseau du système : {e}") from e
     _enregistrer_config(config)
-    return f"Connexion réussie à {serveur} : ta boîte mail est prête pour l'envoi groupé."
+    return f"Connexion réussie à {serveur} : ta boîte mail est prête" + (
+        " (envoi et lecture des alertes emploi)." if config.lire_alertes else " pour l'envoi groupé.")
 
 
 def oublier() -> None:
