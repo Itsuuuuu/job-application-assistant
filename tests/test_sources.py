@@ -247,7 +247,10 @@ def test_ecran_sources_cles_jamais_renvoyees(client_sources, monkeypatch, tmp_pa
     assert refus.status_code == 400 and "refusée" in refus.get_json()["erreur"]
     ok = client_sources.put("/api/sources/adzuna", json={"cles": {"ADZUNA_APP_ID": "abcdef", "ADZUNA_APP_KEY": "bonne-cle"}})
     assert ok.status_code == 200 and "bonne-cle" not in ok.get_data(as_text=True)  # la clé ne revient jamais
-    assert "ADZUNA_APP_KEY=bonne-cle" in (tmp_path / ".env").read_text(encoding="utf-8")
+    import keyring
+
+    assert keyring.get_password("assistant-candidature-cles", "ADZUNA_APP_KEY") == "bonne-cle"
+    assert not (tmp_path / ".env").exists()
     coupe = client_sources.put("/api/sources/adzuna", json={"actif": False}).get_json()
     assert {s["id"]: s for s in coupe["sources"]}["adzuna"]["actif"] is False
     assert client_sources.get("/api/reglages").get_json()["sources_desactivees"] == ["adzuna"]

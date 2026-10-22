@@ -133,7 +133,13 @@ def preparer_profil_vierge() -> bool:
                           ("A_REMPLIR_mes_informations.md", MES_DOCUMENTS / "A_REMPLIR_mes_informations.md")):
         if not cible.exists() and (MODELES / modele).exists():
             cible.parent.mkdir(parents=True, exist_ok=True)
-            cible.write_text((MODELES / modele).read_text(encoding="utf-8"), encoding="utf-8")
+            texte = (MODELES / modele).read_text(encoding="utf-8")
+            if cible.parent == dossier:  # profil et résumé : chiffrés dès leur création (voir app/securite.py)
+                from app.securite import ecrire_texte
+
+                ecrire_texte(cible, texte)
+            else:
+                cible.write_text(texte, encoding="utf-8")
             copie = True
     for sous_dossier in ("cv", "diplomes", "projets", "objectifs", "autres"):  # pour y déposer ses fichiers
         (MES_DOCUMENTS / sous_dossier).mkdir(parents=True, exist_ok=True)
@@ -146,7 +152,9 @@ def charger_profil(chemin: Path | None = None) -> Profil:
         preparer_profil_vierge()
         raise ProfilAbsent("Ton profil n'est pas encore rempli : va dans Réglages > Configuration et clique sur "
                            "« Préparer mon profil » (à partir de ton CV ou du questionnaire de mes_documents).")
-    donnees = yaml.safe_load(chemin.read_text(encoding="utf-8"))
+    from app.securite import lire_texte
+
+    donnees = yaml.safe_load(lire_texte(chemin))
     if (donnees.get("identite") or {}).get("nom") == "Prénom Nom":
         raise ProfilAbsent("Ton profil contient encore les exemples : va dans Réglages > Configuration et clique sur "
                            "« Préparer mon profil ».")

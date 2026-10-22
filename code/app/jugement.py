@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.memoire import Memoire
 from app.profil import DONNEES, DOSSIER_PROFIL
+from app.securite import lire_texte
 from app.reglages import Reglages, charger_reglages
 
 CHEMIN_LOT = DONNEES / "lot_a_juger.md"
@@ -44,7 +45,7 @@ def preparer_jugement(memoire: Memoire | None = None, reglages: Reglages | None 
     if not offres:
         return lot, 0
 
-    resume = Path(chemin_resume or CHEMIN_RESUME).read_text(encoding="utf-8").strip()
+    resume = lire_texte(Path(chemin_resume or CHEMIN_RESUME)).strip()
     lignes = [f"# Lot à juger ({datetime.now().date().isoformat()}) : {len(offres)} offres", f"Consigne : {CONSIGNE}",
               "", "## Profil", resume]
     vise = _ce_que_je_vise()
@@ -85,7 +86,7 @@ def estimer(memoire: Memoire | None = None, reglages: Reglages | None = None,
     if not offres:
         return {"offres": 0, "tokens": 0, "pct_session": None}
     chemin = Path(chemin_resume or CHEMIN_RESUME)
-    texte = (chemin.read_text(encoding="utf-8") if chemin.exists() else "") + _ce_que_je_vise()
+    texte = (lire_texte(chemin) if chemin.exists() else "") + _ce_que_je_vise()
     texte += "".join(f"{o['titre']}{o['entreprise']}{o['ville']}{o['description_courte']}{' ' * 30}" for o in offres)
     tokens = usage.estimer_tokens(texte, usage.SORTIE_JUGEMENT_PAR_OFFRE * len(offres))
     return {"offres": len(offres), "tokens": tokens, "pct_session": usage.en_pourcentage(tokens)}

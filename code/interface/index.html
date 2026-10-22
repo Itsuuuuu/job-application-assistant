@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>Assistant de candidature</title>
+<script>window.__resources = {  /* bibliothèques servies par l'assistant lui-même : aucun site extérieur */
+  "https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js": "./vendor/react-18.3.1-react.production.min.js",
+  "https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js": "./vendor/react-dom-18.3.1-react-dom.production.min.js",
+  "https://cdn.jsdelivr.net/npm/@babel/standalone@7.29.0/babel.min.js": "./vendor/babel-standalone-7.29.0-babel.min.js" };</script>
 <script src="./support.js"></script>
 <script>window.API_CONFIG = window.API_CONFIG || { demo: false, base: '' };</script>
 <script src="./api.js"></script>
@@ -2145,6 +2149,31 @@ input[type=range]{accent-color:var(--btn)}
             <button class="btn" onClick="{{cfgDocs.open}}">Ouvrir mes documents</button>
             <sc-if value="{{cfgDocs.show}}" hint-placeholder-val="{{ false }}"><span class="cfgpath">{{cfgDocs.path}}</span></sc-if>
           </div>
+          <div class="cfghead" style="margin-top:14px">
+            <div class="cfgtitle" style="font-size:22px">Sécurité de tes données</div>
+            <div class="sub">{{secu.resume}}</div>
+          </div>
+          <div class="group">
+            <sc-for list="{{secu.points}}" as="p" hint-placeholder-count="6">
+              <div class="cfgrow">
+                <span class="cfgdot {{p.cls}}" aria-label="{{p.etatTxt}}"></span>
+                <div class="cfgtx"><b>{{p.titre}}</b><span>{{p.detail}}</span></div>
+              </div>
+            </sc-for>
+          </div>
+          <div class="card stack cfgcle">
+            <b>Sauvegarde et clé de secours</b>
+            <div class="sub">La sauvegarde (documents, CV, base, réglages) est chiffrée avec la clé rangée dans le trousseau de cet ordinateur. Pour la relire ailleurs, il faut la clé de secours : note-la sur papier ou dans un gestionnaire de mots de passe, jamais dans un fichier à côté de la sauvegarde.</div>
+            <div class="row" style="gap:10px">
+              <button class="btn btn-primary" onClick="{{secu.sauver}}" disabled="{{secu.busy}}">Créer une sauvegarde chiffrée</button>
+              <button class="btn" onClick="{{secu.basculerCle}}">{{secu.cleBtn}}</button>
+            </div>
+            <sc-if value="{{secu.cle}}" hint-placeholder-val="{{ false }}">
+              <div class="copybox">{{secu.cle}}</div>
+              <div class="row" style="gap:10px"><button class="btn" onClick="{{secu.copierCle}}">Copier la clé</button><span class="sub">Quiconque a cette clé et une copie de tes données peut les lire.</span></div>
+            </sc-if>
+            <sc-if value="{{secu.msg}}" hint-placeholder-val="{{ false }}"><div class="sub" style="color:var(--ink)">{{secu.msg}}</div></sc-if>
+          </div>
         </div>
       </div>
     </div>
@@ -2414,7 +2443,7 @@ class Component extends DCLogic {
     toast: '', busy: false, menuOpen: false, offerSel: null, suivi: [], suiviFiltre: 'tous', histFiltre: 'tous', suiviAdd: false, sv: { entreprise: '', poste: '', date: '', contrat: 'alternance' },
     dispoOpen: false, dMode: 'depuis', dYear: new Date().getFullYear() + 1, dStart: null, dEnd: null, dTarget: 'start',
     cat: 'vrai', domOpen: false, domCustom: '', docs: [], docCat: 'cv', dragOver: false,
-    ia: { fournisseur: 'claude_code', modele: '', url_base: '', mode: 'api', cle_definie: false }, iaSaved: null, regSaved: null, iaKey: '', iaTest: '', redige: false, usage: null, usageBusy: false, config: null, accOpen: false, accPremiere: false, accGithub: '', accBusy: false, accMsgs: [], env: null, envApercu: null, envAsk: false, adr: null, adrConsigne: '', adrBilan: null, envProg: null, mbOpen: false, mbForm: null, sources: [], carrieres: [], srcEdit: {}, carr: { lien: '', nom: '', busy: false, msg: '', err: '' }, cfgCle: { open: false, val: '', msg: '', err: '', busy: false }, cfgDocs: false, pf: null, pfSaved: null, pfManques: [], pfDraft: false, pfBusy: false, pfConsigne: '', pfOpen: {}, modeles: [], envoiIgnore: {}
+    ia: { fournisseur: 'claude_code', modele: '', url_base: '', mode: 'api', cle_definie: false }, iaSaved: null, regSaved: null, iaKey: '', iaTest: '', redige: false, usage: null, usageBusy: false, config: null, accOpen: false, accPremiere: false, accGithub: '', accBusy: false, accMsgs: [], env: null, envApercu: null, envAsk: false, adr: null, adrConsigne: '', adrBilan: null, envProg: null, mbOpen: false, mbForm: null, sources: [], carrieres: [], srcEdit: {}, secu: null, secuCle: '', secuBusy: false, secuMsg: '', carr: { lien: '', nom: '', busy: false, msg: '', err: '' }, cfgCle: { open: false, val: '', msg: '', err: '', busy: false }, cfgDocs: false, pf: null, pfSaved: null, pfManques: [], pfDraft: false, pfBusy: false, pfConsigne: '', pfOpen: {}, modeles: [], envoiIgnore: {}
   };
 
   componentDidMount() {
@@ -2476,6 +2505,20 @@ class Component extends DCLogic {
   viaDe(o) {
     const via = o.source_libelle || '';
     return { via, viaLien: o.source_lien || '', viaTexte: !!via && !o.source_lien };
+  }
+  async loadSecurite() {
+    const r = await this.safe(() => API.securite.bilan());
+    if (r) this.setState({ secu: r });
+  }
+  async sauverSecurite() {
+    this.setState({ secuBusy: true, secuMsg: '' });
+    const r = await this.safe(() => API.securite.sauvegarder());
+    this.setState(r ? { secuBusy: false, secu: r.bilan, secuMsg: r.message } : { secuBusy: false });
+  }
+  async basculerCleSecours() {
+    if (this.state.secuCle) { this.setState({ secuCle: '' }); return; }
+    const r = await this.safe(() => API.securite.cleDeSecours());
+    if (r) this.setState({ secuCle: r.cle });
   }
   async loadSources() {
     const r = await this.safe(() => Promise.all([API.sources.liste(), API.carrieres.liste()]));
@@ -2780,6 +2823,14 @@ class Component extends DCLogic {
           erreurs: ((p && p.erreurs) || []).map((t) => ({ t }))
         };
       })(),
+      secu: {
+        resume: !s.secu ? 'Vérification en cours…' : (s.secu.pret ? 'Tout est en place.' : 'Quelques points demandent ton attention.'),
+        points: ((s.secu && s.secu.points) || []).map((p) => ({ titre: p.titre, detail: p.detail, cls: p.etat === 'ok' ? 'ok' : 'attention', etatTxt: p.etat === 'ok' ? 'en place' : 'à faire' })),
+        busy: !!s.secuBusy, msg: s.secuMsg || '', cle: s.secuCle || '',
+        cleBtn: s.secuCle ? 'Masquer la clé de secours' : 'Afficher ma clé de secours',
+        sauver: () => this.sauverSecurite(), basculerCle: () => this.basculerCleSecours(),
+        copierCle: () => this.copy(s.secuCle, 'Clé de secours copiée : colle-la dans ton gestionnaire de mots de passe'),
+      },
       carrListe: (s.carrieres || []).map((c) => ({ nom: c.nom, outil: ({ greenhouse: 'Greenhouse', lever: 'Lever', ashby: 'Ashby', recruitee: 'Recruitee', personio: 'Personio' })[c.outil] || c.outil, retirer: () => this.retirerCarriere(c.id) })),
       carr: Object.assign({}, s.carr, {
         setLien: (e) => this.setState({ carr: Object.assign({}, this.state.carr, { lien: e.target.value, msg: '', err: '' }) }),
@@ -3060,12 +3111,12 @@ class Component extends DCLogic {
   }
   goTo(s) {
     if (s !== this.state.screen && !this.abandonnerSiBesoin()) return; // l'utilisateur préfère rester pour enregistrer
-    this.setState({ screen: s, menuOpen: false });
+    this.setState({ screen: s, menuOpen: false, secuCle: '', secuMsg: '' }); // la clé de secours ne reste jamais affichée
     if (s === 'reglages') this.safe(() => API.bilan()).then((b) => b && this.setState({ bilan: b }));
     if (s === 'documents') this.loadDocs();
     if (s === 'suivi' || s === 'historique') this.loadSuivi();
     if (s === 'offres') this.loadEcartees();
-    if (s === 'configuration') { this.loadConfig(); this.loadSources(); this.loadEnvoi(); }
+    if (s === 'configuration') { this.loadConfig(); this.loadSources(); this.loadEnvoi(); this.loadSecurite(); }
     if (s === 'dossiers') { this.loadEnvoi(); this.loadApercu(); }
     if (s === 'profil') this.loadProfil();
     if (s === 'modeles') this.loadModeles(0);

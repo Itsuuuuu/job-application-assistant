@@ -21,7 +21,10 @@ juge leur pertinence, me laisse les trier rapidement, puis prépare pour chaque 
    - **Candidatures spontanées seulement** : un bouton liste celles qui sont prêtes (rédigées, avec une adresse et leurs
      PDF) et me demande **Oui / Non** ; mon « Oui » les envoie d'un coup depuis ma boîte (mot de passe d'application dans
      le trousseau du système), avec une pause entre deux mails et un plafond par jour. Seul `code/app/envoi.py` envoie.
-3. **Aucun secret dans le code ni dans git.** `.env`, `mes_documents/`, `mes_cv/` et `code/donnees/` sont dans le `.gitignore`.
+3. **Aucun secret dans le code ni dans git.** Clés d'API et mots de passe : trousseau du système (`keyring`), jamais
+   dans un fichier. `mes_documents/`, `mes_cv/`, `code/donnees/`, `sauvegardes/` et `.env` sont dans le `.gitignore`.
+   Profil, brouillon, résumé et base des offres sont chiffrés (AES-256) : on les lit et écrit avec
+   `securite.lire_texte` / `securite.ecrire_texte`, jamais `read_text` / `write_text`. Détails : `SECURITE.md`.
 4. **Pas de scraping de LinkedIn/Indeed.** Utiliser des API officielles. Les offres trouvées ailleurs
    peuvent être ajoutées à la main (coller le texte ou l'URL).
 5. Une offre écartée par Claude reste consultable dans une liste "écartées" avec la raison en une ligne (pas d'exclusion silencieuse).
@@ -87,7 +90,7 @@ la rédaction dans `code/app/redaction.py`. Deux modes, choisis dans les Réglag
 - Imports : archive LinkedIn et GitHub (voir « Imports » ci-dessous).
 
 ## Sources d'offres (vérifiées dans la doc officielle les 17 et 18 octobre 2026 ; une source = un module de `code/app/sources/`)
-Réglables dans Réglages > Configuration, « Sources d'offres » (clé, interrupteur). Clés dans `code/.env`, hors git.
+Réglables dans Réglages > Configuration, « Sources d'offres » (clé, interrupteur). Clés dans le trousseau du système (une ancienne `code/.env` y est déplacée au démarrage).
 L'ordre de `SOURCES` compte : une même offre vue sur plusieurs sites (même entreprise sans forme juridique, même intitulé
 sans « H/F », même contrat) n'est gardée qu'une fois, depuis la première source ; ensuite elle est ignorée (« doublons »).
 - **La Bonne Alternance** (alternance : offres + recruteurs pour candidatures spontanées), clé gratuite.

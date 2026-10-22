@@ -1,7 +1,7 @@
 """Sources d'offres : uniquement des API officielles (CLAUDE.md, règle n°4).
 
 Chaque source est un module qui expose :
-- NOM, LIBELLE, DESCRIPTION, CONTRATS (contrats couverts), CLES ({variable de code/.env: libellé}), INSCRIPTION (lien) ;
+- NOM, LIBELLE, DESCRIPTION, CONTRATS (contrats couverts), CLES ({nom de la clé dans le trousseau: libellé}), INSCRIPTION (lien) ;
 - ESSENTIELLE : si elle n'est pas configurée, la recherche le signale (sinon elle est simplement ignorée) ;
 - configuree() -> bool, tester(cles) -> (ok, message) si elle a des clés ;
 - chercher(parametres, lat, lon) -> (list[Offre], list[Entreprise]) ;

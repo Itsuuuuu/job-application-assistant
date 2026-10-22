@@ -48,6 +48,20 @@ ou « Non » pour toutes les envoyer d'un coup depuis ta boîte mail (bouton « 
 
 LinkedIn, Indeed ou Welcome to the Jungle n'ont pas d'accès autorisé : ajoute ces offres à la main (lien ou fichier).
 
+## Tes données sont protégées
+
+- Ton profil et la base des offres sont **chiffrés** (AES-256) : une copie du dossier, sur une clé USB ou un autre
+  ordinateur, est illisible. La clé est rangée dans le **trousseau** de ton ordinateur, comme tes mots de passe.
+- Tes clés de recherche et le mot de passe de ta boîte mail sont dans ce même trousseau, jamais dans un fichier.
+- Les dossiers de tes données ne sont lisibles que par ton compte.
+- **Réglages > Configuration > Sécurité de tes données** : un bilan (voyant vert ou orange par point), le bouton
+  « Créer une sauvegarde chiffrée » et ta **clé de secours**. Note-la sur papier ou dans un gestionnaire de mots de
+  passe : sans elle, une sauvegarde ne peut pas être relue sur un autre ordinateur.
+- Garde le dossier `logiciel_cv` **hors du Bureau et de Documents** si ceux-ci sont copiés sur iCloud ou OneDrive :
+  l'assistant te prévient si c'est le cas.
+
+Les CV et lettres en PDF restent lisibles normalement (tu dois pouvoir les envoyer). Tout est détaillé dans `SECURITE.md`.
+
 ## Les dossiers
 
 | Dossier | Ce qu'il contient |
@@ -58,6 +72,6 @@ LinkedIn, Indeed ou Welcome to the Jungle n'ont pas d'accès autorisé : ajoute 
 | `lancer/` | Les fichiers pour ouvrir l'assistant, et `partager_mac.command` pour en donner une copie sans tes données. |
 | `code/` | Le logiciel lui-même : tu n'as pas besoin d'y aller. |
 | `tests/` | Les vérifications automatiques du logiciel (pour le développement) : tu n'as pas besoin d'y aller. |
-| `sauvegardes/` | Des copies de tes données, gardées à part. Jamais copiées quand tu partages l'assistant. |
+| `sauvegardes/` | Tes sauvegardes chiffrées (`.sauvegarde`). Jamais copiées quand tu partages l'assistant. |
 
 `mes_documents/` et `mes_cv/` restent sur ton ordinateur et ne sont jamais copiés quand tu partages l'assistant.

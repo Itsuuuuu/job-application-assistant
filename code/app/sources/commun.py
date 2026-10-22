@@ -1,10 +1,12 @@
-"""Outils partagés par les sources : clés (code/.env, hors git), erreurs, réponses HTTP, géocodage."""
+"""Outils partagés par les sources : clés (trousseau du système), erreurs, réponses HTTP, géocodage."""
 
 import os
 import re
 from functools import lru_cache
 
+import keyring
 import requests
+from keyring.errors import KeyringError
 
 from app.offres import normaliser
 from app.profil import CODE
@@ -14,18 +16,49 @@ class ErreurSource(Exception):
     """Une source en panne n'arrête pas les autres : le message est montré à l'utilisateur."""
 
 
+SERVICE_CLES = "assistant-candidature-cles"  # trousseau du système : une entrée par clé (LBA_API_KEY, ADZUNA_APP_KEY…)
+
+
+def enregistrer_cle(nom: str, valeur: str) -> None:
+    """Range une clé de source dans le trousseau du système (jamais dans un fichier ni dans git)."""
+    try:
+        keyring.set_password(SERVICE_CLES, nom, valeur)
+    except KeyringError as e:
+        raise ErreurSource(f"Impossible de ranger la clé dans le trousseau du système : {e}") from e
+
+
+def _migrer_env() -> None:
+    """Ancienne version : les clés étaient dans code/.env, en clair. Elles passent au trousseau, puis le fichier disparaît."""
+    env = CODE / ".env"
+    if not env.exists():
+        return
+    restantes = []
+    for ligne in env.read_text(encoding="utf-8").splitlines():
+        cle, _, valeur = ligne.partition("=")
+        valeur = valeur.strip().strip('"')
+        if cle.strip() and valeur and valeur != "colle_ta_cle_ici":
+            try:
+                enregistrer_cle(cle.strip(), valeur)
+                continue
+            except ErreurSource:
+                pass
+        if ligne.strip():
+            restantes.append(ligne)
+    if restantes:  # trousseau indisponible : on garde ce qui n'a pas pu être rangé
+        env.write_text("\n".join(restantes) + "\n", encoding="utf-8")
+    else:
+        env.unlink()
+
+
 def cle_facultative(nom: str) -> str | None:
-    """Lit une clé dans les variables d'environnement, sinon dans code/.env. None si elle n'y est pas."""
+    """Une clé de source : variable d'environnement (pour un serveur), sinon le trousseau du système. None si absente."""
     if os.environ.get(nom):
         return os.environ[nom]
-    env = CODE / ".env"
-    if env.exists():
-        for ligne in env.read_text(encoding="utf-8").splitlines():
-            cle, _, valeur = ligne.partition("=")
-            valeur = valeur.strip().strip('"')
-            if cle.strip() == nom and valeur and valeur != "colle_ta_cle_ici":  # le texte du fichier d'exemple
-                return valeur
-    return None
+    _migrer_env()
+    try:
+        return keyring.get_password(SERVICE_CLES, nom) or None
+    except KeyringError:
+        return None
 
 
 def cle_api(nom: str) -> str:

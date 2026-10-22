@@ -342,6 +342,21 @@
       }
       return Object.assign(clone(db.env), { progres: clone(db.envProg) });
     }
+    if (path.startsWith('/api/securite')) {
+      db.secu = db.secu || { sauvegarde: false };
+      if (path === '/api/securite/cle-de-secours') return { cle: 'EXEMPLE-DE-CLE-DE-SECOURS-DEMO-0000000000000=' };
+      if (path === '/api/securite/sauvegarde') db.secu.sauvegarde = true;
+      const bilan = { pret: false, points: [
+        { id: 'disque', titre: 'Disque chiffré (FileVault, BitLocker…)', etat: 'ok', detail: 'Actif.' },
+        { id: 'chiffrement', titre: 'Chiffrement de tes données (AES-256)', etat: 'ok', detail: 'Profil, résumé et base chiffrés.' },
+        { id: 'nuage', titre: 'Hors des dossiers synchronisés (nuage)', etat: 'attention', detail: 'Le dossier du projet est copié sur iCloud (Bureau et Documents) : déplace-le hors du Bureau et de Documents.' },
+        { id: 'droits', titre: 'Dossiers lisibles par toi seul', etat: 'ok', detail: 'Droits 700/600.' },
+        { id: 'secrets', titre: 'Clés et mots de passe dans le trousseau', etat: 'ok', detail: 'Aucun secret dans un fichier.' },
+        { id: 'sauvegarde', titre: 'Sauvegarde chiffrée', etat: db.secu.sauvegarde ? 'ok' : 'attention', detail: db.secu.sauvegarde ? 'Dernière : aujourd’hui.' : 'Aucune : crée-en une.' },
+      ] };
+      if (path === '/api/securite/sauvegarde') return { message: 'Sauvegarde chiffrée créée (démo).', bilan };
+      return bilan;
+    }
     if (path === '/api/sources' || path.startsWith('/api/sources/')) {
       db.sources = db.sources || [
         { id: 'la_bonne_alternance', nom: 'La Bonne Alternance', description: "Offres d'alternance et entreprises qui recrutent des alternants.", actif: true, configuree: true, etat: 'ok', detail: 'Clé enregistrée.', cles: [{ nom: 'LBA_API_KEY', libelle: "Clé d'API" }], inscription: 'https://exemple.fr' },
@@ -692,6 +707,11 @@
       apercu: () => request('GET', '/api/envoi/apercu'),
       envoyer: () => request('POST', '/api/envoi', {}),
       progres: () => request('GET', '/api/envoi/progres'),
+    },
+    securite: {
+      bilan: () => request('GET', '/api/securite'),
+      sauvegarder: () => request('POST', '/api/securite/sauvegarde'),
+      cleDeSecours: () => request('POST', '/api/securite/cle-de-secours'),
     },
     sources: {
       liste: () => request('GET', '/api/sources'),

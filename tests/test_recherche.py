@@ -1,6 +1,7 @@
 """Étape 4 : source La Bonne Alternance, nettoyage, pré-filtre, cache SQLite et journal. Sans internet."""
 
 from datetime import date, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -215,10 +216,8 @@ def test_cle_absente_message_clair(monkeypatch, tmp_path):
 
 
 def test_env_jamais_dans_git():
-    from app.profil import RACINE
-
-    lignes = (RACINE / ".gitignore").read_text(encoding="utf-8").splitlines()
-    assert ".env" in lignes and "donnees/" in lignes
+    lignes = (Path(__file__).resolve().parent.parent / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert ".env" in lignes and "donnees/" in lignes and "sauvegardes/" in lignes
 
 
 
@@ -288,3 +287,15 @@ def test_base_neuve_ouverte_par_plusieurs_requetes_en_meme_temps(tmp_path):
         for f in fils:
             f.join()
     assert erreurs == []
+
+
+def test_ancienne_cle_en_clair_passe_au_trousseau(tmp_path):
+    """Version précédente : clé dans code/.env. Elle est rangée dans le trousseau, puis le fichier disparaît."""
+    import keyring
+
+    from app.sources.commun import cle_facultative
+
+    (tmp_path / ".env").write_text("LBA_API_KEY=ma-vraie-cle-123\n", encoding="utf-8")
+    assert cle_facultative("LBA_API_KEY") == "ma-vraie-cle-123"
+    assert keyring.get_password("assistant-candidature-cles", "LBA_API_KEY") == "ma-vraie-cle-123"
+    assert not (tmp_path / ".env").exists()

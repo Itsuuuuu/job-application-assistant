@@ -1,13 +1,18 @@
 """Mémoire SQLite : une offre déjà vue n'est jamais retraitée, et chaque recherche est journalisée.
 
-sqlite3 est inclus dans Python : rien à installer, un seul fichier (donnees/offres.db, hors git).
+Un seul fichier (code/donnees/offres.db, hors git), chiffré avec SQLCipher (AES-256, même interface que sqlite3) :
+la clé est dérivée de la clé maîtresse du trousseau (app/securite.py). Une base en clair d'une ancienne version
+est chiffrée automatiquement à la première ouverture.
 """
 
 import json
-import sqlite3
+import os
+import threading
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
+
+from sqlcipher3 import dbapi2 as sqlite3
 
 from app.offres import Entreprise, Offre
 from app.profil import DONNEES
@@ -74,11 +79,51 @@ COLONNES_AJOUTEES = {
 TABLES = {"offre": "offres", "entreprise": "entreprises"}
 
 
+_migration = threading.Lock()
+EN_CLAIR = b"SQLite format 3\x00"  # début de tout fichier SQLite non chiffré
+
+
+def _ouvrir(chemin: Path) -> sqlite3.Connection:
+    from app.securite import cle_base
+
+    connexion = sqlite3.connect(chemin, timeout=30)
+    connexion.execute(f'PRAGMA key = "{cle_base()}"')  # sans la bonne clé, le fichier n'est que du bruit
+    return connexion
+
+
+def chiffrer_base_existante(chemin: Path) -> bool:
+    """Migration : chiffre une base en clair (ancienne version). Vérifie la copie avant de remplacer l'original."""
+    from app.securite import cle_base
+
+    with _migration:
+        if not chemin.exists() or not chemin.read_bytes()[:16].startswith(EN_CLAIR):
+            return False
+        provisoire = chemin.with_name(chemin.name + ".chiffree.tmp")
+        provisoire.unlink(missing_ok=True)
+        claire = sqlite3.connect(chemin)
+        tables = [t for (t,) in claire.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+        comptes = {t: claire.execute(f'SELECT COUNT(*) FROM "{t}"').fetchone()[0] for t in tables}
+        claire.execute(f"ATTACH DATABASE ? AS chiffree KEY \"{cle_base()}\"", (str(provisoire),))
+        claire.execute("SELECT sqlcipher_export('chiffree')")
+        claire.execute("DETACH DATABASE chiffree")
+        claire.close()
+        verif = _ouvrir(provisoire)
+        identique = all(verif.execute(f'SELECT COUNT(*) FROM "{t}"').fetchone()[0] == n for t, n in comptes.items())
+        verif.close()
+        if not identique:
+            provisoire.unlink()
+            raise RuntimeError("Chiffrement de la base : la copie ne correspond pas, l'original est gardé.")
+        os.chmod(provisoire, 0o600)
+        os.replace(provisoire, chemin)
+        return True
+
+
 class Memoire:
     def __init__(self, chemin: Path | None = None):
         chemin = Path(chemin or CHEMIN_BASE)
         chemin.parent.mkdir(parents=True, exist_ok=True)
-        self.connexion = sqlite3.connect(chemin)
+        chiffrer_base_existante(chemin)
+        self.connexion = _ouvrir(chemin)
         self.connexion.row_factory = sqlite3.Row
         self.connexion.executescript(SCHEMA)
         self._mettre_a_niveau()

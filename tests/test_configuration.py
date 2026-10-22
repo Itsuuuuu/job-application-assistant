@@ -50,7 +50,10 @@ def test_cle_testee_puis_enregistree(client, tmp_path, monkeypatch):
     assert "en entier" in _ok(client.put("/api/configuration/cle-lba", json={"cle": "court"}), 400)["erreur"]
     assert "refusée" in _ok(client.put("/api/configuration/cle-lba", json={"cle": "mauvaise" + "x" * 30}), 400)["erreur"]
     _ok(client.put("/api/configuration/cle-lba", json={"cle": " bonne" + "x" * 30 + "\n"}))
-    assert (tmp_path / ".env").read_text(encoding="utf-8") == "LBA_API_KEY=bonne" + "x" * 30 + "\n"
+    import keyring
+
+    assert keyring.get_password("assistant-candidature-cles", "LBA_API_KEY") == "bonne" + "x" * 30  # au trousseau
+    assert not (tmp_path / ".env").exists()  # jamais dans un fichier
     par_id = {e["id"]: e for e in _ok(client.get("/api/configuration"))["etapes"]}
     assert par_id["cle_lba"]["etat"] == "ok"
 
@@ -60,9 +63,12 @@ def test_formulaire_profil_et_resume_automatique(client, profil_modifiable):
     assert donnees["identite"]["nom"] == "Camille Test"
     donnees["identite"]["ville"] = "Nantes"
     _ok(client.put("/api/profil", json={"profil": donnees}))
-    assert yaml.safe_load(profil_modifiable.read_text(encoding="utf-8"))["identite"]["ville"] == "Nantes"
-    assert (profil_modifiable.parent / "profil.precedent.yaml").exists()  # l'ancien est gardé
-    resume = (profil_modifiable.parent / "resume_court.md").read_text(encoding="utf-8")
+    from app.securite import est_chiffre, lire_texte
+
+    assert est_chiffre(profil_modifiable)  # sur le disque : chiffré, illisible sans la clé du trousseau
+    assert yaml.safe_load(lire_texte(profil_modifiable))["identite"]["ville"] == "Nantes"
+    assert est_chiffre(profil_modifiable.parent / "profil.precedent.yaml")  # l'ancien est gardé, chiffré aussi
+    resume = lire_texte(profil_modifiable.parent / "resume_court.md")
     assert resume.startswith(profil_assistant.MARQUEUR_AUTO) and "autour de Nantes" in resume
 
 
@@ -102,7 +108,9 @@ def test_brouillon_copier_coller_puis_automatique(client, profil_modifiable, mon
     monkeypatch.setattr("app.profil_assistant.lancer_claude", faux)
     brouillon = _ok(client.post("/api/profil/brouillon"))["brouillon"]
     assert brouillon["identite"]["nom"] == "Camille Test" and "Stage chez Exemple" in appels[0]
-    assert yaml.safe_load(profil_modifiable.read_text(encoding="utf-8"))["hobbies"] == ["Musique"]  # rien d'écrasé
+    from app.securite import lire_texte
+
+    assert yaml.safe_load(lire_texte(profil_modifiable))["hobbies"] == ["Musique"]  # rien d'écrasé
     assert _ok(client.get("/api/profil"))["brouillon"]["hobbies"] == ["A_COMPLETER"]  # gardé pour être relu
 
 

@@ -9,25 +9,17 @@ import yaml
 
 from app.cv_modele import MODELES_CV, trouver_navigateur
 from app.ia import etat as etat_ia
-from app.profil import CODE, MES_DOCUMENTS, ProfilAbsent, charger_profil
+from app.profil import MES_DOCUMENTS, ProfilAbsent, charger_profil
 from app.reglages import charger_reglages
-from app.sources.commun import ErreurSource, cle_api
+from app.sources.commun import ErreurSource, cle_api, enregistrer_cle
 
-FICHIER_ENV = CODE / ".env"
 URL_CLE = "https://api.apprentissage.beta.gouv.fr/fr/compte/profil"
 
 
 # --- Clés des sources (La Bonne Alternance, La Bonne Boîte, Adzuna…) ------------------------
 
-def ecrire_env(nom: str, valeur: str) -> None:
-    """Met à jour une ligne de code/.env (hors git) sans toucher aux autres."""
-    lignes = FICHIER_ENV.read_text(encoding="utf-8").splitlines() if FICHIER_ENV.exists() else []
-    lignes = [l for l in lignes if not l.startswith(f"{nom}=")] + [f"{nom}={valeur}"]
-    FICHIER_ENV.write_text("\n".join(lignes) + "\n", encoding="utf-8")
-
-
 def enregistrer_cles(source_id: str, valeurs: dict) -> str:
-    """Vérifie les clés d'une source auprès de son site, puis les enregistre dans code/.env (jamais renvoyées)."""
+    """Vérifie les clés d'une source auprès de son site, puis les range dans le trousseau (jamais renvoyées)."""
     from app.sources import SOURCES
 
     source = SOURCES.get(source_id)
@@ -41,7 +33,7 @@ def enregistrer_cles(source_id: str, valeurs: dict) -> str:
     if not valide:
         raise ValueError(message)
     for nom, valeur in cles.items():
-        ecrire_env(nom, valeur)
+        enregistrer_cle(nom, valeur)
     return f"{source.LIBELLE} : {message.rstrip('.').lower()}, enregistré."
 
 

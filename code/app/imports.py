@@ -20,6 +20,7 @@ import yaml
 
 from app import profil as _profil
 from app.offres import normaliser
+from app.securite import ecrire_texte, lire_texte
 
 A_COMPLETER = "A_COMPLETER"
 MOIS = {"jan": "janv.", "feb": "févr.", "mar": "mars", "apr": "avr.", "may": "mai", "jun": "juin", "jul": "juil.",
@@ -39,7 +40,7 @@ def base() -> dict:
     """Le brouillon en cours, sinon le profil actuel, sinon le modèle vierge."""
     for chemin in (_brouillon_chemin(), _profil.CHEMIN_PROFIL, _profil.MODELES / "profil.exemple.yaml"):
         if chemin.exists():
-            return yaml.safe_load(chemin.read_text(encoding="utf-8")) or {}
+            return yaml.safe_load(lire_texte(chemin)) or {}  # le modèle vierge est en clair : lu tel quel
     return {}
 
 
@@ -106,7 +107,7 @@ def enregistrer_brouillon(ajouts: dict) -> dict:
     donnees, compte = fusionner(base(), ajouts)
     chemin = _brouillon_chemin()
     chemin.parent.mkdir(parents=True, exist_ok=True)
-    chemin.write_text(yaml.safe_dump(donnees, allow_unicode=True, sort_keys=False, width=120), encoding="utf-8")
+    ecrire_texte(chemin, yaml.safe_dump(donnees, allow_unicode=True, sort_keys=False, width=120))
     return compte
 
 

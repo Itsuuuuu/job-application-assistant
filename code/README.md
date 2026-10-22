@@ -18,12 +18,12 @@ assistant-candidature/
 │   ├── app/              la logique Python ; serveur.py sert l'interface et l'API locale
 │   ├── interface/        index.html + api.js (Claude Design) + support.js ; contrat : API_attendue_par_l_interface.md
 │   ├── modeles/          profil vierge copié au premier lancement
-│   ├── donnees/          PRIVÉ, hors git : base des offres, paramètres, réglages, consommation
-│   ├── .env              PRIVÉ, hors git : clés des sources (La Bonne Alternance, France Travail, Adzuna)
+│   ├── donnees/          PRIVÉ, hors git : base des offres (chiffrée, SQLCipher), paramètres, réglages, consommation
 │   ├── .venv/            environnement Python, créé par les lanceurs
 │   └── requirements.txt
 ├── tests/                tests automatiques (pytest) : règle n°1, envoi, sources… ; réglés par pytest.ini
-├── sauvegardes/          PRIVÉ, hors git et hors partage : copies de tes données (ex. avant un test)
+├── sauvegardes/          PRIVÉ, hors git et hors partage : sauvegardes chiffrées (.sauvegarde, AES-256-GCM)
+├── SECURITE.md           protection des données : menaces, mesures, limites, procédures
 └── LISEZ-MOI.md
 ```
 
@@ -47,11 +47,12 @@ Ils n'appellent jamais Claude, n'envoient aucun mail et ne font aucune requête 
 3. Au premier lancement, un profil modèle est créé dans `mes_documents/.profil/profil.yaml` : elle y met ses informations
    (ville, formations, expériences, orientations et leurs mots-clés…). Tout le reste en découle.
 4. Pour la recherche, elle crée ses propres clés gratuites et les colle dans Réglages > Configuration (« Sources
-   d'offres ») : elles sont vérifiées puis rangées dans `code/.env`. Sans Claude Code installé, l'IA passe d'elle-même
+   d'offres ») : elles sont vérifiées puis rangées dans le trousseau du système (jamais dans un fichier). Sans Claude Code installé, l'IA passe d'elle-même
    en mode copier-coller.
 
 ## Interface et API
 
 L'interface (`interface/index.html`, conçue avec Claude Design) ne contient aucune logique : chaque bouton appelle
 une route de `app/serveur.py`, décrite dans `interface/API_attendue_par_l_interface.md` (le contrat qui fait foi).
-Le serveur n'écoute que l'ordinateur local (127.0.0.1), refuse les requêtes venant d'autres sites, et n'envoie un mail qu'après ton « Oui » (`app/envoi.py`, candidatures spontanées prêtes seulement).
+Le serveur n'écoute que l'ordinateur local (127.0.0.1), refuse les requêtes venant d'autres sites (origine, hôte,
+en-têtes de sécurité : voir `SECURITE.md`), et n'envoie un mail qu'après ton « Oui » (`app/envoi.py`, candidatures spontanées prêtes seulement).

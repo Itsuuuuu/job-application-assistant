@@ -12,7 +12,7 @@ import yaml
 from flask import Flask, abort, jsonify, request, send_from_directory
 from pydantic import ValidationError
 
-from app import automatique, documents, envoi, suivi
+from app import automatique, documents, envoi, securite, suivi
 from app.dossier import (consigne_claude, fichier, enregistrer_lettre, enregistrer_mail_champs,
                          generer_documents, lien_mailto, lire_mail, preparer_offre_manuelle)
 from app.ia import ConfigIA, ErreurIA, charger_ia, enregistrer_cle, enregistrer_ia, etat, tester, verifier_config
@@ -29,7 +29,23 @@ from app.validation import (STATUTS_CHOISIS, consigne_dossiers_en_attente, dossi
 from app.villes import suggerer
 
 INTERFACE = CODE / "interface"
-ORIGINES = re.compile(r"^(null|https?://(127\.0\.0\.1|localhost|\[::1\])(:\d+)?)$")
+ORIGINES = re.compile(r"^https?://(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$")
+HOTES = re.compile(r"^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$")
+VENDOR = INTERFACE / "vendor"
+EN_TETES = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "SAMEORIGIN",
+    "Referrer-Policy": "no-referrer",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    # Babel compile l'interface dans le navigateur : 'unsafe-eval' et 'unsafe-inline' sont nécessaires,
+    # mais rien ne peut venir d'un autre site ni partir ailleurs que vers ce serveur.
+    "Content-Security-Policy": ("default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
+                                "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; "
+                                "connect-src 'self'; object-src 'self'; frame-src 'self'; frame-ancestors 'self'; "
+                                "base-uri 'none'; form-action 'self'"),
+}
 PDF = {"cv.pdf", "cv_ats.pdf", "lettre.pdf"}
 BILAN = ("jugees", "retenues", "ecartees_claude", "gardees", "dossiers_crees", "dossiers_generes")
 
@@ -41,7 +57,13 @@ app.json.sort_keys = False  # garde l'ordre du profil : le formulaire de l'inter
 
 @app.before_request
 def refuser_les_autres_sites():
-    """Un site web ouvert dans ton navigateur ne doit pas pouvoir piloter ce serveur."""
+    """Un site web ouvert dans ton navigateur ne doit pas pouvoir piloter ce serveur.
+
+    Hôte : bloque le « DNS rebinding » (un site qui fait pointer son nom vers 127.0.0.1 pour lire tes données).
+    Origine : bloque les requêtes d'écriture envoyées par une autre page (CSRF).
+    """
+    if not HOTES.match(request.host or ""):
+        abort(403)
     origine = request.headers.get("Origin")
     if request.method not in ("GET", "OPTIONS") and origine and not ORIGINES.match(origine):
         abort(403)
@@ -54,6 +76,9 @@ def cors(reponse):
         reponse.headers["Access-Control-Allow-Origin"] = origine
         reponse.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, DELETE"
         reponse.headers["Access-Control-Allow-Headers"] = "Content-Type"
+    reponse.headers.update(EN_TETES)
+    if request.path.startswith(("/api/", "/fichiers/")):  # données personnelles : jamais gardées en cache
+        reponse.headers["Cache-Control"] = "no-store"
     return reponse
 
 
@@ -66,8 +91,8 @@ def erreur(e):
         return jsonify(erreur=str(e).strip("'\"")), 400
     if hasattr(e, "code"):  # erreurs HTTP de Flask (404, 403…)
         return jsonify(erreur=f"{e.code} : {getattr(e, 'description', '')}"), e.code
-    app.logger.exception(e)
-    return jsonify(erreur=f"Erreur inattendue : {e}"), 500
+    app.logger.exception(e)  # le détail reste dans le terminal, pas dans la réponse
+    return jsonify(erreur="Erreur inattendue : le détail est affiché dans la fenêtre du terminal de l'assistant."), 500
 
 
 def corps() -> dict:
@@ -85,6 +110,11 @@ def accueil():
 @app.get("/<nom>.js")
 def scripts(nom):
     return send_from_directory(INTERFACE, f"{nom}.js")
+
+
+@app.get("/vendor/<nom>.js")
+def bibliotheques(nom):
+    return send_from_directory(VENDOR, f"{nom}.js")
 
 
 def _dossier(id_: str) -> Path:
@@ -697,9 +727,29 @@ def modele_cv_choisir():
     return jsonify(ok=True)
 
 
+# --- Sécurité des données ------------------------------------------------------
+
+@app.get("/api/securite")
+def securite_bilan():
+    return jsonify(securite.bilan())
+
+
+@app.post("/api/securite/sauvegarde")
+def securite_sauvegarde():
+    archive = securite.creer_sauvegarde()
+    return jsonify(message=f"Sauvegarde chiffrée créée : sauvegardes/{archive.name}", bilan=securite.bilan())
+
+
+@app.post("/api/securite/cle-de-secours")
+def securite_cle():
+    return jsonify(cle=securite.cle_de_secours())
+
+
 def lancer(port: int = 8000, ouvrir: bool = True) -> None:
     from app.profil import CHEMIN_PROFIL, preparer_profil_vierge
 
+    for message in securite.preparer():
+        print(message)
     if preparer_profil_vierge():  # premier lancement chez un nouvel utilisateur
         print(f"Bienvenue ! Un profil à remplir a été créé : {CHEMIN_PROFIL}")
     if ouvrir:

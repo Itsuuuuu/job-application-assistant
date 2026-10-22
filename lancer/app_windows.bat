@@ -9,7 +9,7 @@ set PY=python
 where py >nul 2>nul && set PY=py -3
 %PY% -c "import sys; sys.exit(sys.version_info < (3, 10))" 2>nul || goto python
 
-code\.venv\Scripts\python -c "import flask, reportlab, pypdf, yaml, pydantic, requests, jinja2, keyring" >nul 2>nul
+code\.venv\Scripts\python -c "import flask, reportlab, pypdf, yaml, pydantic, requests, jinja2, keyring, cryptography, sqlcipher3" >nul 2>nul
 if errorlevel 1 (
   echo Installation ^(une seule fois, environ une minute^)...
   if exist code\.venv rmdir /s /q code\.venv

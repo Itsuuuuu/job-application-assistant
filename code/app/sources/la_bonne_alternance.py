@@ -112,7 +112,7 @@ def chercher(parametres, lat: float, lon: float) -> tuple[list[Offre], list[Entr
     except requests.RequestException as e:
         raise ErreurSource(f"La Bonne Alternance injoignable : {e}") from e
     if reponse.status_code == 401:
-        raise ErreurSource("La Bonne Alternance refuse la clé (401) : vérifie LBA_API_KEY dans .env.")
+        raise ErreurSource("La Bonne Alternance refuse la clé (401) : recolle-la dans Réglages > Configuration.")
     if reponse.status_code == 429:
         raise ErreurSource(f"La Bonne Alternance : quota atteint, réessaie dans {reponse.headers.get('retry-after', '?')} s.")
     if not reponse.ok:

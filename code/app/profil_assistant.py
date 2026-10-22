@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from app import documents
 from app import profil as _profil
 from app.ia import lancer_claude
+from app.securite import ecrire_texte, lire_texte
 from app.profil import CODE, MODELES, Profil
 
 QUESTIONNAIRE = "A_REMPLIR_mes_informations.md"
@@ -43,7 +44,7 @@ def _valider(donnees: dict) -> Profil:
 
 def lire() -> dict:
     """Le profil tel qu'il est enregistré (vide s'il n'existe pas encore)."""
-    return yaml.safe_load(_chemin().read_text(encoding="utf-8")) if _chemin().exists() else {}
+    return yaml.safe_load(lire_texte(_chemin())) if _chemin().exists() else {}
 
 
 def enregistrer(donnees: dict) -> Profil:
@@ -54,8 +55,8 @@ def enregistrer(donnees: dict) -> Profil:
     chemin = _chemin()
     chemin.parent.mkdir(parents=True, exist_ok=True)
     if chemin.exists():
-        (chemin.parent / "profil.precedent.yaml").write_text(chemin.read_text(encoding="utf-8"), encoding="utf-8")
-    chemin.write_text(yaml.safe_dump(donnees, allow_unicode=True, sort_keys=False, width=120), encoding="utf-8")
+        ecrire_texte(chemin.parent / "profil.precedent.yaml", lire_texte(chemin))
+    ecrire_texte(chemin, yaml.safe_dump(donnees, allow_unicode=True, sort_keys=False, width=120))
     _brouillon().unlink(missing_ok=True)
     mettre_a_jour_resume(profil)
     return profil
@@ -93,11 +94,11 @@ def mettre_a_jour_resume(profil: Profil) -> bool:
     """Réécrit resume_court.md s'il a été généré (marqueur présent) ou n'existe pas. Un résumé écrit à la main reste."""
     chemin = _chemin().parent / "resume_court.md"
     if chemin.exists():
-        texte = chemin.read_text(encoding="utf-8")
+        texte = lire_texte(chemin)
         modele = (MODELES / "resume_court.exemple.md").read_text(encoding="utf-8")
         if not texte.startswith(MARQUEUR_AUTO) and texte != modele:
             return False
-    chemin.write_text(resume_depuis_profil(profil), encoding="utf-8")
+    ecrire_texte(chemin, resume_depuis_profil(profil))
     return True
 
 
@@ -146,7 +147,7 @@ def brouillon_automatique(lancer=None) -> dict:
     reponse, _ = (lancer or lancer_claude)(consigne_brouillon(), modele="sonnet")
     donnees = lire_brouillon(reponse)
     _brouillon().parent.mkdir(parents=True, exist_ok=True)
-    _brouillon().write_text(yaml.safe_dump(donnees, allow_unicode=True, sort_keys=False, width=120), encoding="utf-8")
+    ecrire_texte(_brouillon(), yaml.safe_dump(donnees, allow_unicode=True, sort_keys=False, width=120))
     return donnees
 
 
@@ -154,7 +155,7 @@ def brouillon_enregistre() -> dict | None:
     """Brouillon laissé par l'IA (mode automatique) ou écrit par Claude Code (copier-coller)."""
     if not _brouillon().exists():
         return None
-    return lire_brouillon(_brouillon().read_text(encoding="utf-8"))
+    return lire_brouillon(lire_texte(_brouillon()))  # en clair s'il a été écrit par Claude Code (copier-coller)
 
 
 def consigne_copier_coller() -> str:

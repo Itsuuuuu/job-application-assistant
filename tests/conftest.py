@@ -24,8 +24,10 @@ def parametres_isoles(tmp_path, monkeypatch):
     monkeypatch.setattr("app.usage.CHEMIN_USAGE", tmp_path / "donnees" / "usage.json")
     monkeypatch.setattr("app.profil.CHEMIN_PROFIL", Path(__file__).parent / "profil_test.yaml")
     monkeypatch.setattr("app.profil.MES_DOCUMENTS", tmp_path / "mes_documents")
+    monkeypatch.setattr("app.profil.RACINE", tmp_path)  # sauvegardes et droits : jamais sur tes vrais dossiers
+    monkeypatch.setattr("app.profil.DONNEES", tmp_path / "donnees")
+    monkeypatch.setattr("app.securite.SAUVEGARDES", tmp_path / "sauvegardes")
     monkeypatch.setattr("app.sources.commun.CODE", tmp_path)  # jamais ta vraie clé La Bonne Alternance
-    monkeypatch.setattr("app.configuration.FICHIER_ENV", tmp_path / ".env")
     monkeypatch.setattr("app.sources.carrieres.CHEMIN", tmp_path / "donnees" / "carrieres.yaml")
     for cle in ("LBA_API_KEY", "FT_CLIENT_ID", "FT_CLIENT_SECRET", "ADZUNA_APP_ID", "ADZUNA_APP_KEY"):
         monkeypatch.delenv(cle, raising=False)  # jamais tes vraies clés
@@ -67,6 +69,9 @@ def parametres_isoles(tmp_path, monkeypatch):
     monkeypatch.setattr("keyring.get_password", lambda service, compte: trousseau.get((service, compte)))
     monkeypatch.setattr("keyring.set_password", lambda service, compte, mdp: trousseau.__setitem__((service, compte), mdp))
     monkeypatch.setattr("keyring.delete_password", lambda service, compte: trousseau.pop((service, compte), None))
+    from app import securite
+
+    securite.oublier_cache()  # chaque test a son propre trousseau, donc sa propre clé de chiffrement
 
     monkeypatch.setattr("app.redaction.lancer_claude", interdit)
     monkeypatch.setattr("app.automatique.lancer_claude", interdit)
