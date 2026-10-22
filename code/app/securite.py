@@ -2,15 +2,15 @@
 
 Défense en profondeur (voir SECURITE.md) :
 1. Disque chiffré par le système (FileVault, BitLocker, LUKS) : vérifié dans le bilan, pas remplacé.
-2. Chiffrement applicatif AES-256-GCM des fichiers les plus sensibles (profil, brouillon, résumé) et de la base
-   (SQLCipher, AES-256) : une copie du dossier (nuage, clé USB, autre ordinateur) est illisible.
+2. Chiffrement applicatif AES-256-GCM de tout fichier personnel (profil, candidatures et leurs PDF, documents donnés,
+   aperçus, lot à juger) et de la base (SQLCipher, AES-256) : une copie du dossier (nuage, clé USB, autre
+   ordinateur) est illisible. Seul « Exporter les PDF » en dépose une copie en clair, sur ton clic.
 3. Une seule clé maîtresse aléatoire (256 bits), rangée dans le trousseau du système, jamais dans un fichier ni dans git ;
    deux clés dérivées (HKDF-SHA256) : une pour les fichiers, une pour la base.
 4. Moindre privilège : dossiers personnels en 700, fichiers en 600 (lisibles par toi seul).
 5. Sauvegardes : une archive unique, chiffrée avec la même clé (et une clé de secours à noter hors de l'ordinateur).
 
-Les fichiers que Claude Code doit lire lui-même en mode copier-coller (offre.txt, extraits_profil.yaml, lot à juger)
-restent en clair : ce sont des extraits ciblés, protégés par les points 1 et 4.
+En copier-coller, l'IA ne lit plus aucun fichier : le texte utile est recopié dans le message, masqué (app/masque.py).
 """
 
 import base64
@@ -20,7 +20,9 @@ import platform
 import secrets
 import stat
 import subprocess
+import tempfile
 import zipfile
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -105,6 +107,11 @@ def dechiffrer(donnees: bytes, cle: bytes | None = None) -> bytes:
         raise ErreurChiffrement("Fichier chiffré illisible : clé différente, ou fichier modifié ou abîmé.") from e
 
 
+def taille_en_clair(chemin: Path) -> int:
+    taille = Path(chemin).stat().st_size
+    return taille - len(ENTETE) - TAILLE_NONCE - 16 if est_chiffre(chemin) else taille  # 16 : étiquette GCM
+
+
 def est_chiffre(chemin: Path) -> bool:
     try:
         with open(chemin, "rb") as f:
@@ -128,6 +135,36 @@ def lire_texte(chemin: Path) -> str:
     return dechiffrer(Path(chemin).read_bytes()).decode("utf-8")
 
 
+def lire_octets(chemin: Path) -> bytes:
+    return dechiffrer(Path(chemin).read_bytes())
+
+
+def ecrire_octets(chemin: Path, donnees: bytes) -> None:
+    _ecrire_atomique(chemin, chiffrer(donnees))
+
+
+@contextmanager
+def sortie_chiffree(destination: Path):
+    """Pour un outil qui écrit lui-même un fichier (PDF de reportlab ou de Chrome) : il écrit dans un dossier
+    temporaire privé, puis le fichier est chiffré à sa place définitive. Jamais de copie en clair à côté."""
+    destination = Path(destination)
+    with tempfile.TemporaryDirectory() as tmp:
+        chemin = Path(tmp) / destination.name
+        yield chemin
+        if chemin.exists():
+            ecrire_octets(destination, chemin.read_bytes())
+
+
+@contextmanager
+def copie_en_clair(chemin: Path):
+    """Copie déchiffrée, dans un dossier temporaire privé effacé aussitôt (pour un lecteur de PDF, Word…)."""
+    chemin = Path(chemin)
+    with tempfile.TemporaryDirectory() as tmp:
+        clair = Path(tmp) / chemin.name
+        _ecrire_atomique(clair, lire_octets(chemin))
+        yield clair
+
+
 def ecrire_texte(chemin: Path, texte: str) -> None:
     _ecrire_atomique(chemin, chiffrer(texte.encode("utf-8")))
 
@@ -137,12 +174,35 @@ def fichiers_sensibles() -> list[Path]:
     return [dossier / nom for nom in ("profil.yaml", "profil.brouillon.yaml", "profil.precedent.yaml", "resume_court.md")]
 
 
+def dossiers_chiffres() -> list[Path]:
+    """Tout ce qui est écrit dedans est chiffré : candidatures (PDF compris), documents donnés, aperçus de CV."""
+    from app import dossier
+
+    return [Path(dossier.RACINE_CANDIDATURES), _profil.MES_DOCUMENTS, _profil.DONNEES / "apercus"]
+
+
+def _a_chiffrer() -> list[Path]:
+    from app import jugement, recherche
+    from app.envoi import CHEMIN_CONFIG
+
+    lot = Path(jugement.DONNEES)  # relu à l'appel : les tests le redirigent
+    fichiers = fichiers_sensibles() + [lot / jugement.CHEMIN_LOT.name, lot / jugement.CHEMIN_JUGEMENT.name,
+                                       lot / jugement.CHEMIN_CORRESPONDANCE.name, Path(recherche.CHEMIN_PARAMETRES), CHEMIN_CONFIG]
+    for racine in dossiers_chiffres():
+        if racine.is_dir():
+            fichiers += [f for f in racine.rglob("*") if f.is_file() and not f.is_symlink() and f.name != ".DS_Store"]
+    return fichiers
+
+
 def chiffrer_existants() -> list[str]:
-    """Migration : chiffre les fichiers sensibles encore en clair (ancienne version). Renvoie ceux qui l'ont été."""
+    """Migration : chiffre tout fichier personnel encore en clair (ancienne version, fichier déposé dans le Finder,
+    réponse écrite par Claude Code en copier-coller). La date de modification est gardée. Renvoie ceux qui l'ont été."""
     faits = []
-    for chemin in fichiers_sensibles():
+    for chemin in _a_chiffrer():
         if chemin.exists() and not est_chiffre(chemin):
-            ecrire_texte(chemin, chemin.read_text(encoding="utf-8"))
+            infos = chemin.stat()
+            ecrire_octets(chemin, chemin.read_bytes())
+            os.utime(chemin, ns=(infos.st_atime_ns, infos.st_mtime_ns))  # « modifié à la main » reste juste
             faits.append(chemin.name)
     return faits
 
@@ -248,7 +308,10 @@ def preparer() -> list[str]:
 
     if os.name != "nt":
         os.umask(0o077)  # tout nouveau fichier ou dossier : lisible par toi seul
-    messages = [f"Chiffré : {nom}" for nom in chiffrer_existants()]
+    if chiffres := chiffrer_existants():
+        messages = [f"Chiffrés : {len(chiffres)} fichier(s) ({', '.join(sorted(set(chiffres))[:6])}…)"]
+    else:
+        messages = []
     _migrer_env()  # clés de code/.env → trousseau
     with Memoire():  # ouvrir la base suffit à la chiffrer si elle est encore en clair
         pass
@@ -301,8 +364,7 @@ def bilan() -> dict:
         cle_ok, cle_detail = bool(cle_maitresse()), "Clé de chiffrement dans le trousseau du système."
     except ErreurChiffrement as e:
         cle_ok, cle_detail = False, str(e)
-    sensibles = [f for f in fichiers_sensibles() if f.exists()]
-    en_clair = [f.name for f in sensibles if not est_chiffre(f)]
+    en_clair = [f.name for f in _a_chiffrer() if f.exists() and not est_chiffre(f)]
     base = _profil.DONNEES / "offres.db"
     base_chiffree = base.exists() and not base.read_bytes()[:16].startswith(b"SQLite format 3")
     disque = disque_chiffre()
@@ -318,8 +380,10 @@ def bilan() -> dict:
         {"id": "chiffrement", "titre": "Chiffrement de tes données (AES-256)",
          "etat": "ok" if cle_ok and not en_clair and (base_chiffree or not base.exists()) else "attention",
          "detail": cle_detail if not cle_ok else (
-             "Profil, résumé et base chiffrés." if not en_clair and (base_chiffree or not base.exists())
-             else f"Encore en clair : {', '.join(en_clair + ([] if base_chiffree else ['base des offres']))}.")},
+             "Profil, base, candidatures (PDF compris) et documents chiffrés."
+             if not en_clair and (base_chiffree or not base.exists())
+             else f"Encore en clair : {len(en_clair) + (0 if base_chiffree or not base.exists() else 1)} fichier(s), "
+                  "chiffrés au prochain lancement.")},
         {"id": "nuage", "titre": "Hors des dossiers synchronisés (nuage)",
          "etat": "ok" if not nuage else "attention",
          "detail": "Le dossier n'est copié sur aucun nuage." if not nuage else

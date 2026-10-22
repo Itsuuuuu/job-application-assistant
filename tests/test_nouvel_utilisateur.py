@@ -8,6 +8,7 @@ import yaml
 from app import ia, profil as module_profil
 from app.profil import MODELES, Profil, ProfilAbsent, charger_profil
 from app.recherche import parametres_proposes
+from app.securite import lire_texte
 
 
 @pytest.fixture
@@ -28,7 +29,7 @@ def test_premier_lancement_copie_le_profil_modele(sans_profil):
 
 
 def test_le_profil_modele_est_valide_une_fois_le_nom_change():
-    donnees = yaml.safe_load((MODELES / "profil.exemple.yaml").read_text(encoding="utf-8"))
+    donnees = yaml.safe_load(lire_texte((MODELES / "profil.exemple.yaml")))
     donnees["identite"]["nom"] = "Alex Martin"
     donnees["competences"].pop("source", None)
     p = Profil.model_validate(donnees)
@@ -53,7 +54,7 @@ def test_ia_par_defaut_selon_ce_qui_est_installe(monkeypatch, claude_installe, m
 def test_aucun_chemin_absolu_dans_le_code():
     racine = Path(__file__).parent.parent / "code" / "app"
     for f in list(racine.rglob("*.py")) + list(racine.rglob("*.md")) + list(racine.rglob("*.html")):
-        texte = f.read_text(encoding="utf-8")
+        texte = lire_texte(f)
         assert "/Users/" not in texte and "C:\\\\Users" not in texte, f
 
 

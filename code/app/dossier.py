@@ -17,8 +17,10 @@ from app.cv import Contenu, construire_cv, rendre_cv_ats, rendre_cv_humain, rend
 from app.memoire import Memoire
 from app.profil import MARQUEURS, RACINE, Profil, charger_profil, textes_du_profil
 from app.recherche import ParametresRecherche, charger_parametres
+from app.securite import ecrire_texte, lire_octets, lire_texte, sortie_chiffree
 
 RACINE_CANDIDATURES = RACINE / "mes_cv"  # les deux sous-dossiers ci-dessous
+EXPORT = Path.home() / "Downloads"  # où « Exporter les PDF » dépose une copie en clair, pour l'envoyer toi-même
 OFFRES = "candidatures"  # une candidature par offre gardée
 SPONTANEES = "candidatures_spontanees"  # une par entreprise démarchée sans offre
 
@@ -122,7 +124,7 @@ def deviner_contrat(texte_offre: str, poste: str = "") -> str:
 
 
 def _ecrire_yaml(chemin: Path, donnees) -> None:
-    chemin.write_text(yaml.safe_dump(donnees, allow_unicode=True, sort_keys=False, width=120), encoding="utf-8")
+    ecrire_texte(chemin, yaml.safe_dump(donnees, allow_unicode=True, sort_keys=False, width=120))
 
 
 def preparer_dossier(texte_offre: str, entreprise: str, poste: str, lien: str = "",
@@ -140,7 +142,7 @@ def preparer_dossier(texte_offre: str, entreprise: str, poste: str, lien: str = 
     if dossier.exists():
         raise FileExistsError(f"Ce dossier existe déjà : {dossier.name}")
     (dossier / TRAVAIL).mkdir(parents=True)
-    fichier(dossier, "offre.txt").write_text(texte_offre.strip() + "\n", encoding="utf-8")
+    ecrire_texte(fichier(dossier, "offre.txt"), texte_offre.strip() + "\n")
     infos = {"entreprise": entreprise, "poste": poste, "lien": lien.strip(), "disponibilite": disponibilite,
              "contrat": deviner_contrat(texte_offre, poste), "date": date.today().isoformat()}
     _ecrire_yaml(fichier(dossier, "infos.yaml"), infos)
@@ -171,7 +173,7 @@ def preparer_candidature_spontanee(id_entreprise: str, racine: Path | None = Non
     ]
     dossier = preparer_dossier("\n".join(lignes), e["nom"], POSTE_SPONTANE, e["url"], racine=racine,
                                profil=profil, parametres=parametres)
-    infos = yaml.safe_load(fichier(dossier, "infos.yaml").read_text(encoding="utf-8"))
+    infos = yaml.safe_load(lire_texte(fichier(dossier, "infos.yaml")))
     _ecrire_yaml(fichier(dossier, "infos.yaml"), infos | {"type": "candidature_spontanee", "id_entreprise": id_entreprise})
     return dossier
 
@@ -188,19 +190,35 @@ def preparer_offre_manuelle(titre: str, texte: str, lien: str = "", racine: Path
     except FileExistsError:
         dossier = preparer_dossier(texte, A_IDENTIFIER, f"{poste} {int(time.time()) % 10000}", lien, racine=racine,
                                    profil=profil, parametres=parametres)
-    infos = yaml.safe_load(fichier(dossier, "infos.yaml").read_text(encoding="utf-8"))
+    infos = yaml.safe_load(lire_texte(fichier(dossier, "infos.yaml")))
     _ecrire_yaml(fichier(dossier, "infos.yaml"), infos | {"a_identifier": True})
     return dossier
 
 
 def consigne_claude(dossier: Path) -> str:
-    """La phrase à dire à Claude Code (Mode A)."""
-    chemin = Path(dossier).resolve()
-    try:
-        chemin = chemin.relative_to(RACINE)
-    except ValueError:
-        pass
-    return f"Traite le dossier {chemin / TRAVAIL} en suivant {CONSIGNE}"
+    """Le message à donner à Claude Code (Mode A) : tout y est recopié, masqué (voir redaction.consigne_copier_coller)."""
+    from app.redaction import consigne_copier_coller
+
+    return consigne_copier_coller([dossier])
+
+
+def entrees_pour_ia(dossier: Path) -> str:
+    """offre.txt et extraits_profil.yaml recopiés (ils sont chiffrés sur le disque : l'IA ne les lit jamais elle-même)."""
+    lire = lambda nom: lire_texte(fichier(dossier, nom))  # noqa: E731
+    return f"=== offre.txt ===\n{lire('offre.txt')}\n\n=== extraits_profil.yaml ===\n{lire('extraits_profil.yaml')}"
+
+
+def lire_contenu(dossier: Path) -> str:
+    """contenu.yaml remis en clair : les repères ([CANDIDAT]…) d'une réponse en copier-coller sont remplacés,
+    puis le fichier est rechiffré s'il a été écrit en clair par Claude Code."""
+    from app.masque import demasquer, masquer
+    from app.securite import est_chiffre
+
+    chemin = fichier(dossier, "contenu.yaml")
+    texte = demasquer(lire_texte(chemin), masquer(entrees_pour_ia(dossier))[1])
+    if not est_chiffre(chemin):
+        ecrire_texte(chemin, texte)
+    return texte
 
 
 def verifier_lettre(texte: str, profil: Profil, nom: str = "lettre", max_mots: int = 400) -> list[str]:
@@ -272,25 +290,35 @@ def _ecrire_fiche(chemin: Path, infos: dict, contenu: Contenu, ecarts: list[str]
         "",
         *([f"- {e}" for e in ecarts] or ["- Aucun écart relevé."]),
     ]
-    chemin.write_text("\n".join(lignes) + "\n", encoding="utf-8")
+    ecrire_texte(chemin, "\n".join(lignes) + "\n")
 
 
 def _ecrire_mail(chemin: Path, contenu: Contenu, contacts: list[str]) -> None:
     destinataire = contacts[0] if contacts else "[À COMPLÉTER : pas d'adresse dans l'offre, candidater par le lien]"
-    chemin.write_text(
-        f"À : {destinataire}\n"
+    ecrire_texte(chemin, f"À : {destinataire}\n"
         f"Objet : {contenu.mail.objet}\n"
         f"Pièces jointes : cv.pdf, lettre.pdf\n"
-        f"\n{contenu.mail.corps.strip()}\n",
-        encoding="utf-8",
-    )
+        f"\n{contenu.mail.corps.strip()}\n")
 
 
 def lire_mail(dossier: Path) -> tuple[str, str, str]:
     """(destinataire, objet, corps) depuis mail.txt, même modifié à la main."""
-    entete, _, corps = fichier(dossier, "mail.txt").read_text(encoding="utf-8").partition("\n\n")
+    entete, _, corps = lire_texte(fichier(dossier, "mail.txt")).partition("\n\n")
     champs = dict(ligne.split(" : ", 1) for ligne in entete.splitlines() if " : " in ligne)
     return champs.get("À", ""), champs.get("Objet", ""), corps.strip()
+
+
+def exporter_pdf(dossier: Path) -> tuple[Path, list[str]]:
+    """Copie en clair de cv.pdf, cv_ats.pdf et lettre.pdf dans Téléchargements, pour les joindre toi-même à un mail.
+    C'est le seul moment où tes documents sortent chiffrés du dossier, et seulement sur ton clic."""
+    noms = [n for n in ("cv.pdf", "cv_ats.pdf", "lettre.pdf") if fichier(dossier, n).exists()]
+    if not noms:
+        raise ValueError("Aucun PDF à exporter : génère d'abord les documents.")
+    destination = Path(EXPORT) / Path(dossier).name
+    destination.mkdir(parents=True, exist_ok=True)
+    for nom in noms:
+        (destination / nom).write_bytes(lire_octets(fichier(dossier, nom)))
+    return destination, noms
 
 
 def lien_mailto(dossier: Path) -> str:
@@ -328,8 +356,8 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
     if not fichier(dossier, "contenu.yaml").exists():
         raise ValueError("Claude n'a pas encore rédigé ce dossier : rien à générer.")
     profil = profil or charger_profil()
-    contenu = Contenu.model_validate(yaml.safe_load(fichier(dossier, "contenu.yaml").read_text(encoding="utf-8")))
-    infos = yaml.safe_load(fichier(dossier, "infos.yaml").read_text(encoding="utf-8"))
+    contenu = Contenu.model_validate(yaml.safe_load(lire_contenu(dossier)))
+    infos = yaml.safe_load(lire_texte(fichier(dossier, "infos.yaml")))
     if infos.get("a_identifier") and contenu.fiche:  # offre ajoutée à la main : Claude a trouvé l'entreprise et le poste
         infos["entreprise"] = contenu.fiche.nom_entreprise or infos["entreprise"]
         infos["poste"] = contenu.fiche.poste or infos["poste"]
@@ -342,17 +370,19 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
         avertissements_cv = _rendre_cv(profil, contenu, infos, cv, dossier)
         fichiers.append(fichier(dossier, "cv.pdf"))
     if "cvats" in elements:
-        rendre_cv_ats(cv, fichier(dossier, "cv_ats.pdf"))
+        with sortie_chiffree(fichier(dossier, "cv_ats.pdf")) as pdf:
+            rendre_cv_ats(cv, pdf)
         fichiers.append(fichier(dossier, "cv_ats.pdf"))
 
     lettre = fichier(dossier, "lettre.md")
     if "lettre" in elements:
         if not lettre.exists():
-            lettre.write_text(contenu.lettre.strip() + "\n", encoding="utf-8")
-        rendre_lettre(lettre.read_text(encoding="utf-8"), profil, fichier(dossier, "lettre.pdf"))
+            ecrire_texte(lettre, contenu.lettre.strip() + "\n")
+        with sortie_chiffree(fichier(dossier, "lettre.pdf")) as pdf:
+            rendre_lettre(lire_texte(lettre), profil, pdf)
         fichiers += [lettre, fichier(dossier, "lettre.pdf")]
 
-    texte_offre = fichier(dossier, "offre.txt").read_text(encoding="utf-8")
+    texte_offre = lire_texte(fichier(dossier, "offre.txt"))
     contacts = trouver_emails(texte_offre)
     ecarts = contenu.ecarts + ecarts_technos(texte_offre, profil, contenu.ecarts)
     _ecrire_fiche(fichier(dossier, "fiche.md"), infos, contenu, ecarts, contacts)
@@ -361,7 +391,7 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
     avertissements = [f"Écart : {e}" for e in ecarts]
     avertissements += cv.avertissements + avertissements_cv
     if lettre.exists():
-        avertissements += verifier_lettre(lettre.read_text(encoding="utf-8"), profil)
+        avertissements += verifier_lettre(lire_texte(lettre), profil)
 
     mail = fichier(dossier, "mail.txt")
     if "mail" in elements and not mail.exists() and contenu.mail:
@@ -388,31 +418,34 @@ def _rendre_cv(profil: Profil, contenu: Contenu, infos: dict, cv, dossier: Path)
     from app.cv_modele import chrome_disponible, rendre_cv_modele
 
     if not chrome_disponible():
-        rendre_cv_humain(cv, fichier(dossier, "cv.pdf"))
+        with sortie_chiffree(fichier(dossier, "cv.pdf")) as pdf:
+            rendre_cv_humain(cv, pdf)
         return ["Aucun navigateur Chrome, Chromium, Edge ou Brave trouvé : CV mis en forme simplifié, pas celui du modèle."]
-    extraits = yaml.safe_load(fichier(dossier, "extraits_profil.yaml").read_text(encoding="utf-8")) or {}
+    extraits = yaml.safe_load(lire_texte(fichier(dossier, "extraits_profil.yaml"))) or {}
     angle = (extraits.get("angles") or [a.id for a in profil.recherche.angles] or [""])[0]
-    return rendre_cv_modele(profil, contenu, infos, fichier(dossier, "cv.pdf"), angle=angle)
+    with sortie_chiffree(fichier(dossier, "cv.pdf")) as pdf:
+        return rendre_cv_modele(profil, contenu, infos, pdf, angle=angle)
 
 
 def _marquer_modifie(dossier: Path) -> None:
     chemin = fichier(dossier, "infos.yaml")
-    infos = yaml.safe_load(chemin.read_text(encoding="utf-8"))
+    infos = yaml.safe_load(lire_texte(chemin))
     _ecrire_yaml(chemin, infos | {"modifie": True})
 
 
 def enregistrer_lettre(dossier: Path, texte: str, profil: Profil | None = None) -> None:
     """Sauvegarde la lettre modifiée et refait lettre.pdf si elle existait déjà."""
     dossier = Path(dossier)
-    fichier(dossier, "lettre.md").write_text(texte.strip() + "\n", encoding="utf-8")
+    ecrire_texte(fichier(dossier, "lettre.md"), texte.strip() + "\n")
     if fichier(dossier, "lettre.pdf").exists():
-        rendre_lettre(texte, profil or charger_profil(), fichier(dossier, "lettre.pdf"))
+        with sortie_chiffree(fichier(dossier, "lettre.pdf")) as pdf:
+            rendre_lettre(texte, profil or charger_profil(), pdf)
     _marquer_modifie(dossier)
 
 
 def enregistrer_mail(dossier: Path, texte: str) -> None:
     """Sauvegarde mail.txt modifié (garder les lignes « À : » et « Objet : » en tête)."""
-    fichier(dossier, "mail.txt").write_text(texte.strip() + "\n", encoding="utf-8")
+    ecrire_texte(fichier(dossier, "mail.txt"), texte.strip() + "\n")
     _marquer_modifie(dossier)
 
 

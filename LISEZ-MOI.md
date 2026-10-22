@@ -50,8 +50,13 @@ LinkedIn, Indeed ou Welcome to the Jungle n'ont pas d'accès autorisé : ajoute 
 
 ## Tes données sont protégées
 
-- Ton profil et la base des offres sont **chiffrés** (AES-256) : une copie du dossier, sur une clé USB ou un autre
-  ordinateur, est illisible. La clé est rangée dans le **trousseau** de ton ordinateur, comme tes mots de passe.
+- **Tout est chiffré** (AES-256) : ton profil, la base des offres, tes candidatures (CV et lettres en PDF compris)
+  et les documents que tu donnes. Une copie du dossier, sur une clé USB ou un autre ordinateur, est illisible.
+  La clé est rangée dans le **trousseau** de ton ordinateur, comme tes mots de passe.
+- Tes PDF s'ouvrent depuis l'assistant. Pour les joindre toi-même à un mail : bouton **« Exporter les PDF »**
+  (onglet Mail), qui en dépose une copie dans Téléchargements ; supprime-la après l'envoi.
+- **L'IA ne sait jamais qui tu es** : ton nom, ta ville, ton téléphone et ton mail sont remplacés par des repères
+  avant chaque envoi, puis remis en place sur ton ordinateur.
 - Tes clés de recherche et le mot de passe de ta boîte mail sont dans ce même trousseau, jamais dans un fichier.
 - Les dossiers de tes données ne sont lisibles que par ton compte.
 - **Réglages > Configuration > Sécurité de tes données** : un bilan (voyant vert ou orange par point), le bouton
@@ -60,7 +65,7 @@ LinkedIn, Indeed ou Welcome to the Jungle n'ont pas d'accès autorisé : ajoute 
 - Garde le dossier `logiciel_cv` **hors du Bureau et de Documents** si ceux-ci sont copiés sur iCloud ou OneDrive :
   l'assistant te prévient si c'est le cas.
 
-Les CV et lettres en PDF restent lisibles normalement (tu dois pouvoir les envoyer). Tout est détaillé dans `SECURITE.md`.
+Tout est détaillé dans `SECURITE.md`.
 
 ## Les dossiers
 

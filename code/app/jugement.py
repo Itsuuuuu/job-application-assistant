@@ -14,7 +14,8 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.memoire import Memoire
 from app.profil import DONNEES, DOSSIER_PROFIL
-from app.securite import lire_texte
+from app.masque import demasquer, masquer
+from app.securite import ecrire_texte, lire_texte
 from app.reglages import Reglages, charger_reglages
 
 CHEMIN_LOT = DONNEES / "lot_a_juger.md"
@@ -57,9 +58,18 @@ def preparer_jugement(memoire: Memoire | None = None, reglages: Reglages | None 
         lignes += ["", f"{n} | {o['titre']} | {o['entreprise']} | {o['ville']} | {distance} | {o['contrat']}",
                    o["description_courte"]]
     dossier.mkdir(parents=True, exist_ok=True)
-    lot.write_text("\n".join(lignes) + "\n", encoding="utf-8")
-    correspondance.write_text(json.dumps({n: o["id"] for n, o in enumerate(offres, 1)}), encoding="utf-8")
+    ecrire_texte(lot, "\n".join(lignes) + "\n")
+    ecrire_texte(correspondance, json.dumps({n: o["id"] for n, o in enumerate(offres, 1)}))
     return lot, len(offres)
+
+
+def consigne_copier_coller(dossier: Path | None = None) -> str:
+    """Mode A : le lot est chiffré sur le disque, il est donc recopié ici, masqué (aucune identité pour l'IA)."""
+    lot = lire_texte(Path(dossier or DONNEES) / CHEMIN_LOT.name)
+    return (f"Juge les nouvelles offres en suivant {CONSIGNE}. Le lot est recopié ci-dessous : ne cherche pas "
+            "lot_a_juger.md sur le disque (il est chiffré). Les repères entre crochets ([CANDIDAT], [VILLE]…) "
+            "remplacent des informations personnelles. Écris ta réponse dans code/donnees/jugement.json.\n\n"
+            f"{masquer(lot)[0]}")
 
 
 def _ce_que_je_vise() -> str:
@@ -115,22 +125,24 @@ def importer_jugement(memoire: Memoire | None = None, reglages: Reglages | None 
     memoire = memoire or Memoire()
     reglages = reglages or charger_reglages()
     dossier = Path(dossier or DONNEES)
-    correspondance = json.loads((dossier / CHEMIN_CORRESPONDANCE.name).read_text(encoding="utf-8"))
+    correspondance = json.loads(lire_texte(dossier / CHEMIN_CORRESPONDANCE.name))
     bilan = BilanJugement()
     try:
-        brut = json.loads((dossier / CHEMIN_JUGEMENT.name).read_text(encoding="utf-8"))
+        brut = json.loads(lire_texte(dossier / CHEMIN_JUGEMENT.name))
     except json.JSONDecodeError as e:
         bilan.erreurs.append(f"jugement.json n'est pas du JSON valide : {e}")
         return bilan
 
     vus = set()
     maintenant = datetime.now().isoformat(timespec="seconds")
+    table = masquer(lire_texte(dossier / CHEMIN_LOT.name))[1] if (dossier / CHEMIN_LOT.name).exists() else {}
     for element in brut if isinstance(brut, list) else []:
         try:
             j = Jugement.model_validate(element)
         except ValidationError as e:
             bilan.erreurs.append(f"Ligne refusée {element} : {e.errors()[0]['msg']}")
             continue
+        j.raison = demasquer(j.raison, table)  # réponse en copier-coller : repères remis en clair
         id_ = correspondance.get(str(j.n))
         if id_ is None:
             bilan.erreurs.append(f"Numéro {j.n} inconnu dans ce lot : ignoré.")

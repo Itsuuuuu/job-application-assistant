@@ -1,11 +1,14 @@
 """Règle n°1 : le CV ne contient aucun fait absent du profil."""
 
+import io
+
 import pytest
 from pypdf import PdfReader
 
 from app.cv import LIBELLES_COMPETENCES, LIBELLES_FIXES, MA_PART, Contenu, construire_cv
 from app.dossier import generer_documents
 from app.profil import MARQUEURS, textes_du_profil
+from app.securite import lire_octets
 
 POSTE = "Stage full stack"
 
@@ -75,7 +78,7 @@ def test_projet_equipe_affiche_ma_part(profil, contenu):
 def test_pdf_sans_marqueur_ni_image(dossier_pret, profil):
     generer_documents(dossier_pret, profil=profil)
     for nom in ("cv.pdf", "cv_ats.pdf"):
-        lecteur = PdfReader(dossier_pret / nom)
+        lecteur = PdfReader(io.BytesIO(lire_octets(dossier_pret / nom)))
         texte = "".join(page.extract_text() for page in lecteur.pages)
         # CV mis en forme : comme le modèle, expériences en titres seuls ; la version ATS garde les missions
         attendu = "CAMILLE TEST" if nom == "cv.pdf" else "Mission visible A"

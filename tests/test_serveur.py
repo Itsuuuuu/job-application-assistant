@@ -8,6 +8,7 @@ import pytest
 import yaml
 
 from app import sources
+from app.securite import lire_texte
 from app.serveur import app
 from tests.test_recherche import FausseSource, offre
 from tests.test_spontanees import entreprise
@@ -191,7 +192,7 @@ def test_offre_manuelle_par_fichier(client):
     texte = "Stage administrateur réseau chez Exemple SA au Havre. " * 5
     reponse = _ok(client.post("/api/offre-manuelle", content_type="multipart/form-data",
                               data={"fichier": (io.BytesIO(texte.encode()), "stage_reseau.txt")}))
-    assert "Traite le dossier" in reponse["consigne"]
+    assert "Dossier 1 : écris contenu.yaml" in reponse["consigne"]
     dossier = _ok(client.get("/api/dossiers"))[0]
     assert dossier["id"] == reponse["dossier"] and dossier["statut"] == "attente_claude"
 
@@ -240,7 +241,7 @@ def test_documents_et_objectifs_dans_le_jugement(client):
     _ok(client.post("/api/jugement/preparer"))
     from app import jugement
 
-    lot = (jugement.DONNEES / "lot_a_juger.md").read_text(encoding="utf-8")
+    lot = lire_texte((jugement.DONNEES / "lot_a_juger.md"))
     assert "## Ce que je vise" in lot and "Domaines : Réseaux." in lot and "cybersécurité" in lot
     _ok(client.put(f"/api/documents/{document['id']}", json={"utilise": False}))
     _ok(client.delete(f"/api/documents/{document['id']}"))

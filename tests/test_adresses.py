@@ -9,6 +9,7 @@ from app import adresses
 from app.dossier import fichier, lire_mail
 from app.ia import ErreurIA, lancer_claude
 from app.reglages import Reglages, enregistrer_reglages
+from app.securite import lire_texte
 from tests.test_envoi import copie, dossier_valide
 
 PAGES = {
@@ -113,7 +114,7 @@ def test_completer_met_l_adresse_dans_le_mail_et_respecte_le_plafond(web, sponta
     enregistrer_reglages(Reglages(max_adresses_par_jour=1))
     adresses.completer(ia('{"email": "rh@acme.fr", "url": "https://annuaire.exemple/acme"}'))
     assert lire_mail(a)[0] == "rh@acme.fr"
-    infos = yaml.safe_load(fichier(a, "infos.yaml").read_text(encoding="utf-8"))
+    infos = yaml.safe_load(lire_texte(fichier(a, "infos.yaml")))
     assert infos["adresse_trouvee"] == {"email": "rh@acme.fr", "page": "https://annuaire.exemple/acme",
                                         "methode": "recherche web (vérifiée)"}
     assert lire_mail(b)[0] == ""  # plafond du jour : 1

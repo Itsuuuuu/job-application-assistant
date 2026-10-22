@@ -25,6 +25,7 @@ from app.memoire import Memoire
 from app.offres import nom_entreprise, normaliser
 from app.profil import DONNEES
 from app.reglages import charger_reglages
+from app.securite import ecrire_texte, lire_texte
 
 EMAIL = re.compile(r"[a-z0-9][a-z0-9._%+-]*@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}", re.I)
 PREFERES = ("recrutement", "recrutements", "rh", "drh", "jobs", "job", "emploi", "emplois", "carriere", "carrieres",
@@ -183,11 +184,11 @@ def appliquer(dossier: Path, resultat: dict) -> None:
 
     if resultat.get("email"):
         mail = fichier(dossier, "mail.txt")
-        texte = mail.read_text(encoding="utf-8")
-        mail.write_text(re.sub(r"^À : .*$", f"À : {resultat['email']}", texte, count=1, flags=re.M), encoding="utf-8")
+        texte = lire_texte(mail)
+        ecrire_texte(mail, re.sub(r"^À : .*$", f"À : {resultat['email']}", texte, count=1, flags=re.M))
     infos = _infos(dossier) | {"adresse_cherchee_le": datetime.now().isoformat(timespec="seconds"),
                                "adresse_trouvee": {k: v for k, v in resultat.items() if v}}
-    fichier(dossier, "infos.yaml").write_text(yaml.safe_dump(infos, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    ecrire_texte(fichier(dossier, "infos.yaml"), yaml.safe_dump(infos, allow_unicode=True, sort_keys=False))
 
 
 def cherchees_aujourd_hui() -> int:

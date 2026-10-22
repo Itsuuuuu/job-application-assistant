@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.memoire import Memoire
 from app.offres import Entreprise, Offre, distance_km, prefiltrer
 from app.profil import DONNEES
+from app.securite import ecrire_texte, lire_texte
 
 CHEMIN_PARAMETRES = DONNEES / "recherche.yaml"
 
@@ -72,7 +73,7 @@ def parametres_proposes() -> dict:
 def enregistrer_parametres(parametres: ParametresRecherche, chemin: Path | None = None) -> None:
     chemin = Path(chemin or CHEMIN_PARAMETRES)
     chemin.parent.mkdir(parents=True, exist_ok=True)
-    chemin.write_text(yaml.safe_dump(parametres.model_dump(), allow_unicode=True, sort_keys=False), encoding="utf-8")
+    ecrire_texte(chemin, yaml.safe_dump(parametres.model_dump(), allow_unicode=True, sort_keys=False))
 
 
 def charger_parametres(chemin: Path | None = None) -> ParametresRecherche | None:
@@ -80,7 +81,7 @@ def charger_parametres(chemin: Path | None = None) -> ParametresRecherche | None
     chemin = Path(chemin or CHEMIN_PARAMETRES)
     if not chemin.exists():
         return None
-    return ParametresRecherche.model_validate(yaml.safe_load(chemin.read_text(encoding="utf-8")))
+    return ParametresRecherche.model_validate(yaml.safe_load(lire_texte(chemin)))
 
 
 @dataclass

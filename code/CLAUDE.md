@@ -23,8 +23,10 @@ juge leur pertinence, me laisse les trier rapidement, puis prépare pour chaque 
      le trousseau du système), avec une pause entre deux mails et un plafond par jour. Seul `code/app/envoi.py` envoie.
 3. **Aucun secret dans le code ni dans git.** Clés d'API et mots de passe : trousseau du système (`keyring`), jamais
    dans un fichier. `mes_documents/`, `mes_cv/`, `code/donnees/`, `sauvegardes/` et `.env` sont dans le `.gitignore`.
-   Profil, brouillon, résumé et base des offres sont chiffrés (AES-256) : on les lit et écrit avec
-   `securite.lire_texte` / `securite.ecrire_texte`, jamais `read_text` / `write_text`. Détails : `SECURITE.md`.
+   Tout fichier personnel est chiffré (AES-256) : profil, base, `mes_cv/` (PDF compris), `mes_documents/`, aperçus,
+   lot à juger. On les lit et écrit avec `securite.lire_texte` / `ecrire_texte` / `lire_octets` / `ecrire_octets`
+   (PDF : `securite.sortie_chiffree`), jamais `read_text` / `write_text`. Tout appel à l'IA passe par
+   `ia.lancer_claude`, qui masque l'identité (`app/masque.py`). Détails : `SECURITE.md`.
 4. **Pas de scraping de LinkedIn/Indeed.** Utiliser des API officielles. Les offres trouvées ailleurs
    peuvent être ajoutées à la main (coller le texte ou l'URL).
 5. Une offre écartée par Claude reste consultable dans une liste "écartées" avec la raison en une ligne (pas d'exclusion silencieuse).

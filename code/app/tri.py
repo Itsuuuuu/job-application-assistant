@@ -13,6 +13,7 @@ from app import dossier as _dossier
 from app.dossier import OFFRES, SPONTANEES, TRAVAIL, fichier, preparer_candidature_spontanee, preparer_dossier
 from app.memoire import Memoire
 from app.reglages import Reglages, charger_reglages
+from app.securite import ecrire_texte, lire_texte
 
 DECISIONS = {"garder": "gardee", "rejeter": "rejetee", "peut_etre": "peut_etre"}
 REJET_EN_LOT = "rejetee_en_lot"  # marque, dans `decisions`, les rejets faits d'un seul clic (annulés ensemble)
@@ -110,10 +111,10 @@ def creer_dossiers_gardes(memoire: Memoire | None = None, reglages: Reglages | N
             else:
                 dossier = preparer_candidature_spontanee(ligne["id"], racine=racine / SPONTANEES,
                                                          memoire=memoire, **options)
-            infos = yaml.safe_load(fichier(dossier, "infos.yaml").read_text(encoding="utf-8"))
+            infos = yaml.safe_load(lire_texte(fichier(dossier, "infos.yaml")))
             contrat = ligne["contrat"] if categorie == "offre" else "alternance"
-            fichier(dossier, "infos.yaml").write_text(yaml.safe_dump(infos | {"contrat": contrat, "id_source": ligne["id"]},
-                                                               allow_unicode=True, sort_keys=False), encoding="utf-8")
+            ecrire_texte(fichier(dossier, "infos.yaml"), yaml.safe_dump(infos | {"contrat": contrat, "id_source": ligne["id"]},
+                                                               allow_unicode=True, sort_keys=False))
             memoire.modifier(categorie, ligne["id"], dossier=str(dossier))
             memoire.noter("dossiers_crees", 1)
             messages.append(f"Dossier créé : {dossier.name}")

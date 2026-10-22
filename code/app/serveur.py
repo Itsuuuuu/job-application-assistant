@@ -4,25 +4,27 @@ Il ne fait que traduire les routes décrites dans interface/API_attendue_par_l_i
 en appels aux fonctions déjà testées de app/. Il n'écoute que ton Mac (127.0.0.1) et n'envoie jamais rien.
 """
 
+import io
 import re
 import tempfile
 from pathlib import Path
 
 import yaml
-from flask import Flask, abort, jsonify, request, send_from_directory
+from flask import Flask, abort, jsonify, request, send_file, send_from_directory
 from pydantic import ValidationError
 
 from app import automatique, documents, envoi, securite, suivi
-from app.dossier import (consigne_claude, fichier, enregistrer_lettre, enregistrer_mail_champs,
+from app.dossier import (consigne_claude, exporter_pdf, fichier, enregistrer_lettre, enregistrer_mail_champs,
                          generer_documents, lien_mailto, lire_mail, preparer_offre_manuelle)
 from app.ia import ConfigIA, ErreurIA, charger_ia, enregistrer_cle, enregistrer_ia, etat, tester, verifier_config
 from app import jugement as _jugement
-from app.jugement import CONSIGNE as CONSIGNE_JUGEMENT, importer_jugement, preparer_jugement
+from app.jugement import importer_jugement, preparer_jugement
 from app.lecture import ErreurLecture, lire_fichier, lire_lien
 from app.memoire import Memoire
 from app.profil import CODE
 from app.recherche import ParametresRecherche, lancer_recherche, parametres_proposes
 from app.reglages import Reglages, charger_reglages, enregistrer_reglages
+from app.securite import lire_octets, lire_texte
 from app.tri import a_trier, annuler, decider, entreprises_a_trier, rejeter_toutes_entreprises
 from app.validation import (STATUTS_CHOISIS, consigne_dossiers_en_attente, dossiers_en_attente, lister_dossiers,
                             marquer, tous_les_dossiers)
@@ -128,7 +130,14 @@ def _dossier(id_: str) -> Path:
 def fichier_pdf(id_, nom):
     if nom not in PDF:
         abort(404)
-    return send_from_directory(fichier(_dossier(id_), nom).parent, nom)
+    return _pdf(fichier(_dossier(id_), nom))
+
+
+def _pdf(chemin: Path):
+    """PDF chiffré sur le disque, déchiffré en mémoire pour l'affichage (Cache-Control: no-store)."""
+    if not chemin.exists():
+        abort(404)
+    return send_file(io.BytesIO(lire_octets(chemin)), mimetype="application/pdf", download_name=chemin.name)
 
 
 # --- Recherche ------------------------------------------------------------------
@@ -206,7 +215,7 @@ def jugement_preparer():
         return jsonify(nombre=0, consigne=f"Jugement fait automatiquement : {len(b.retenues)} retenue(s), "
                                          f"{len(b.ecartees)} écartée(s). Rien à copier.")
     _, nombre = preparer_jugement()
-    consigne = (f"Juge les nouvelles offres : {nombre} offre(s) dans code/donnees/lot_a_juger.md, en suivant {CONSIGNE_JUGEMENT}"
+    consigne = (_jugement.consigne_copier_coller()
                 if nombre else "Aucune offre à juger (ou plafond du jour atteint).")
     return jsonify(nombre=nombre, consigne=consigne)
 
@@ -377,7 +386,7 @@ def dossiers_rediger():
 def _fiche_markdown(dossier: Path, infos: dict) -> str:
     fiche = fichier(dossier, "fiche.md")
     if fiche.exists():  # les écarts sont affichés à part par l'interface
-        return fiche.read_text(encoding="utf-8").split("## Écarts avec mon profil")[0].strip() + "\n"
+        return lire_texte(fiche).split("## Écarts avec mon profil")[0].strip() + "\n"
     return (f"## Poste\n\n- **Entreprise** : {infos['entreprise']}\n- **Poste** : {infos['poste']}\n"
             f"- **Lien** : {infos.get('lien') or 'non renseigné'}\n"
             f"- **Disponibilité** : {infos.get('disponibilite') or 'non renseignée'}\n")
@@ -386,7 +395,7 @@ def _fiche_markdown(dossier: Path, infos: dict) -> str:
 @app.get("/api/dossiers/<id_>")
 def dossier_detail(id_):
     dossier = _dossier(id_)
-    infos = yaml.safe_load(fichier(dossier, "infos.yaml").read_text(encoding="utf-8"))
+    infos = yaml.safe_load(lire_texte(fichier(dossier, "infos.yaml")))
     resume = next(d for d in lister_dossiers() if d["chemin"] == dossier)
     if fichier(dossier, "mail.txt").exists():
         destinataire, objet, texte = lire_mail(dossier)
@@ -396,7 +405,7 @@ def dossier_detail(id_):
     url = lambda nom: f"{request.host_url}fichiers/{id_}/{nom}" if fichier(dossier, nom).exists() else None  # noqa: E731
     lettre = fichier(dossier, "lettre.md")
     return jsonify(statut=resume["statut"], ecarts=resume["ecarts"], fiche_markdown=_fiche_markdown(dossier, infos),
-                   lettre=lettre.read_text(encoding="utf-8") if lettre.exists() else "", mail=mail,
+                   lettre=lire_texte(lettre) if lettre.exists() else "", mail=mail,
                    cv_url=url("cv.pdf"), cv_ats_url=url("cv_ats.pdf"))
 
 
@@ -420,6 +429,14 @@ def dossier_mail(id_):
     d = corps()
     enregistrer_mail_champs(_dossier(id_), d.get("destinataire", ""), d.get("objet", ""), d.get("corps", ""))
     return jsonify(ok=True)
+
+
+@app.post("/api/dossiers/<id_>/exporter")
+def dossier_exporter(id_):
+    destination, noms = exporter_pdf(_dossier(id_))
+    return jsonify(dossier=str(destination), fichiers=noms,
+                   message=f"{len(noms)} PDF dans {destination.parent.name}/{destination.name} : joins-les à ton mail, "
+                           "puis supprime cette copie.")
 
 
 @app.get("/api/dossiers/<id_>/mailto")
@@ -710,10 +727,10 @@ def modele_cv_apercu(id_):
     from app import cv_modele
     from app.profil import DONNEES
 
-    dossier = DONNEES / "apercus"
-    dossier.mkdir(parents=True, exist_ok=True)
-    cv_modele.apercu(id_, dossier / f"{id_}.pdf")
-    return send_from_directory(dossier, f"{id_}.pdf")
+    chemin = DONNEES / "apercus" / f"{id_}.pdf"
+    with securite.sortie_chiffree(chemin) as pdf:  # ton vrai profil : chiffré comme tes CV
+        cv_modele.apercu(id_, pdf)
+    return _pdf(chemin)
 
 
 @app.put("/api/modele-cv")

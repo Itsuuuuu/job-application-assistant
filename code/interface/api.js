@@ -445,6 +445,10 @@
       d.statut = 'modifie';
       return { ok: true };
     }
+    if ((m = path.match(/^\/api\/dossiers\/([^/]+)\/exporter$/))) {
+      return { dossier: '~/Downloads/' + decodeURIComponent(m[1]), fichiers: ['cv.pdf', 'cv_ats.pdf', 'lettre.pdf'],
+        message: '3 PDF dans Downloads/' + decodeURIComponent(m[1]) + ' : joins-les à ton mail, puis supprime cette copie. (démo)' };
+    }
     if ((m = path.match(/^\/api\/dossiers\/([^/]+)\/mailto$/))) {
       const d = trouveDossier(decodeURIComponent(m[1]));
       const mail = detailDe(d).mail;
@@ -630,6 +634,7 @@
       lettre: (id, texte) => request('PUT', '/api/dossiers/' + enc(id) + '/lettre', { texte }),
       mail: (id, mail) => request('PUT', '/api/dossiers/' + enc(id) + '/mail', mail),
       mailto: (id) => request('GET', '/api/dossiers/' + enc(id) + '/mailto'),
+      exporter: (id) => request('POST', '/api/dossiers/' + enc(id) + '/exporter'),
       statut: (id, statut) => request('POST', '/api/dossiers/' + enc(id) + '/statut', { statut }),
     },
     reglages: {

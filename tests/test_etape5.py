@@ -10,6 +10,7 @@ from app.dossier import fichier
 from app.jugement import importer_jugement, preparer_jugement
 from app.memoire import Memoire
 from app.reglages import Reglages
+from app.securite import lire_texte
 from app.tri import a_trier, annuler, decider, entreprises_a_trier
 from app.validation import consigne_dossiers_en_attente, lister_dossiers, marquer, statut
 from tests.test_recherche import FausseSource, offre
@@ -49,7 +50,7 @@ def J(n, score, raison="Raison courte", niveau="junior"):
 
 def test_lot_compact_numeros_courts_et_descriptions_tronquees(lot, memoire):
     chemin, nombre = preparer_jugement(memoire, Reglages(), chemin_resume=lot["resume"], dossier=lot["dossier"])
-    texte = chemin.read_text(encoding="utf-8")
+    texte = lire_texte(chemin)
     assert nombre == 3 and "Profil de test" in texte
     assert "\n1 | Poste 1 | Entreprise A |" in texte and "la_bonne_alternance:1" not in texte
     assert max(len(l) for l in texte.splitlines()) <= 601
@@ -58,7 +59,7 @@ def test_lot_compact_numeros_courts_et_descriptions_tronquees(lot, memoire):
 
 def test_taille_du_lot_mesure_du_cout(lot, memoire):
     chemin, nombre = preparer_jugement(memoire, Reglages(), chemin_resume=lot["resume"], dossier=lot["dossier"])
-    assert len(chemin.read_text(encoding="utf-8")) / nombre < 800  # ≈ 200 tokens par offre au maximum
+    assert len(lire_texte(chemin)) / nombre < 800  # ≈ 200 tokens par offre au maximum
 
 
 def test_plafond_du_jour(lot, memoire):
@@ -163,7 +164,7 @@ def test_garder_cree_le_dossier(retenues, tmp_path, profil):
     assert messages[0].startswith("Dossier créé")
     ligne = retenues.ligne("offre", "la_bonne_alternance:2")
     assert ligne["statut"] == "gardee" and os.path.isdir(ligne["dossier"])
-    assert "Poste 2" in open(fichier(ligne["dossier"], "offre.txt"), encoding="utf-8").read()
+    assert "Poste 2" in lire_texte(fichier(ligne["dossier"], "offre.txt"))
 
 
 def test_garder_une_entreprise_va_dans_spontanees(retenues, tmp_path, profil):
@@ -207,7 +208,7 @@ def test_statuts_de_validation(dossier_pret, profil):
     racine = dossier_pret.parent.parent  # candidatures/ (offres/ est dedans)
     fichier(dossier_pret, "contenu.yaml").rename(fichier(dossier_pret, "contenu.tmp"))
     assert statut(dossier_pret) == "attente_claude"
-    assert "Traite mes offres gardées" in consigne_dossiers_en_attente(racine)
+    assert "Dossier 1 : écris contenu.yaml" in consigne_dossiers_en_attente(racine)
     fichier(dossier_pret, "contenu.tmp").rename(fichier(dossier_pret, "contenu.yaml"))
     assert statut(dossier_pret) == "a_generer"
 

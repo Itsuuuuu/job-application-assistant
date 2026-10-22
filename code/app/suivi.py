@@ -7,6 +7,7 @@ import uuid
 from datetime import date, timedelta
 
 from app.memoire import Memoire
+from app.securite import lire_texte
 
 ETATS = {"envoyee", "relancee", "entretien", "cloturee"}
 REPONSES = {"aucune", "positive", "negative"}
@@ -78,7 +79,7 @@ def ajouter_depuis_dossier(dossier, memoire: Memoire | None = None) -> None:
 
     if deja_suivi(dossier.name, memoire):
         return
-    infos = yaml.safe_load(fichier(dossier, "infos.yaml").read_text(encoding="utf-8"))
+    infos = yaml.safe_load(lire_texte(fichier(dossier, "infos.yaml")))
     spontanee = infos.get("type") == "candidature_spontanee"
     ajouter(infos["entreprise"] if infos["entreprise"] != A_IDENTIFIER else dossier.name,
             "" if spontanee else infos["poste"], contrat=infos.get("contrat", "alternance"),

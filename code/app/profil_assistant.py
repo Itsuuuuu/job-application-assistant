@@ -13,8 +13,10 @@ from pydantic import ValidationError
 from app import documents
 from app import profil as _profil
 from app.ia import lancer_claude
-from app.securite import ecrire_texte, lire_texte
+from app.lecture import ErreurLecture
+from app.masque import demasquer, masquer
 from app.profil import CODE, MODELES, Profil
+from app.securite import ecrire_texte, est_chiffre, lire_texte
 
 QUESTIONNAIRE = "A_REMPLIR_mes_informations.md"
 CONSIGNE = CODE / "app" / "consigne_profil.md"
@@ -112,7 +114,7 @@ def sources_du_brouillon() -> list[tuple[str, str]]:
         sources.append((f"CV ({cvs[0]['nom']})", documents.texte(cvs[0]["id"])[:LONGUEUR_MAX_DOCUMENT]))
     questionnaire = Path(documents.DOSSIER_DOCUMENTS) / QUESTIONNAIRE
     if questionnaire.exists():
-        texte = questionnaire.read_text(encoding="utf-8")
+        texte = lire_texte(questionnaire)
         if texte != (MODELES / QUESTIONNAIRE).read_text(encoding="utf-8"):
             sources.append(("Questionnaire", texte[:LONGUEUR_MAX_DOCUMENT]))
     if not sources:
@@ -155,9 +157,18 @@ def brouillon_enregistre() -> dict | None:
     """Brouillon laissé par l'IA (mode automatique) ou écrit par Claude Code (copier-coller)."""
     if not _brouillon().exists():
         return None
-    return lire_brouillon(lire_texte(_brouillon()))  # en clair s'il a été écrit par Claude Code (copier-coller)
+    texte = lire_texte(_brouillon())
+    if not est_chiffre(_brouillon()):  # écrit en clair par Claude Code (copier-coller) : repères remis, puis chiffré
+        try:
+            texte = demasquer(texte, masquer(consigne_brouillon())[1])
+        except (ValueError, ErreurLecture):
+            pass
+        ecrire_texte(_brouillon(), texte)
+    return lire_brouillon(texte)
 
 
 def consigne_copier_coller() -> str:
-    return ("Prépare mon profil : suis code/app/consigne_profil.md avec mon CV (mes_documents/cv/) et "
-            f"mes_documents/{QUESTIONNAIRE}, et écris le résultat dans mes_documents/.profil/profil.brouillon.yaml.")
+    """Mode A : CV et questionnaire sont chiffrés, donc recopiés dans le message, masqués (mail, téléphone…)."""
+    return (masquer(consigne_brouillon())[0] + "\n\nCes documents sont recopiés ici (sur le disque ils sont chiffrés : "
+            "ne les cherche pas). Recopie tels quels les repères entre crochets ([EMAIL_1], [TELEPHONE_1]…). "
+            "Au lieu de répondre dans la conversation, écris ce YAML dans mes_documents/.profil/profil.brouillon.yaml.")

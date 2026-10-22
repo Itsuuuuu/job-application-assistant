@@ -10,6 +10,7 @@ import yaml
 from app import envoi, suivi
 from app.dossier import enregistrer_mail_champs, fichier
 from app.envoi import ErreurEnvoi
+from app.securite import lire_texte
 from app.validation import marquer, statut
 
 
@@ -55,7 +56,7 @@ def dossier_valide(dossier, destinataire="rh@entreprise.fr", spontanee=True):
     for nom in ("cv.pdf", "lettre.pdf"):
         fichier(dossier, nom).write_bytes(b"%PDF-1.4 faux")
     enregistrer_mail_champs(dossier, destinataire, "Candidature : stage", "Madame, Monsieur,\nMon CV est joint.")
-    infos = yaml.safe_load(fichier(dossier, "infos.yaml").read_text(encoding="utf-8"))
+    infos = yaml.safe_load(lire_texte(fichier(dossier, "infos.yaml")))
     infos["type"] = "candidature_spontanee" if spontanee else "offre"
     fichier(dossier, "infos.yaml").write_text(yaml.safe_dump(infos, allow_unicode=True), encoding="utf-8")
     return dossier
@@ -78,7 +79,7 @@ def test_configuration_mot_de_passe_au_trousseau_jamais_dans_un_fichier(smtp):
     message = envoi.configurer("camille.test@gmail.com", "abcd efgh ijkl mnop")
     assert "Connexion réussie à smtp.gmail.com" in message and smtp.connexions[-1] == ("smtp.gmail.com", 465)
     assert smtp.envois == []  # vérifier la connexion n'envoie rien
-    assert "abcd" not in envoi.CHEMIN_CONFIG.read_text(encoding="utf-8")
+    assert "abcd" not in lire_texte(envoi.CHEMIN_CONFIG)
     etat = envoi.etat()
     assert etat["pret"] is True and "abcd" not in str(etat)
     assert etat["aide_mot_de_passe"] == "https://myaccount.google.com/apppasswords"

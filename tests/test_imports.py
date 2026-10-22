@@ -11,6 +11,7 @@ import yaml
 from app import imports
 from app import profil as module_profil
 from app.profil_assistant import brouillon_enregistre
+from app.securite import lire_texte
 
 FIXTURE = Path(__file__).parent / "profil_test.yaml"
 
@@ -67,9 +68,9 @@ def test_pas_une_archive_linkedin():
 
 
 def test_import_dans_le_brouillon_sans_doublon_ni_ecraser(profil_copie):
-    avant = profil_copie.read_text(encoding="utf-8")
+    avant = lire_texte(profil_copie)
     compte = imports.importer_linkedin(archive_linkedin())
-    assert profil_copie.read_text(encoding="utf-8") == avant  # le profil n'est jamais modifié directement
+    assert lire_texte(profil_copie) == avant  # le profil n'est jamais modifié directement
     brouillon = brouillon_enregistre()  # brouillon valide (relu par le même contrôle que celui préparé par l'IA)
     assert brouillon["identite"]["nom"] == "Camille Test"  # déjà rempli : gardé
     assert "Technicien support - Mairie Exemple" in [e["titre"] for e in brouillon["experiences"]]

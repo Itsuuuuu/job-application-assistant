@@ -1,5 +1,6 @@
 """Étape 3 : fiche.md, mail.txt, lettre.pdf, et règle n°2 (aucun envoi automatique)."""
 
+import io
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -18,6 +19,7 @@ from app.dossier import (
     preparer_dossier,
     trouver_emails,
 )
+from app.securite import lire_octets, lire_texte
 
 OFFRE_AVEC_CONTACT = "Stage full stack. Angular et Docker. Envoyez votre CV à rh.stage@entreprise-test.fr avant mars."
 LIEN = "https://exemple.test/offre/42"
@@ -32,7 +34,7 @@ def _dossier(tmp_path, profil, contenu, offre=OFFRE_AVEC_CONTACT):
 def test_fiche_contient_tout(tmp_path, profil, contenu):
     dossier = _dossier(tmp_path, profil, contenu)
     generer_documents(dossier, profil=profil)
-    fiche = fichier(dossier, "fiche.md").read_text(encoding="utf-8")
+    fiche = lire_texte(fichier(dossier, "fiche.md"))
     for attendu in ("Stage full stack", "Entreprise Test", LIEN, "rh.stage@entreprise-test.fr",
                     "Entreprise industrielle", "Développer des outils internes", "Anglais courant demandé"):
         assert attendu in fiche
@@ -58,7 +60,7 @@ def test_mail_complet_avec_destinataire(tmp_path, profil, contenu):
         "rh.stage@entreprise-test.fr", "Candidature : stage full stack",
         "Madame, Monsieur,\nVeuillez trouver mon CV.\nCamille Test",
     )
-    assert "Pièces jointes : cv.pdf, lettre.pdf" in fichier(dossier, "mail.txt").read_text(encoding="utf-8")
+    assert "Pièces jointes : cv.pdf, lettre.pdf" in lire_texte(fichier(dossier, "mail.txt"))
 
 
 def test_sans_adresse_le_mail_le_signale(tmp_path, profil, contenu):
@@ -97,7 +99,7 @@ def test_lettre_pdf_suit_la_lettre_modifiee(tmp_path, profil, contenu):
     generer_documents(dossier, profil=profil)
     fichier(dossier, "lettre.md").write_text("Madame, Monsieur,\n\nVersion relue à la main.\n", encoding="utf-8")
     generer_documents(dossier, profil=profil)
-    texte = "".join(p.extract_text() for p in PdfReader(fichier(dossier, "lettre.pdf")).pages)
+    texte = "".join(p.extract_text() for p in PdfReader(io.BytesIO(lire_octets(fichier(dossier, "lettre.pdf")))).pages)
     assert "Version relue à la main." in texte and "Camille Test" in texte
 
 
@@ -113,7 +115,7 @@ def test_regle2_aucun_module_d_envoi(fichier):
     """Règle n°2 : rien ne part sans ton clic. Seul app/envoi.py envoie (dossiers validés et cochés, voir test_envoi)."""
     if fichier.name == "envoi.py":
         return
-    code = fichier.read_text(encoding="utf-8")
+    code = lire_texte(fichier)
     assert not [m for m in ("smtplib", "yagmail", "sendgrid", "imaplib") if m in code]
 
 

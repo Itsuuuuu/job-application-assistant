@@ -18,6 +18,7 @@ from pathlib import Path
 from app.lecture import ErreurLecture, lire_fichier
 from app.offres import tronquer
 from app.profil import MES_DOCUMENTS
+from app.securite import copie_en_clair, ecrire_octets, ecrire_texte, lire_texte, taille_en_clair
 
 DOSSIER_DOCUMENTS = MES_DOCUMENTS
 SOUS_DOSSIERS = {"cv": "cv", "diplome": "diplomes", "projet": "projets", "objectif": "objectifs", "autre": "autres"}
@@ -31,12 +32,12 @@ def _racine(dossier: Path | None) -> Path:
 
 def _lire_index(racine: Path) -> dict:
     chemin = racine / INDEX
-    return json.loads(chemin.read_text(encoding="utf-8")) if chemin.exists() else {}
+    return json.loads(lire_texte(chemin)) if chemin.exists() else {}
 
 
 def _ecrire_index(racine: Path, index: dict) -> None:
     racine.mkdir(parents=True, exist_ok=True)
-    (racine / INDEX).write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")
+    ecrire_texte(racine / INDEX, json.dumps(index, ensure_ascii=False, indent=1))
 
 
 def _fichiers(racine: Path):
@@ -59,7 +60,7 @@ def lister(dossier: Path | None = None) -> list[dict]:
         relatif = str(f.relative_to(racine))
         id_, infos = par_chemin.get(relatif, (uuid.uuid4().hex[:12], {"utilise": True}))
         index[id_] = {"chemin": relatif, "utilise": infos.get("utilise", True)}
-        documents.append({"id": id_, "nom": f.name, "categorie": categorie, "taille": f.stat().st_size,
+        documents.append({"id": id_, "nom": f.name, "categorie": categorie, "taille": taille_en_clair(f),
                           "date": date.fromtimestamp(f.stat().st_mtime).isoformat(), "utilise": index[id_]["utilise"]})
     if index != ancien:
         _ecrire_index(racine, index)
@@ -77,7 +78,7 @@ def ajouter(nom: str, contenu: bytes, categorie: str, dossier: Path | None = Non
     while chemin.exists():  # jamais écraser un document déjà là
         chemin = cible / f"{Path(nom_sur).stem} ({n}){Path(nom_sur).suffix}"
         n += 1
-    chemin.write_bytes(contenu)
+    ecrire_octets(chemin, contenu)
     return next(d for d in lister(racine) if d["nom"] == chemin.name and d["categorie"] == categorie)
 
 
@@ -106,8 +107,8 @@ def supprimer(id_: str, dossier: Path | None = None) -> None:
 
 def texte(id_: str, dossier: Path | None = None) -> str:
     racine = _racine(dossier)
-    chemin = _chemin(racine, id_)
-    return lire_fichier(chemin, chemin.name)[1]
+    with copie_en_clair(_chemin(racine, id_)) as chemin:
+        return lire_fichier(chemin, chemin.name)[1]
 
 
 def objectifs(dossier: Path | None = None, longueur: int = 600) -> str:

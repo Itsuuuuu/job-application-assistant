@@ -13,8 +13,9 @@ ce qu'on protège, contre qui, par quels moyens, où c'est dans le code, comment
 | Clés d'API (La Bonne Alternance, France Travail, Adzuna) | trousseau du système | **Élevée** : secrets | Trousseau, jamais dans un fichier |
 | Mot de passe d'application de la boîte mail | trousseau du système | **Critique** | Trousseau, jamais dans un fichier |
 | Clé maîtresse de chiffrement | trousseau du système | **Critique** | Trousseau + clé de secours hors de l'ordinateur |
-| CV, lettres, mails produits (PDF, texte) | `mes_cv/` | Moyenne | Droits 600, disque chiffré (voir limites) |
-| Documents donnés (CV, diplômes…) | `mes_documents/` | Moyenne à élevée | Droits 600, disque chiffré |
+| CV, lettres, mails produits (PDF compris), fichiers de travail | `mes_cv/` | Élevée (téléphone, mail, parcours) | Chiffré AES-256-GCM, export en clair sur ton clic |
+| Documents donnés (CV, diplômes…), aperçus de CV | `mes_documents/`, `code/donnees/apercus/` | Élevée | Chiffré AES-256-GCM |
+| Lot à juger, ville de recherche, réglages de la boîte mail | `code/donnees/` | Moyenne | Chiffré AES-256-GCM |
 | Sauvegardes | `sauvegardes/*.sauvegarde` | Élevée (tout y est) | Archive chiffrée AES-256-GCM |
 
 ## 2. Modèle de menace
@@ -51,8 +52,17 @@ Principe : **plusieurs couches indépendantes**. Si l'une cède, les autres tien
 - **Pourquoi pas suffisant seul** : dès que la session est ouverte, les fichiers sont en clair pour tout ce qui
   les copie (nuage, clé USB). D'où M2.
 
-### M2 — Chiffrement applicatif AES-256-GCM des fichiers sensibles
-- **Quoi** : profil, brouillon, version précédente et résumé sont chiffrés par l'application elle-même.
+### M2 — Chiffrement applicatif AES-256-GCM de tout ce que l'app écrit
+- **Quoi** : **tout** fichier personnel est chiffré par l'application elle-même : profil, brouillon, résumé,
+  chaque dossier de candidature (CV et lettre en PDF compris, lettre, mail, offre, extraits du profil, mail envoyé),
+  les documents donnés (ton CV d'origine, tes diplômes), les aperçus de CV, le lot à juger, ta ville de recherche
+  et les réglages de ta boîte mail. Une copie du dossier (nuage, clé USB, autre ordinateur) ne révèle rien.
+- **PDF** : reportlab et Chrome écrivent le PDF dans un dossier temporaire privé, effacé aussitôt ; il est chiffré
+  directement à sa place définitive (`securite.sortie_chiffree`). L'interface l'affiche déchiffré **en mémoire**,
+  jamais gardé en cache. Le bouton **« Exporter les PDF »** dépose une copie en clair dans Téléchargements, pour
+  la joindre toi-même à un mail : c'est le seul moment où un document sort en clair, et seulement sur ton clic.
+- **Migration** : au démarrage, tout fichier encore en clair (ancienne version, document déposé dans le Finder,
+  réponse écrite par Claude Code en copier-coller) est chiffré, en gardant sa date de modification.
 - **Algorithme** : AES-256 en mode **GCM** (chiffrement *authentifié*, AEAD) : il assure la confidentialité
   **et** l'intégrité. Un seul bit modifié et la lecture échoue (« fichier modifié ou abîmé »).
 - **Nonce** de 96 bits tiré au hasard à chaque écriture (`secrets.token_bytes`) : deux écritures du même texte
@@ -145,14 +155,23 @@ du serveur local (`default-src 'self'`).
   à la recherche de clés privées, jetons JWT, clés d'API connues (AWS, GitHub, Google, Slack, OpenAI, Anthropic),
   variables de clé remplies et numéros de téléphone.
 
-### M13 — Minimisation des données envoyées à l'IA (RGPD)
+### M13 — Minimisation et pseudonymisation des données envoyées à l'IA (RGPD)
 - Pour juger les offres, l'IA ne reçoit qu'un **résumé court** du profil, pas le profil entier ; pour rédiger,
   seulement les extraits utiles (`extraits_profil.yaml`). Principe de **minimisation** (RGPD, article 5).
+- **Pseudonymisation** (`code/app/masque.py`, RGPD article 4.5) : avant **chaque** envoi à l'IA, ton nom, ton prénom,
+  ta ville, ton téléphone, ton mail, tes liens GitHub et LinkedIn, et toute adresse mail ou tout numéro de téléphone
+  du texte sont remplacés par des repères (`[CANDIDAT]`, `[VILLE]`, `[EMAIL_1]`…). La réponse est remise en clair
+  sur ton ordinateur. Le masquage est fait à un seul endroit, `ia.lancer_claude`, par lequel passe tout appel.
+- **Copier-coller** : l'IA ne lit plus aucun fichier sur le disque (ils sont chiffrés). Le message à coller
+  contient le texte nécessaire, déjà masqué ; la réponse écrite par Claude Code est remise en clair puis chiffrée
+  dès que l'app la lit. Le masquage ne dépend que du texte : le refaire redonne exactement les mêmes repères.
 - Les données restent sur l'ordinateur : pas de serveur distant de l'application, pas de compte.
 
 ## 4. Vérification : les tests
 
-`code/.venv/bin/python -m pytest` (290 tests, sans réseau, sans IA, sans mail, faux trousseau).
+`code/.venv/bin/python -m pytest` (298 tests, sans réseau, sans IA, sans mail, faux trousseau).
+Garde-fou : à la fin de chaque série, un contrôle échoue si un seul de tes vrais fichiers a été modifié, créé
+ou supprimé (ajouté après qu'un test a chiffré par erreur trois fichiers de travail, restaurés depuis la sauvegarde).
 `tests/test_securite.py` vérifie notamment :
 
 - aller-retour chiffrer/déchiffrer, fichier en 600, nonce neuf à chaque écriture ;
@@ -163,17 +182,25 @@ du serveur local (`default-src 'self'`).
 - sauvegarde chiffrée puis restaurée à l'identique, aussi avec la seule clé de secours ;
 - archive piégée (`../../`) refusée ; clé de secours qui n'écrase jamais une autre clé ;
 - détection d'iCloud / OneDrive ; bilan ;
+- dossier de candidature entièrement chiffré (PDF compris), PDF valide une fois déchiffré, servi sans cache ;
+- export des PDF sur ton clic ; document ajouté chiffré et toujours lisible ;
+- ancien dossier en clair chiffré au démarrage sans paraître « modifié à la main » ;
+- masquage : aucun nom, ville, mail ni téléphone dans le texte envoyé à l'IA, réponse remise en clair ;
+- copier-coller : message masqué, réponse avec repères remise en clair puis chiffrée ;
 - en-têtes de sécurité, DNS rebinding bloqué, origine `null` refusée, erreur 500 sans détail ;
 - aucun secret ni donnée personnelle dans git.
 
 ## 5. Limites connues (et pourquoi)
 
-- **PDF produits (CV, lettres) non chiffrés** : il faut pouvoir les ouvrir, les joindre à un mail, les imprimer.
-  Ils sont protégés par M1, M5 et M10.
-- **Fichiers de travail du mode copier-coller** (`offre.txt`, `extraits_profil.yaml`, lot à juger) en clair :
-  Claude Code doit pouvoir les lire lui-même. Ce sont des extraits ciblés, protégés par M1 et M5.
-- **Documents donnés** (`mes_documents/cv`, diplômes…) en clair : ce sont tes propres fichiers, que tu ouvres
-  aussi avec d'autres logiciels.
+- **Ce qui part forcément** : le recruteur reçoit ton CV (c'est le but) ; l'IA voit tes expériences et compétences,
+  sans savoir à qui elles appartiennent.
+- **Premier profil préparé depuis ton CV** : tant qu'aucun profil n'existe, l'app ne connaît pas encore ton nom,
+  donc elle ne peut pas le masquer (ton mail et ton téléphone, eux, sont masqués). Dès que le profil est rempli,
+  le nom l'est aussi.
+- **Copie exportée** : les PDF exportés dans Téléchargements sont en clair ; supprime-les une fois le mail envoyé.
+- **Noms de fichiers et de dossiers** : non chiffrés (ex. `2026-10-16_entreprise_poste`, `mon_cv.pdf`). Évite ton
+  nom dans le nom d'un document que tu ajoutes.
+- **Fichiers ouverts dans le Finder** : un PDF chiffré ne s'ouvre plus par double-clic : on l'ouvre depuis l'app.
 - **Clé dans le trousseau de session** : quelqu'un qui a ta session ouverte peut lancer l'assistant. Verrouille
   ton écran (et garde un mot de passe de session solide).
 - **CSP avec `'unsafe-eval'`** : imposé par la compilation de l'interface dans le navigateur (voir M8).
@@ -202,7 +229,8 @@ emplacement (`lancer/app_mac.command`).
 ## 7. Pistes d'amélioration
 
 - Verrouiller l'assistant par un mot de passe ou Touch ID à l'ouverture (clé du trousseau avec contrôle d'accès).
-- Chiffrer aussi `mes_cv/` avec un export « en clair » à la demande au moment d'envoyer.
+- Effacer automatiquement les PDF exportés après l'envoi.
+- Chiffrer aussi les noms de fichiers.
 - Sauvegarde automatique chiffrée vers un disque externe, rotation des anciennes sauvegardes.
 - Rotation de la clé maîtresse (re-chiffrer avec une nouvelle clé).
 - Journal d'audit des actions sensibles (envoi de mails, affichage de la clé de secours).
@@ -220,6 +248,7 @@ emplacement (`lancer/app_mac.command`).
 - **Moindre privilège** : ne donner que les droits strictement nécessaires (ici : à son seul compte).
 - **CSRF** : une page malveillante fait exécuter une action à ton insu par un site où tu es « connecté ».
 - **DNS rebinding** : un nom de domaine qui pointe soudain vers 127.0.0.1 pour atteindre un serveur local.
+- **Pseudonymisation** : remplacer ce qui identifie une personne par des repères, réversibles seulement chez soi.
 - **Clickjacking** : une page affiche ton interface dans un cadre invisible pour te faire cliquer à ton insu.
 - **CSP** : politique qui dit au navigateur d'où une page a le droit de charger scripts, styles, connexions.
 - **SRI** : empreinte qui garantit qu'un script téléchargé n'a pas été modifié.

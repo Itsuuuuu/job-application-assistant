@@ -250,3 +250,118 @@ def test_aucun_secret_ni_donnee_personnelle_dans_git():
                 if not any(a in m.group(0) for a in AUTORISES):
                     trouves.append(f"{nom} : {quoi} ({m.group(0)[:12]}…)")
     assert trouves == []
+
+
+# --- Tout ce que l'app écrit est chiffré (candidatures, PDF compris, documents) ------------------
+
+def test_dossier_entierement_chiffre_et_pdf_lisible_dans_l_app(dossier_pret, monkeypatch):
+    import io
+
+    from pypdf import PdfReader
+
+    from app.dossier import generer_documents
+    from app.serveur import app
+
+    monkeypatch.setattr("app.cv_modele.chrome_disponible", lambda: False)
+    generer_documents(dossier_pret)
+    fichiers = [f for f in dossier_pret.rglob("*") if f.is_file()]
+    assert {f.name for f in fichiers} >= {"cv.pdf", "cv_ats.pdf", "lettre.pdf", "mail.txt", "offre.txt", "extraits_profil.yaml"}
+    en_clair = [f.name for f in fichiers if not securite.est_chiffre(f) and f.name != "contenu.yaml"]
+    assert en_clair == []  # contenu.yaml aussi, une fois relu par l'app (voir le test du copier-coller)
+    assert b"Camille" not in fichier_brut(dossier_pret / "cv_ats.pdf")
+    assert PdfReader(io.BytesIO(securite.lire_octets(dossier_pret / "cv_ats.pdf"))).pages  # PDF valide une fois déchiffré
+    monkeypatch.setattr("app.serveur._dossier", lambda id_: dossier_pret)
+    r = app.test_client().get("/fichiers/x/cv_ats.pdf")
+    assert r.status_code == 200 and r.data.startswith(b"%PDF") and r.headers["Cache-Control"] == "no-store"
+
+
+def fichier_brut(chemin):
+    return Path(chemin).read_bytes()
+
+
+def test_export_des_pdf_sur_ton_clic(dossier_pret, tmp_path, monkeypatch):
+    from app.dossier import exporter_pdf, generer_documents
+
+    monkeypatch.setattr("app.cv_modele.chrome_disponible", lambda: False)
+    generer_documents(dossier_pret)
+    destination, noms = exporter_pdf(dossier_pret)
+    assert destination.parent == tmp_path / "Telechargements" and noms == ["cv.pdf", "cv_ats.pdf", "lettre.pdf"]
+    assert all((destination / n).read_bytes().startswith(b"%PDF") for n in noms)
+
+
+def test_ancien_dossier_en_clair_chiffre_au_demarrage_sans_paraitre_modifie(tmp_path):
+    lettre = tmp_path / "candidatures" / "offres" / "2026-10-01_acme_stage" / ".travail" / "lettre.md"
+    lettre.parent.mkdir(parents=True)
+    lettre.write_text("Camille Test, 00 00 00 00 00")
+    os.utime(lettre, (1_700_000_000, 1_700_000_000))
+    document = tmp_path / "mes_documents" / "diplomes" / "bts.pdf"
+    document.parent.mkdir(parents=True)
+    document.write_bytes(b"%PDF diplome")
+    assert {"lettre.md", "bts.pdf"} <= set(securite.chiffrer_existants())
+    assert securite.est_chiffre(lettre) and securite.est_chiffre(document)
+    assert lettre.stat().st_mtime == 1_700_000_000  # « modifié à la main » ne se déclenche pas
+    assert securite.lire_texte(lettre) == "Camille Test, 00 00 00 00 00"
+
+
+def test_document_ajoute_chiffre_et_toujours_lisible(tmp_path):
+    from app import documents
+
+    texte = "Je vise un poste en administration réseaux et cybersécurité, en alternance, au Havre."
+    d = documents.ajouter("objectif.txt", texte.encode(), "objectif")
+    chemin = tmp_path / "mes_documents" / "objectifs" / "objectif.txt"
+    assert securite.est_chiffre(chemin) and d["taille"] == len(texte.encode())
+    assert documents.texte(d["id"]) == texte
+
+
+# --- L'IA ne voit jamais qui tu es (pseudonymisation) ---------------------------------------------
+
+def test_masque_aller_retour(profil):
+    from app.masque import demasquer, masquer
+
+    texte = ("Camille Test (TEST), Testville. camille@exemple.test 00 00 00 00 00 https://github.com/camille-test. "
+             "Contact RH : rh@acme.fr, 02 35 00 11 22.")
+    masque, table = masquer(texte, profil)
+    for secret in ("Camille", "Test", "Testville", "camille@exemple.test", "00 00", "github.com/camille", "rh@acme.fr", "02 35"):
+        assert secret not in masque
+    assert "[CANDIDAT]" in masque and "[VILLE]" in masque and "[EMAIL_1]" in masque
+    assert demasquer(masque, table) == texte
+    assert masquer(texte, profil) == (masque, table)  # refait plus tard (copier-coller) : mêmes repères
+
+
+def test_lancer_claude_n_envoie_jamais_l_identite(monkeypatch, profil):
+    import json
+    import subprocess
+
+    from app import ia
+
+    envoye = {}
+
+    def faux_run(commande, input=None, **k):
+        if commande[:3] == ["claude", "auth", "status"]:
+            return subprocess.CompletedProcess(commande, 0, json.dumps({"loggedIn": True}), "")
+        envoye["texte"] = input
+        reponse = {"type": "result", "result": "Lettre signée [CANDIDAT], à [VILLE].", "usage": {}}
+        return subprocess.CompletedProcess(commande, 0, json.dumps(reponse), "")
+
+    monkeypatch.setattr("app.ia.shutil.which", lambda nom: "/usr/bin/claude")
+    monkeypatch.setattr("app.ia.subprocess.run", faux_run)
+    monkeypatch.setattr("app.masque._identite.__defaults__", (profil,))
+    reponse, _ = ia.lancer_claude("Rédige pour Camille Test, de Testville (camille@exemple.test).")
+    assert "Camille" not in envoye["texte"] and "Testville" not in envoye["texte"] and "@" not in envoye["texte"]
+    assert reponse == "Lettre signée Camille Test, à Testville."  # remis en clair ici seulement
+
+
+def test_copier_coller_masque_puis_remis_en_clair(dossier_pret, profil, monkeypatch):
+    from app.dossier import fichier, generer_documents
+    from app.redaction import consigne_copier_coller
+
+    monkeypatch.setattr("app.masque._identite.__defaults__", (profil,))
+    monkeypatch.setattr("app.cv_modele.chrome_disponible", lambda: False)
+    securite.ecrire_texte(fichier(dossier_pret, "offre.txt"), "Stage à Testville. Écrire à rh@acme.fr")
+    message = consigne_copier_coller([dossier_pret])
+    assert "Testville" not in message and "rh@acme.fr" not in message and "ne les cherche pas" in message
+    contenu = fichier(dossier_pret, "contenu.yaml")  # écrit en clair par Claude Code, avec les repères
+    contenu.write_text(contenu.read_text().replace("Camille Test", "[CANDIDAT]"))
+    generer_documents(dossier_pret)
+    assert "Camille Test" in securite.lire_texte(fichier(dossier_pret, "lettre.md"))
+    assert securite.est_chiffre(contenu)  # rechiffré dès qu'il a été lu

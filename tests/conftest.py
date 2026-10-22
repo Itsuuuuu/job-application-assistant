@@ -11,6 +11,23 @@ from app.profil import charger_profil
 OFFRE_FULLSTACK = "Stage développeur full stack : Angular, .NET, APIs, backend et cloud AWS."
 
 
+def _empreinte_des_vraies_donnees() -> dict:
+    from app.profil import CODE, RACINE
+
+    dossiers = [RACINE / "mes_documents", RACINE / "mes_cv", RACINE / "sauvegardes", CODE / "donnees"]
+    return {str(f): (f.stat().st_size, f.stat().st_mtime_ns) for d in dossiers if d.exists() for f in d.rglob("*") if f.is_file()}
+
+
+@pytest.fixture(autouse=True, scope="session")
+def vraies_donnees_intactes():
+    """Garde-fou : à la fin des tests, aucun de tes vrais fichiers n'a été modifié, créé ou supprimé."""
+    avant = _empreinte_des_vraies_donnees()
+    yield
+    apres = _empreinte_des_vraies_donnees()
+    touches = sorted(f for f in avant.keys() | apres.keys() if avant.get(f) != apres.get(f))
+    assert not touches, f"Les tests ont touché tes vraies données : {touches[:5]}"
+
+
 @pytest.fixture(autouse=True)
 def parametres_isoles(tmp_path, monkeypatch):
     """Les tests n'écrivent ni ne lisent jamais tes vrais paramètres de recherche."""
@@ -20,7 +37,12 @@ def parametres_isoles(tmp_path, monkeypatch):
     monkeypatch.setattr("app.ia.CHEMIN_IA", tmp_path / "donnees" / "ia.yaml")
     monkeypatch.setattr("app.documents.DOSSIER_DOCUMENTS", tmp_path / "mes_documents")
     monkeypatch.setattr("app.dossier.RACINE_CANDIDATURES", tmp_path / "candidatures")
+    monkeypatch.setattr("app.dossier.EXPORT", tmp_path / "Telechargements")  # jamais dans ton vrai dossier
     monkeypatch.setattr("app.jugement.DONNEES", tmp_path / "donnees")
+    from app import jugement
+
+    for nom in ("CHEMIN_LOT", "CHEMIN_CORRESPONDANCE", "CHEMIN_JUGEMENT"):  # jamais tes vrais fichiers de lot
+        monkeypatch.setattr(jugement, nom, tmp_path / "donnees" / getattr(jugement, nom).name)
     monkeypatch.setattr("app.usage.CHEMIN_USAGE", tmp_path / "donnees" / "usage.json")
     monkeypatch.setattr("app.profil.CHEMIN_PROFIL", Path(__file__).parent / "profil_test.yaml")
     monkeypatch.setattr("app.profil.MES_DOCUMENTS", tmp_path / "mes_documents")

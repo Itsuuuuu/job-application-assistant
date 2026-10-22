@@ -5,20 +5,20 @@ from pathlib import Path
 import yaml
 
 from app import dossier as _dossier
-from app.dossier import CONSIGNE, TRAVAIL, fichier
-from app.profil import RACINE
+from app.dossier import TRAVAIL, fichier
+from app.securite import ecrire_texte, lire_texte
 
 # Statuts que tu choisis. « modifié », « à générer »... sont calculés à partir des fichiers.
 STATUTS_CHOISIS = {"a_relire", "valide", "envoye", "supprime"}
 
 
 def _infos(dossier: Path) -> dict:
-    return yaml.safe_load(fichier(dossier, "infos.yaml").read_text(encoding="utf-8"))
+    return yaml.safe_load(lire_texte(fichier(dossier, "infos.yaml")))
 
 
 def _ecarts(dossier: Path) -> list[str]:
     fiche = fichier(dossier, "fiche.md")
-    section = fiche.read_text(encoding="utf-8").partition("## Écarts avec mon profil")[2] if fiche.exists() else ""
+    section = lire_texte(fiche).partition("## Écarts avec mon profil")[2] if fiche.exists() else ""
     ecarts = [l[2:] for l in section.splitlines() if l.startswith("- ") and l != "- Aucun écart relevé."]
     ferme = _infos(dossier).get("offre_fermee_le")
     return ([f"L'offre n'est plus en ligne (vérifié le {ferme}) : inutile de l'envoyer."] if ferme else []) + ecarts
@@ -69,7 +69,7 @@ def marquer(dossier: Path, nouveau: str) -> None:
         raise ValueError(f"Statut inconnu : {nouveau} ({', '.join(sorted(STATUTS_CHOISIS))})")
     chemin = fichier(dossier, "infos.yaml")
     infos = _infos(Path(dossier)) | {"statut": nouveau}
-    chemin.write_text(yaml.safe_dump(infos, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    ecrire_texte(chemin, yaml.safe_dump(infos, allow_unicode=True, sort_keys=False))
 
 
 def dossiers_en_attente(racine: Path | None = None) -> list[Path]:
@@ -79,13 +79,9 @@ def dossiers_en_attente(racine: Path | None = None) -> list[Path]:
 
 def consigne_dossiers_en_attente(racine: Path | None = None) -> str:
     """La phrase à dire à Claude Code pour « traite mes offres gardées » (Mode A)."""
+    from app.redaction import consigne_copier_coller
+
     attente = dossiers_en_attente(racine)
     if not attente:
         return "Aucun dossier en attente de rédaction."
-    chemins = []
-    for d in attente:
-        try:
-            chemins.append(str((d / TRAVAIL).resolve().relative_to(RACINE)))
-        except ValueError:
-            chemins.append(str(d))
-    return f"Traite mes offres gardées : pour chacun de ces dossiers, suis {CONSIGNE} :\n" + "\n".join(f"- {c}" for c in chemins)
+    return consigne_copier_coller(attente)

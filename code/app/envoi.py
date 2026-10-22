@@ -29,6 +29,7 @@ from pydantic import BaseModel, Field
 from app.dossier import fichier, lire_mail
 from app.memoire import Memoire
 from app.profil import DONNEES
+from app.securite import ecrire_octets, ecrire_texte, lire_octets, lire_texte
 
 CHEMIN_CONFIG = DONNEES / "envoi.yaml"
 SERVICE = "assistant-candidature-mail"
@@ -95,12 +96,12 @@ def charger_config(chemin: Path | None = None) -> ConfigEnvoi:
     chemin = Path(chemin or CHEMIN_CONFIG)
     if not chemin.exists():
         return ConfigEnvoi()
-    return ConfigEnvoi.model_validate(yaml.safe_load(chemin.read_text(encoding="utf-8")) or {})
+    return ConfigEnvoi.model_validate(yaml.safe_load(lire_texte(chemin)) or {})
 
 
 def _enregistrer_config(config: ConfigEnvoi) -> None:
     CHEMIN_CONFIG.parent.mkdir(parents=True, exist_ok=True)
-    CHEMIN_CONFIG.write_text(yaml.safe_dump(config.model_dump(), sort_keys=False), encoding="utf-8")
+    ecrire_texte(CHEMIN_CONFIG, yaml.safe_dump(config.model_dump(), sort_keys=False))
 
 
 def serveur_par_defaut(adresse: str) -> tuple[str, int] | None:
@@ -279,7 +280,7 @@ def construire(dossier: Path, config: ConfigEnvoi) -> EmailMessage:
     message["Message-ID"] = make_msgid(domain=config.adresse.rpartition("@")[2])
     message.set_content(corps)
     for nom_fichier, titre in (("cv.pdf", "CV"), ("lettre.pdf", "Lettre de motivation")):
-        message.add_attachment(fichier(dossier, nom_fichier).read_bytes(), maintype="application", subtype="pdf",
+        message.add_attachment(lire_octets(fichier(dossier, nom_fichier)), maintype="application", subtype="pdf",
                                filename=f"{titre} - {nom}.pdf" if nom else f"{titre}.pdf")
     return message
 
@@ -338,7 +339,7 @@ def envoyer(dossiers: list[Path] | None = None, attendre: bool = False, pause=ti
                     except (OSError, smtplib.SMTPException, ValueError) as e:
                         _progres["erreurs"].append(f"{dossier.name} : non envoyé ({e})")
                         continue
-                    fichier(dossier, "envoye.eml").write_bytes(bytes(message))  # trace de ce qui est parti
+                    ecrire_octets(fichier(dossier, "envoye.eml"), bytes(message))  # trace de ce qui est parti
                     marquer_envoye(dossier, str(message["To"]))
                     _progres["envoyes"].append(dossier.name)
             finally:
@@ -366,7 +367,7 @@ def marquer_envoye(dossier: Path, destinataire: str = "") -> None:
 
     marquer(dossier, "envoye")
     infos = _infos(dossier) | {"envoye_le": datetime.now().isoformat(timespec="seconds"), "envoye_a": destinataire}
-    fichier(dossier, "infos.yaml").write_text(yaml.safe_dump(infos, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    ecrire_texte(fichier(dossier, "infos.yaml"), yaml.safe_dump(infos, allow_unicode=True, sort_keys=False))
     suivi.ajouter_depuis_dossier(dossier)
     with Memoire() as m:
         m.noter("mails_envoyes", 1)

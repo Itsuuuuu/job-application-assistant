@@ -129,13 +129,19 @@ def lancer_claude(consigne: str, modele: str = "", delai: int = 900, systeme: st
     aucun serveur MCP ni compétence, et lancement depuis un dossier neutre pour qu'aucun CLAUDE.md ne soit chargé.
     Mesuré : environ 400 tokens d'entrée pour une question d'une ligne, contre 6 500 sans ces réglages.
 
+    Pseudonymisation (app/masque.py) : ton nom, ta ville, ton téléphone, ton mail et tes liens sont remplacés par
+    des repères avant l'envoi, puis remis dans la réponse ici. L'IA ne sait jamais qui tu es.
+
     Renvoie (réponse, consommation). Lève ErreurIA si Claude Code est absent, en erreur ou à court de limite d'usage.
     """
+    from app.masque import demasquer, masquer
+
     if outils and set(outils.split(",")) - {"WebSearch", "WebFetch"}:
         raise ErreurIA("Seules la recherche web et la lecture de pages peuvent être autorisées.")
     if not shutil.which("claude"):
         raise ErreurIA("La commande « claude » est introuvable : installe Claude Code ou passe en mode copier-coller.")
     verifier_connexion()
+    consigne, table = masquer(consigne)
     commande = ["claude", "-p", "--output-format", "stream-json", "--verbose", "--no-session-persistence", "--tools", outils,
                 "--system-prompt", systeme, "--strict-mcp-config", "--disable-slash-commands"]
     if outils:
@@ -166,7 +172,7 @@ def lancer_claude(consigne: str, modele: str = "", delai: int = 900, systeme: st
     usage.compter("claude_code", consommation["entree"], consommation["sortie"])
     if abonnement:  # % réel de ta session de 5 h et de ta semaine, gardé pour l'interface
         usage.enregistrer(abonnement, consommation["entree"] + consommation["sortie"])
-    return texte.strip(), consommation
+    return demasquer(texte.strip(), table), consommation
 
 
 NOMS = {"claude_code": "Claude Code", "anthropic": "Claude (API)", "openai": "OpenAI", "google": "Gemini",

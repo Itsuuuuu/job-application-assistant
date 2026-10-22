@@ -13,11 +13,12 @@ import yaml
 from pydantic import ValidationError
 
 from app.cv import Contenu, construire_cv
-from app.dossier import fichier, generer_documents
+from app.dossier import entrees_pour_ia, fichier, generer_documents
 from app.ia import ErreurIA, charger_ia, lancer_claude
 from app.memoire import Memoire
 from app.profil import CODE, Profil, charger_profil
 from app.validation import dossiers_en_attente
+from app.securite import ecrire_texte, lire_texte
 
 CONSIGNE = CODE / "app" / "consigne_redaction.md"
 MODELE_REDACTION = "sonnet"  # CLAUDE.md : le modèle léger pour juger, un modèle plus capable pour rédiger
@@ -25,11 +26,31 @@ MODELE_REDACTION = "sonnet"  # CLAUDE.md : le modèle léger pour juger, un mod�
 
 def consigne_automatique(dossier: Path) -> str:
     """Tout le nécessaire en un seul message : consigne + offre + extraits ciblés (jamais le profil entier)."""
-    lire = lambda nom: fichier(dossier, nom).read_text(encoding="utf-8")  # noqa: E731
     return (f"{CONSIGNE.read_text(encoding='utf-8')}\n\n"
             "Ici, tu n'as accès à aucun fichier : les deux fichiers sont recopiés ci-dessous. "
             "Réponds UNIQUEMENT par le contenu YAML de contenu.yaml, sans bloc de code ni texte autour.\n\n"
-            f"=== offre.txt ===\n{lire('offre.txt')}\n\n=== extraits_profil.yaml ===\n{lire('extraits_profil.yaml')}")
+            f"{entrees_pour_ia(dossier)}")
+
+
+def consigne_copier_coller(dossiers: list[Path]) -> str:
+    """Mode A : le message à coller dans Claude Code. Les fichiers de travail sont chiffrés, donc recopiés ici,
+    masqués dossier par dossier (le même masque est refait à l'import de contenu.yaml)."""
+    from app.dossier import RACINE, TRAVAIL
+    from app.masque import masquer
+
+    blocs = []
+    for n, dossier in enumerate(dossiers, 1):
+        chemin = Path(dossier).resolve() / TRAVAIL / "contenu.yaml"
+        try:
+            chemin = chemin.relative_to(RACINE)
+        except ValueError:
+            pass
+        blocs.append(f"##### Dossier {n} : écris contenu.yaml dans {chemin}\n\n{masquer(entrees_pour_ia(dossier))[0]}")
+    return ("Rédige ces dossiers de candidature. Ici, offre.txt et extraits_profil.yaml sont recopiés ci-dessous "
+            "(sur le disque ils sont chiffrés : ne les cherche pas). Les repères entre crochets ([CANDIDAT], [VILLE]…) "
+            "remplacent des informations personnelles : recopie-les tels quels. Pour chaque dossier, écris contenu.yaml "
+            "à l'endroit indiqué, puis arrête-toi.\n\n"
+            f"{CONSIGNE.read_text(encoding='utf-8')}\n\n" + "\n\n".join(blocs))
 
 
 def lire_reponse(texte: str, profil: Profil, poste: str) -> Contenu:
@@ -72,7 +93,7 @@ def rediger_tous(racine: Path | None = None, profil: Profil | None = None, memoi
     modele = charger_ia().modele or MODELE_REDACTION
     bilan = BilanRedaction()
     for dossier in dossiers_en_attente(racine):
-        poste = yaml.safe_load(fichier(dossier, "infos.yaml").read_text(encoding="utf-8"))["poste"]
+        poste = yaml.safe_load(lire_texte(fichier(dossier, "infos.yaml")))["poste"]
         try:
             reponse, consommation = lancer(consigne_automatique(dossier), modele=modele)
             contenu = lire_reponse(reponse, profil, poste)
@@ -84,9 +105,8 @@ def rediger_tous(racine: Path | None = None, profil: Profil | None = None, memoi
         except ValueError as e:
             bilan.erreurs.append(f"{dossier.name} : {e}")
             continue
-        fichier(dossier, "contenu.yaml").write_text(
-            yaml.safe_dump(contenu.model_dump(exclude_none=True), allow_unicode=True, sort_keys=False, width=120),
-            encoding="utf-8")
+        ecrire_texte(fichier(dossier, "contenu.yaml"),
+                     yaml.safe_dump(contenu.model_dump(exclude_none=True), allow_unicode=True, sort_keys=False, width=120))
         generer_documents(dossier, profil=profil)
         memoire.noter("tokens_redaction_entree", consommation["entree"])
         memoire.noter("tokens_redaction_sortie", consommation["sortie"])

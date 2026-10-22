@@ -19,6 +19,7 @@ from app.dossier import fichier
 from app.ia import ErreurIA, charger_ia, lancer_claude
 from app.memoire import Memoire
 from app.reglages import Reglages
+from app.securite import ecrire_texte, lire_texte
 
 MODELE_JUGEMENT = "haiku"  # CLAUDE.md : un modèle léger pour juger
 _verrou = threading.Lock()
@@ -49,9 +50,9 @@ def juger_automatiquement(memoire: Memoire | None = None, reglages: Reglages | N
         return None
     consigne = (Path(jugement.__file__).parent / "consigne_jugement.md").read_text(encoding="utf-8")
     message = (f"{consigne}\n\nIci, tu n'as accès à aucun fichier : le lot est recopié ci-dessous. "
-               f"Réponds UNIQUEMENT par la liste JSON.\n\n{lot.read_text(encoding='utf-8')}")
+               f"Réponds UNIQUEMENT par la liste JSON.\n\n{lire_texte(lot)}")
     reponse, consommation = lancer(message, modele=MODELE_JUGEMENT)
-    (lot.parent / "jugement.json").write_text(json.dumps(_lire_json(reponse), ensure_ascii=False), encoding="utf-8")
+    ecrire_texte(lot.parent / "jugement.json", json.dumps(_lire_json(reponse), ensure_ascii=False))
     memoire.noter("tokens_jugement", consommation["entree"] + consommation["sortie"])
     return jugement.importer_jugement(memoire, reglages, dossier=lot.parent)
 
@@ -110,8 +111,8 @@ def reverifier_offres(memoire: Memoire | None = None, verifier=None, age_heures:
         if ligne["statut"] == "gardee" and ligne["dossier"]:  # le dossier reste, avec un avertissement
             infos = fichier(ligne["dossier"], "infos.yaml")
             if infos.exists():
-                donnees = yaml.safe_load(infos.read_text(encoding="utf-8")) | {"offre_fermee_le": maintenant[:10]}
-                infos.write_text(yaml.safe_dump(donnees, allow_unicode=True, sort_keys=False), encoding="utf-8")
+                donnees = yaml.safe_load(lire_texte(infos)) | {"offre_fermee_le": maintenant[:10]}
+                ecrire_texte(infos, yaml.safe_dump(donnees, allow_unicode=True, sort_keys=False))
         else:
             memoire.modifier("offre", ligne["id"], statut="fermee",
                              raison=f"offre pourvue ou retirée (vérifié le {maintenant[:10]})")
@@ -133,5 +134,5 @@ def apres_recherche(memoire: Memoire | None = None) -> list[str]:
 def remarquer_ouverture_mail(dossier: Path) -> None:
     """Le mail a été ouvert dans la messagerie : l'interface peut proposer « Envoyé ? »."""
     chemin = fichier(dossier, "infos.yaml")
-    donnees = yaml.safe_load(chemin.read_text(encoding="utf-8")) | {"mail_ouvert_le": datetime.now().isoformat(timespec="minutes")}
-    chemin.write_text(yaml.safe_dump(donnees, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    donnees = yaml.safe_load(lire_texte(chemin)) | {"mail_ouvert_le": datetime.now().isoformat(timespec="minutes")}
+    ecrire_texte(chemin, yaml.safe_dump(donnees, allow_unicode=True, sort_keys=False))

@@ -1931,7 +1931,7 @@ input[type=range]{accent-color:var(--btn)}
                     <div class="frow"><label class="fl" style="flex-basis:90px;color:var(--ink2)" for="m-obj">Objet</label><div class="fc"><input id="m-obj" class="inline left" type="text" value="{{mail.objet}}" onInput="{{setMail.objet}}"></div></div>
                     <div class="frow" style="padding:0;align-items:stretch"><label for="m-corps" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Message</label><textarea id="m-corps" class="bare" rows="10" value="{{mail.corps}}" onInput="{{setMail.corps}}"></textarea></div>
                   </div>
-                  <div class="sub">Pense à joindre cv.pdf et lettre.pdf.</div>
+                  <div class="row" style="gap:10px;justify-content:space-between"><span class="sub">Tes PDF sont chiffrés : exporte-les pour joindre cv.pdf et lettre.pdf.</span><button class="btn" onClick="{{exporterPdf}}">Exporter les PDF</button></div>
                   <div class="row" style="gap:8px;justify-content:flex-end">
                     <button class="btn" onClick="{{saveMail}}">Enregistrer</button>
                     <button class="btn" onClick="{{copierMail}}">Copier le mail</button>
@@ -3099,6 +3099,10 @@ class Component extends DCLogic {
     const r = await this.safe(() => API.dossiers.mailto(this.state.sel));
     if (r && r.lien) { window.location.href = r.lien; }
   }
+  async exporterPdf() {
+    const r = await this.safe(() => API.dossiers.exporter(this.state.sel));
+    if (r) this.say(r.message);
+  }
   copierMail() {
     const m = this.state.mail;
     this.copy('À : ' + m.destinataire + '\nObjet : ' + m.objet + '\n\n' + m.corps, 'Mail copié');
@@ -3668,7 +3672,7 @@ class Component extends DCLogic {
       det, noDet: !dt, tabs, tabFiche: s.tab === 'fiche', tabCv: s.tab === 'cv' || s.tab === 'cvats', tabLettre: s.tab === 'lettre', tabMail: s.tab === 'mail',
       ficheBlocs, cvUrl: cvUrl || '', noCv: !cvUrl, cvLabel: s.tab === 'cvats' ? 'cv_ats.pdf' : 'cv.pdf',
       lettre: s.lettre, setLettre: (e) => this.setState({ lettre: e.target.value }), saveLettre: () => this.saveLettre(),
-      mail: s.mail, setMail, saveMail: () => this.saveMail(), copierMail: () => this.copierMail(), ouvrirMail: () => this.ouvrirMail(),
+      mail: s.mail, setMail, saveMail: () => this.saveMail(), copierMail: () => this.copierMail(), ouvrirMail: () => this.ouvrirMail(), exporterPdf: () => this.exporterPdf(),
       confirmDel: s.confirmDel,
       gen: (() => {
         const DEF = [['cv', 'CV', 'Version mise en page'], ['cvats', 'CV ATS', 'Version lisible par les logiciels de tri'], ['lettre', 'Lettre de motivation', 'Adaptée à l\'offre'], ['mail', 'Mail', 'Objet et message d\'envoi']];

@@ -9,6 +9,7 @@ import yaml
 from app import profil as module_profil
 from app import profil_assistant
 from app.cv_modele import chrome_disponible
+from app.securite import lire_texte
 from app.serveur import app
 
 FIXTURE = Path(__file__).parent / "profil_test.yaml"
@@ -75,7 +76,7 @@ def test_formulaire_profil_et_resume_automatique(client, profil_modifiable):
 def test_resume_ecrit_a_la_main_jamais_ecrase(client, profil_modifiable):
     (profil_modifiable.parent / "resume_court.md").write_text("Mon résumé à moi.", encoding="utf-8")
     _ok(client.put("/api/profil", json={"profil": _ok(client.get("/api/profil"))["profil"]}))
-    assert (profil_modifiable.parent / "resume_court.md").read_text(encoding="utf-8") == "Mon résumé à moi."
+    assert lire_texte((profil_modifiable.parent / "resume_court.md")) == "Mon résumé à moi."
 
 
 def test_profil_invalide_refuse(client, profil_modifiable):
@@ -95,9 +96,10 @@ def test_brouillon_copier_coller_puis_automatique(client, profil_modifiable, mon
     texte_cv = "Alex Martin, Nantes. Développeur Python. Stage chez Exemple (2025) : API REST. " * 3
     _ok(client.post("/api/documents", content_type="multipart/form-data",
                     data={"categorie": "cv", "fichiers": [(__import__("io").BytesIO(texte_cv.encode()), "mon_cv.txt")]}))
-    assert "consigne_profil.md" in _ok(client.post("/api/profil/brouillon"))["consigne"]
+    consigne = _ok(client.post("/api/profil/brouillon"))["consigne"]
+    assert "profil.brouillon.yaml" in consigne and "ne les cherche pas" in consigne  # tout est recopié, masqué
 
-    propose = yaml.safe_load(FIXTURE.read_text(encoding="utf-8")) | {"hobbies": ["A_COMPLETER"]}
+    propose = yaml.safe_load(lire_texte(FIXTURE)) | {"hobbies": ["A_COMPLETER"]}
     appels = []
 
     def faux(message, modele):
@@ -108,8 +110,6 @@ def test_brouillon_copier_coller_puis_automatique(client, profil_modifiable, mon
     monkeypatch.setattr("app.profil_assistant.lancer_claude", faux)
     brouillon = _ok(client.post("/api/profil/brouillon"))["brouillon"]
     assert brouillon["identite"]["nom"] == "Camille Test" and "Stage chez Exemple" in appels[0]
-    from app.securite import lire_texte
-
     assert yaml.safe_load(lire_texte(profil_modifiable))["hobbies"] == ["Musique"]  # rien d'écrasé
     assert _ok(client.get("/api/profil"))["brouillon"]["hobbies"] == ["A_COMPLETER"]  # gardé pour être relu
 
