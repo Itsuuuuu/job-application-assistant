@@ -15,7 +15,7 @@ from pydantic import ValidationError
 from app import automatique, documents, envoi, suivi
 from app.dossier import (consigne_claude, fichier, enregistrer_lettre, enregistrer_mail_champs,
                          generer_documents, lien_mailto, lire_mail, preparer_offre_manuelle)
-from app.ia import ConfigIA, ErreurIA, charger_ia, enregistrer_cle, enregistrer_ia, etat, tester
+from app.ia import ConfigIA, ErreurIA, charger_ia, enregistrer_cle, enregistrer_ia, etat, tester, verifier_config
 from app import jugement as _jugement
 from app.jugement import CONSIGNE as CONSIGNE_JUGEMENT, importer_jugement, preparer_jugement
 from app.lecture import ErreurLecture, lire_fichier, lire_lien
@@ -562,6 +562,7 @@ def ia_put():
     cle = str(d.pop("cle_api", "") or "").strip()
     d.pop("cle_definie", None)
     config = ConfigIA.model_validate(charger_ia().model_dump() | d)
+    verifier_config(config)  # rien n'est enregistré si l'IA choisie n'est pas utilisable
     enregistrer_ia(config)
     if cle:
         enregistrer_cle(config.fournisseur, cle)
@@ -570,7 +571,9 @@ def ia_put():
 
 @app.post("/api/ia/tester")
 def ia_tester():
-    return jsonify(ok=True, message=tester())
+    """Teste ta saisie telle qu'elle est (si elle est envoyée), SANS l'enregistrer : seul « Enregistrer » enregistre."""
+    d = {k: v for k, v in corps().items() if k in ConfigIA.model_fields}
+    return jsonify(ok=True, message=tester(ConfigIA.model_validate(charger_ia().model_dump() | d) if d else None))
 
 
 # --- Configuration en un bouton ---------------------------------------------------------

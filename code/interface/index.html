@@ -2414,7 +2414,7 @@ class Component extends DCLogic {
     toast: '', busy: false, menuOpen: false, offerSel: null, suivi: [], suiviFiltre: 'tous', histFiltre: 'tous', suiviAdd: false, sv: { entreprise: '', poste: '', date: '', contrat: 'alternance' },
     dispoOpen: false, dMode: 'depuis', dYear: new Date().getFullYear() + 1, dStart: null, dEnd: null, dTarget: 'start',
     cat: 'vrai', domOpen: false, domCustom: '', docs: [], docCat: 'cv', dragOver: false,
-    ia: { fournisseur: 'claude_code', modele: '', url_base: '', mode: 'api', cle_definie: false }, iaKey: '', iaTest: '', redige: false, usage: null, usageBusy: false, config: null, accOpen: false, accPremiere: false, accGithub: '', accBusy: false, accMsgs: [], env: null, envApercu: null, envAsk: false, adr: null, adrConsigne: '', adrBilan: null, envProg: null, mbOpen: false, mbForm: null, sources: [], carrieres: [], srcEdit: {}, carr: { lien: '', nom: '', busy: false, msg: '', err: '' }, cfgCle: { open: false, val: '', msg: '', err: '', busy: false }, cfgDocs: false, pf: null, pfSaved: null, pfManques: [], pfDraft: false, pfBusy: false, pfConsigne: '', pfOpen: {}, modeles: [], envoiIgnore: {}
+    ia: { fournisseur: 'claude_code', modele: '', url_base: '', mode: 'api', cle_definie: false }, iaSaved: null, regSaved: null, iaKey: '', iaTest: '', redige: false, usage: null, usageBusy: false, config: null, accOpen: false, accPremiere: false, accGithub: '', accBusy: false, accMsgs: [], env: null, envApercu: null, envAsk: false, adr: null, adrConsigne: '', adrBilan: null, envProg: null, mbOpen: false, mbForm: null, sources: [], carrieres: [], srcEdit: {}, carr: { lien: '', nom: '', busy: false, msg: '', err: '' }, cfgCle: { open: false, val: '', msg: '', err: '', busy: false }, cfgDocs: false, pf: null, pfSaved: null, pfManques: [], pfDraft: false, pfBusy: false, pfConsigne: '', pfOpen: {}, modeles: [], envoiIgnore: {}
   };
 
   componentDidMount() {
@@ -2446,7 +2446,7 @@ class Component extends DCLogic {
       API.dossiers.consigne(), API.reglages.get(), API.bilan(), API.documents.liste(), API.ia.get()
     ]));
     if (!r) return;
-    const patch = { offres: r[1], entreprises: r[2], dossiers: r[3], consigneD: r[4], reg: r[5], bilan: r[6], docs: r[7], ia: r[8] };
+    const patch = { offres: r[1], entreprises: r[2], dossiers: r[3], consigneD: r[4], reg: r[5], regSaved: r[5], bilan: r[6], docs: r[7], ia: r[8], iaSaved: r[8] };
     if (first) patch.f = Object.assign({}, this.state.f, r[0]);
     this.setState(patch);
     this.loadUsage();
@@ -2894,9 +2894,45 @@ class Component extends DCLogic {
   async loadDet(id, keepTab) {
     const d = await this.safe(() => API.dossiers.detail(id));
     if (!d) return;
-    this.setState({ sel: id, det: d, lettre: d.lettre || '', mail: Object.assign({ destinataire: '', objet: '', corps: '' }, d.mail), confirmDel: false, genOpen: false, tab: keepTab ? this.state.tab : 'fiche' });
+    const garder = keepTab && this.state.sel === id; // simple rafraîchissement : on garde ta saisie en cours
+    const lettreModifiee = garder && this.lettreModifiee(this.state);
+    const mailModifie = garder && this.mailModifie(this.state);
+    this.setState({ sel: id, det: d, lettre: lettreModifiee ? this.state.lettre : (d.lettre || ''),
+      mail: mailModifie ? this.state.mail : Object.assign({ destinataire: '', objet: '', corps: '' }, d.mail),
+      confirmDel: false, genOpen: false, tab: keepTab ? this.state.tab : 'fiche' });
   }
-  openDossier(id) { this.loadDet(id, false); }
+  openDossier(id) {
+    if (id !== this.state.sel && !this.abandonnerSiBesoin(['lettre', 'mail'])) return;
+    this.loadDet(id, false);
+  }
+  /* ---------- modifications non enregistrées ---------- */
+  lettreModifiee(s) { return !!(s.det && s.lettre !== (s.det.lettre || '')); }
+  mailModifie(s) {
+    if (!s.det) return false;
+    const ref = Object.assign({ destinataire: '', objet: '', corps: '' }, s.det.mail);
+    return ['destinataire', 'objet', 'corps'].some((k) => (s.mail[k] || '') !== (ref[k] || ''));
+  }
+  brouillons(s, quoi) {
+    const champs = (a, b, cles) => !!(a && b) && cles.some((k) => String(a[k] ?? '') !== String(b[k] ?? ''));
+    const liste = {
+      ia: champs(s.ia, s.iaSaved, ['fournisseur', 'modele', 'url_base', 'mode']) || !!s.iaKey,
+      reglages: champs(s.reg, s.regSaved, ['seuil', 'max_jugees_par_jour', 'max_dossiers_par_jour']),
+      lettre: this.lettreModifiee(s), mail: this.mailModifie(s),
+      cles: Object.values(s.srcEdit || {}).some((e) => Object.values((e && e.vals) || {}).some((v) => v)) || !!(s.cfgCle && s.cfgCle.val) || !!(s.carr && s.carr.lien)
+    };
+    const NOMS = { ia: "l'intelligence artificielle", reglages: 'les réglages', lettre: 'la lettre', mail: 'le mail', cles: 'les clés ou pages carrières' };
+    return Object.keys(liste).filter((k) => liste[k] && (!quoi || quoi.includes(k))).map((k) => NOMS[k]);
+  }
+  abandonnerSiBesoin(quoi) {
+    const s = this.state; const noms = this.brouillons(s, quoi);
+    if (noms.length && !window.confirm('Tu as des modifications non enregistrées (' + noms.join(', ') + ').\n\nLes abandonner ?')) return false;
+    if (noms.length) this.setState({
+      ia: s.iaSaved || s.ia, iaKey: '', iaTest: '', reg: s.regSaved || s.reg,
+      lettre: s.det ? (s.det.lettre || '') : '', mail: Object.assign({ destinataire: '', objet: '', corps: '' }, s.det && s.det.mail),
+      srcEdit: {}, cfgCle: Object.assign({}, s.cfgCle, { val: '', msg: '', err: '' }), carr: Object.assign({}, s.carr, { lien: '', nom: '', msg: '', err: '' })
+    });
+    return true;
+  }
 
   /* ---------- recherche ---------- */
   async lancer() {
@@ -3020,9 +3056,10 @@ class Component extends DCLogic {
     const r = this.state.reg;
     const body = { seuil: Number(r.seuil), max_jugees_par_jour: Number(r.max_jugees_par_jour), max_dossiers_par_jour: Number(r.max_dossiers_par_jour) };
     const res = await this.safe(() => API.reglages.put(body));
-    if (res) { this.setState({ reg: res }); this.say('Réglages enregistrés'); }
+    if (res) { this.setState({ reg: res, regSaved: res }); this.say('Réglages enregistrés'); }
   }
   goTo(s) {
+    if (s !== this.state.screen && !this.abandonnerSiBesoin()) return; // l'utilisateur préfère rester pour enregistrer
     this.setState({ screen: s, menuOpen: false });
     if (s === 'reglages') this.safe(() => API.bilan()).then((b) => b && this.setState({ bilan: b }));
     if (s === 'documents') this.loadDocs();
@@ -3038,7 +3075,8 @@ class Component extends DCLogic {
   /* ---------- documents, catégories, IA ---------- */
   iaInfo(s) {
     const N = { claude_code: ['Claude Code', 'Claude'], anthropic: ['Claude', 'Claude'], openai: ['ChatGPT', "l'IA"], google: ['Gemini', "l'IA"], mistral: ['Mistral', "l'IA"], ollama: ['Ollama', "l'IA"], custom: ['ton IA', "l'IA"] };
-    const p = N[(s.ia && s.ia.fournisseur) || 'claude_code'] || N.claude_code;
+    const ia = s.iaSaved || s.ia; // l'IA ENREGISTRÉE : une saisie non enregistrée ne change rien ailleurs
+    const p = N[(ia && ia.fournisseur) || 'claude_code'] || N.claude_code;
     return { nom: p[0], court: p[1] };
   }
   async loadDocs() {
@@ -3194,17 +3232,14 @@ class Component extends DCLogic {
     delete body.cle_definie;
     if (this.state.iaKey) body.cle_api = this.state.iaKey;
     const r = await this.safe(() => API.ia.put(body));
-    if (r) { this.setState({ ia: r, iaKey: '' }); this.say('Connexion enregistrée'); this.loadUsage(); this.loadConfig(); }
+    if (r) { this.setState({ ia: r, iaSaved: r, iaKey: '' }); this.say('Connexion enregistrée'); this.loadUsage(); this.loadConfig(); }
   }
   async testIa() {
     this.setState({ iaTest: 'Test en cours…' });
     try {
       const body = Object.assign({}, this.state.ia);
       delete body.cle_definie;
-      if (this.state.iaKey) body.cle_api = this.state.iaKey;
-      const saved = await API.ia.put(body);
-      this.setState({ ia: saved, iaKey: '' });
-      const r = await API.ia.tester();
+      const r = await API.ia.tester(body); // teste ta saisie SANS l'enregistrer : seul « Enregistrer » enregistre
       this.setState({ iaTest: (r && r.message) || 'Connexion réussie.' });
     } catch (e) { this.setState({ iaTest: (e && e.message) || 'Le test a échoué.' }); }
     this.loadUsage();

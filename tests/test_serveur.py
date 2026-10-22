@@ -261,9 +261,24 @@ def test_ia_cle_jamais_renvoyee(client, monkeypatch):
     cles = {}
     monkeypatch.setattr("app.serveur.enregistrer_cle", lambda f, c: cles.update({f: c}))
     monkeypatch.setattr("app.ia.cle_definie", lambda f: f in cles)
-    etat = _ok(client.put("/api/ia", json={"fournisseur": "mistral", "mode": "api", "cle_api": "secret-123"}))
+    etat = _ok(client.put("/api/ia", json={"fournisseur": "mistral", "mode": "manuel", "cle_api": "secret-123"}))
     assert etat["cle_definie"] is True and "secret-123" not in json.dumps(etat) and cles == {"mistral": "secret-123"}
-    assert "pas encore branché" in _ok(client.post("/api/ia/tester"), 400)["erreur"]
+
+
+def test_ia_non_branchee_jamais_enregistree_en_connexion_directe(client):
+    avant = _ok(client.get("/api/ia"))
+    refus = _ok(client.put("/api/ia", json={"fournisseur": "google", "mode": "api", "modele": "qsd"}), 400)
+    assert "Gemini n'est pas encore branché" in refus["erreur"]
+    assert _ok(client.get("/api/ia")) == avant  # rien n'a changé
+
+
+def test_tester_n_enregistre_rien(client):
+    avant = _ok(client.get("/api/ia"))
+    essai = _ok(client.post("/api/ia/tester", json={"fournisseur": "google", "mode": "api", "modele": "qsd"}), 400)
+    assert "pas encore branché" in essai["erreur"]
+    assert _ok(client.post("/api/ia/tester", json={"fournisseur": "google", "mode": "manuel"}))["message"].startswith(
+        "Mode copier-coller")
+    assert _ok(client.get("/api/ia")) == avant  # la saisie testée n'a jamais été enregistrée
 
 
 def test_claude_lance_sans_l_environnement_de_l_app(monkeypatch):

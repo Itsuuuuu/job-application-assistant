@@ -169,8 +169,22 @@ def lancer_claude(consigne: str, modele: str = "", delai: int = 900, systeme: st
     return texte.strip(), consommation
 
 
+NOMS = {"claude_code": "Claude Code", "anthropic": "Claude (API)", "openai": "OpenAI", "google": "Gemini",
+        "mistral": "Mistral", "ollama": "Ollama", "custom": "cette IA"}
+BRANCHES = {"claude_code"}  # fournisseurs utilisables en connexion directe ; les autres marchent en copier-coller
+
+
+def verifier_config(config: ConfigIA) -> None:
+    """Refuse une connexion directe à une IA pas encore branchée (elle casserait le jugement et la rédaction)."""
+    if config.mode == "api" and config.fournisseur not in BRANCHES:
+        raise ErreurIA(f"{NOMS[config.fournisseur]} n'est pas encore branché en connexion directe : choisis Claude Code, "
+                       f"ou le mode « Copier-coller » (tu donnes toi-même les consignes à {NOMS[config.fournisseur]}).")
+
+
 def tester(config: ConfigIA | None = None) -> str:
+    """Teste la configuration donnée (ta saisie), sans rien enregistrer ; sinon celle qui est enregistrée."""
     config = config or charger_ia()
+    verifier_config(config)
     if config.mode == "manuel":
         return "Mode copier-coller : rien à tester ici."
     if config.fournisseur == "claude_code":

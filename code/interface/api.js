@@ -14,11 +14,16 @@
 
   /* ---------- Mode réel ---------- */
   async function real(method, path, body) {
-    const res = await fetch(cfg.base + path, {
-      method,
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
-    });
+    let res;
+    try {
+      res = await fetch(cfg.base + path, {
+        method,
+        headers: body ? { 'Content-Type': 'application/json' } : undefined,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch (e) { // le serveur ne répond pas (application fermée ou arrêtée) : ta saisie reste à l'écran
+      throw new Error("L'assistant ne répond plus : relance-le (lancer/app_mac.command), puis réessaie. Ta saisie n'est pas perdue.");
+    }
     let data = null;
     try { data = await res.json(); } catch (e) { /* réponse vide */ }
     if (!res.ok) throw new Error((data && data.erreur) || 'Erreur ' + res.status);
@@ -481,7 +486,7 @@
     }
     if (path === '/api/ia/tester') {
       await wait(500);
-      const ia = db.ia;
+      const ia = Object.assign({}, db.ia, body || {}); // la saisie testée n'est pas enregistrée
       if (ia.mode !== 'api') return { ok: true, message: 'Mode copier-coller : rien à tester ici.' };
       if (ia.fournisseur === 'claude_code') return { ok: true, message: 'Claude Code répond : connexion OK.' };
       if (ia.fournisseur !== 'ollama' && !ia.cle_definie) throw new Error('Ajoute une clé API pour tester la connexion.');
@@ -648,7 +653,7 @@
     ia: {
       get: () => request('GET', '/api/ia'),
       put: (r) => request('PUT', '/api/ia', r),
-      tester: () => request('POST', '/api/ia/tester'),
+      tester: (brouillon) => request('POST', '/api/ia/tester', brouillon),
     },
     configuration: {
       get: () => request('GET', '/api/configuration'),

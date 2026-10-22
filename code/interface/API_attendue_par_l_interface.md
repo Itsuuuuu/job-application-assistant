@@ -326,3 +326,15 @@ L'interface affiche une carte de consommation en bas de la barre latérale, et l
 - `GET /api/tri/offres` : les offres d'alertes ont `source: "alertes_mail"` et `source_libelle` « Indeed (alerte mail) »… ;
   l'interface les range dans la tuile « Alertes emploi (mail) » (pas dans les tuiles par score).
 
+
+## Modifications non enregistrées et IA (2026-10-22)
+
+- `POST /api/ia/tester` accepte la saisie en cours `{ fournisseur, modele, url_base, mode }` et la teste **sans l'enregistrer**
+  (sans corps : teste le réglage enregistré). Seul `PUT /api/ia` enregistre.
+- `PUT /api/ia` refuse (400, message lisible) une « connexion directe » (`mode: "api"`) avec une IA pas encore branchée :
+  seul `claude_code` l'est ; les autres fournisseurs s'utilisent en `mode: "manuel"` (copier-coller).
+- Interface : les autres écrans n'utilisent que les réglages ENREGISTRÉS ; quitter un écran (ou changer de dossier) avec
+  des modifications non enregistrées (IA, réglages, lettre, mail, clés) demande « Les abandonner ? » puis les efface ;
+  un rafraîchissement automatique n'écrase jamais une lettre ou un mail en cours de modification.
+- Serveur injoignable : message « L'assistant ne répond plus : relance-le… » au lieu de « Failed to fetch ».
+
