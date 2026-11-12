@@ -14,7 +14,7 @@ OFFRE_FULLSTACK = "Stage développeur full stack : Angular, .NET, APIs, backend 
 def _empreinte_des_vraies_donnees() -> dict:
     from app.profil import CODE, RACINE
 
-    dossiers = [RACINE / "mes_documents", RACINE / "mes_cv", RACINE / "sauvegardes", CODE / "donnees"]
+    dossiers = [RACINE / "mes_documents", RACINE / "mes_cv", RACINE / "mes_projets", RACINE / "sauvegardes", CODE / "donnees"]
     return {str(f): (f.stat().st_size, f.stat().st_mtime_ns) for d in dossiers if d.exists() for f in d.rglob("*") if f.is_file()}
 
 
@@ -38,6 +38,9 @@ def parametres_isoles(tmp_path, monkeypatch):
     monkeypatch.setattr("app.documents.DOSSIER_DOCUMENTS", tmp_path / "mes_documents")
     monkeypatch.setattr("app.dossier.RACINE_CANDIDATURES", tmp_path / "candidatures")
     monkeypatch.setattr("app.dossier.EXPORT", tmp_path / "Telechargements")  # jamais dans ton vrai dossier
+    monkeypatch.setattr("app.projets.DOSSIER", tmp_path / "mes_projets")
+    monkeypatch.setattr("app.charte.lire_couleurs", lambda url: (None, None))  # jamais de vrai site lu
+    monkeypatch.setattr("app.entretien.donnees_officielles", lambda *a, **k: None)  # ni l'annuaire officiel
     monkeypatch.setattr("app.jugement.DONNEES", tmp_path / "donnees")
     from app import jugement
 

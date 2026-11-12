@@ -10,9 +10,12 @@ assistant-candidature/
 ├── mes_documents/        PRIVÉ, hors git : ce que l'utilisateur donne, rangé par type
 │   ├── cv/ diplomes/ projets/ objectifs/ autres/
 │   └── .profil/          (caché) profil.yaml = source de vérité, resume_court.md
+├── mes_projets/         PRIVÉ, hors git (sauf LISEZ-MOI et exemple) : un fichier chiffré par projet
+├── modeles_cv_lettre/    gabarits HTML du CV et de la lettre (neutre, bandeau, épuré) + polices
 ├── mes_cv/               PRIVÉ, hors git : ce que le logiciel produit
 │   ├── candidatures/<date>_<entreprise>_<poste>/            cv.pdf · cv_ats.pdf · lettre.pdf · mail.txt
-│   │   └── .travail/     (caché) offre.txt, infos.yaml, extraits_profil.yaml, contenu.yaml, lettre.md, fiche.md
+│   │   └── .travail/     (caché) offre.txt, infos.yaml, extraits_profil.yaml, contenu.yaml, lettre.md, fiche.md,
+│   │                     entretien.json (fiche pour préparer l'entretien)
 │   └── candidatures_spontanees/<…>/                         même rangement
 ├── code/
 │   ├── app/              la logique Python ; serveur.py sert l'interface et l'API locale

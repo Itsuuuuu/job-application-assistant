@@ -110,10 +110,16 @@ def test_suivi_relance_puis_cloture(tmp_path):
 def test_mail_ouvert_propose_envoye(dossier_pret, profil):
     from app.dossier import generer_documents
 
+    from app.validation import marquer
+
+    assert lister_dossiers(dossier_pret.parent.parent)[0]["envoi_a_confirmer"] is False  # pas encore de documents
     generer_documents(dossier_pret, profil=profil)
-    assert lister_dossiers(dossier_pret.parent.parent)[0]["envoi_a_confirmer"] is False
+    ligne = lister_dossiers(dossier_pret.parent.parent)[0]
+    assert ligne["envoi_a_confirmer"] is True and "documents sont prêts" in ligne["envoi_raison"]  # la cloche
     automatique.remarquer_ouverture_mail(dossier_pret)
-    assert lister_dossiers(dossier_pret.parent.parent)[0]["envoi_a_confirmer"] is True
+    assert "mail a été ouvert" in lister_dossiers(dossier_pret.parent.parent)[0]["envoi_raison"]
+    marquer(dossier_pret, "envoye")
+    assert lister_dossiers(dossier_pret.parent.parent)[0]["envoi_a_confirmer"] is False
 
 
 def test_copier_coller_ne_lance_rien(monkeypatch, offres_a_juger):

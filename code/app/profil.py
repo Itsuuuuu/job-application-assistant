@@ -100,8 +100,11 @@ class Experience(Souple):
 class Projet(Souple):
     id: str
     nom: str
-    angles: list[str]
+    angles: list[str] = []
     faits: list[str]
+    periode: str = ""  # ex. « 2025 » ou « oct. 2024 – janv. 2025 »
+    contexte: str = ""  # école, personnel, entreprise, hackathon…
+    technos: list[str] = []  # langages, outils : comptent double pour choisir les projets d'une offre
     lien: str | None = None
     travail_en_equipe: bool = False
     ma_part: str | None = None
@@ -159,6 +162,9 @@ def charger_profil(chemin: Path | None = None) -> Profil:
         raise ProfilAbsent("Ton profil contient encore les exemples : va dans Réglages > Configuration et clique sur "
                            "« Préparer mon profil ».")
     donnees["competences"].pop("source", None)  # une source n'est pas une compétence
+    from app import projets
+
+    donnees["projets"] = projets.fusion(donnees.get("projets"))  # la base mes_projets/ (+ ceux d'avant)
     return Profil.model_validate(donnees)
 
 

@@ -166,10 +166,16 @@ du serveur local (`default-src 'self'`).
   contient le texte nécessaire, déjà masqué ; la réponse écrite par Claude Code est remise en clair puis chiffrée
   dès que l'app la lit. Le masquage ne dépend que du texte : le refaire redonne exactement les mêmes repères.
 - Les données restent sur l'ordinateur : pas de serveur distant de l'application, pas de compte.
+- **Ce qui sort, en plus de l'IA** (aucune donnée personnelle) : le nom de l'entreprise visée vers l'annuaire officiel
+  des entreprises (data.gouv.fr, pour l'onglet Entretien) et la lecture de la page d'accueil publique de son site
+  (pour ses couleurs). Un site protégé contre les robots est respecté : on choisit alors les couleurs soi-même.
+- **Liens affichés** : seuls les liens `http(s)://` venant de l'IA sont gardés (fiche entretien), jamais
+  `javascript:` qui pourrait s'exécuter dans l'interface.
+- **Projets** : `mes_projets/` est chiffré comme le reste ; seuls son mode d'emploi et un exemple fictif sont en clair.
 
 ## 4. Vérification : les tests
 
-`code/.venv/bin/python -m pytest` (298 tests, sans réseau, sans IA, sans mail, faux trousseau).
+`code/.venv/bin/python -m pytest` (319 tests, sans réseau, sans IA, sans mail, faux trousseau).
 Garde-fou : à la fin de chaque série, un contrôle échoue si un seul de tes vrais fichiers a été modifié, créé
 ou supprimé (ajouté après qu'un test a chiffré par erreur trois fichiers de travail, restaurés depuis la sauvegarde).
 `tests/test_securite.py` vérifie notamment :

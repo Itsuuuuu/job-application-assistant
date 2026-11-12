@@ -1,14 +1,13 @@
 """CV mis en forme : reproduction d'un CV modèle fait sur Canva, rendu en PDF par un navigateur Chrome/Chromium/Edge.
 
 Règle d'or (Consigne_generation_CV.md) : le modèle ne change pas. Seuls changent
-1. les couleurs (trois variables, aux couleurs de l'entreprise visée),
+1. les couleurs (quatre variables, aux couleurs de l'entreprise visée : voir app/charte.py),
 2. certains textes : titre visé, rythme, paragraphe de profil, compétences et projets choisis pour l'offre.
 Règle n°1 : chaque texte vient du profil, de l'offre (entreprise, poste) ou de la recherche (disponibilité).
 Le paragraphe de profil est assemblé par le code, pas écrit par Claude.
 La version ATS (cv_ats.pdf) ne change pas : voir app/cv.py.
 """
 
-import colorsys
 import os
 import shutil
 import subprocess
@@ -18,10 +17,12 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from pypdf import PdfReader
 
+from app.charte import COULEURS_MODELE, contraste, luminance, palette  # noqa: F401 (réexportés)
 from app.cv import LIBELLES_COMPETENCES, MA_PART, Contenu
-from app.profil import Profil
+from app.profil import Profil, RACINE
 
-GABARIT = Path(__file__).parent / "gabarit_cv"
+# Les modèles de CV et de lettre (HTML + polices) : dossier à la racine du projet, modifiable (voir son LISEZ-MOI.md).
+GABARIT = RACINE / "modeles_cv_lettre"
 # Navigateurs capables d'imprimer en PDF sans interface (moteur Chromium), cherchés sur macOS, Windows et Linux.
 NAVIGATEURS_MAC = ["Google Chrome", "Chromium", "Microsoft Edge", "Brave Browser"]
 NAVIGATEURS_WINDOWS = [r"Google\Chrome\Application\chrome.exe", r"Microsoft\Edge\Application\msedge.exe",
@@ -29,10 +30,10 @@ NAVIGATEURS_WINDOWS = [r"Google\Chrome\Application\chrome.exe", r"Microsoft\Edge
 NAVIGATEURS_COMMANDES = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge",
                          "brave-browser", "chrome", "msedge"]
 
-# Couleurs relevées sur le CV modèle : utilisées quand on ne connaît pas la couleur de l'entreprise.
-COULEURS_MODELE = {"bandeau": "#0A1E46", "accent": "#35D0EA", "frise": "#00B7D4", "fond_gauche": "#EDF5F9"}
 # Mises en page proposées dans l'écran Configuration (même contenu, même règle n°1 ; seul l'habillage change).
-MODELES_CV = {"bandeau": "Bandeau coloré (le CV modèle d'origine)", "epure": "Épuré (fond blanc, couleur en accent)"}
+MODELES_CV = {"bandeau": "Bandeau coloré (le CV modèle d'origine)", "epure": "Épuré (fond blanc, couleur en accent)",
+              "neutre": "Neutre (sobre, base de modèle : modeles_cv_lettre/cv_neutre.html)"}
+FICHIERS_CV = {"neutre": "cv_neutre.html"}  # les autres : cv.html, avec la variante en classe CSS
 
 TITRES_COMPETENCES = LIBELLES_COMPETENCES | {"developpement": "Développement / Scripting"}
 PERMIS = "Permis et véhiculé"
@@ -50,44 +51,11 @@ ICONES = {  # SVG simples, colorés par le CSS (blanc sur pastille, ou couleur d
 }
 
 
-# --- Couleurs -----------------------------------------------------------------------------
-
-def _rvb(hexa: str) -> tuple[float, float, float]:
-    hexa = hexa.lstrip("#")
-    return tuple(int(hexa[i:i + 2], 16) / 255 for i in (0, 2, 4))
-
-
-def _hexa(rvb) -> str:
-    return "#" + "".join(f"{round(max(0, min(1, c)) * 255):02X}" for c in rvb)
-
-
-def luminance(hexa: str) -> float:
-    lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in _rvb(hexa)]
-    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
-
-
-def contraste(a: str, b: str) -> float:
-    la, lb = sorted((luminance(a), luminance(b)), reverse=True)
-    return (la + 0.05) / (lb + 0.05)
-
+# --- Couleurs (app/charte.py) ------------------------------------------------------------------
 
 def couleurs_entreprise(marque: str | None) -> dict:
-    """Les trois variables (+ la frise) à partir de la couleur principale de l'entreprise. Sans couleur : celles du modèle."""
-    if not marque:
-        return dict(COULEURS_MODELE)
-    h, l, s = colorsys.rgb_to_hls(*_rvb(marque))
-    bandeau = _hexa(colorsys.hls_to_rgb(h, min(l, 0.2), s))  # assombrie comme #0A1E46
-    while contraste(bandeau, "#FFFFFF") < 4.5:  # texte blanc lisible
-        l = min(l, 0.2) - 0.02
-        bandeau = _hexa(colorsys.hls_to_rgb(h, l, s))
-    l_accent = 0.58
-    accent = _hexa(colorsys.hls_to_rgb(h, l_accent, max(s, 0.75)))
-    while contraste(accent, bandeau) < 3 and l_accent < 0.9:  # vive et lisible sur le bandeau
-        l_accent += 0.03
-        accent = _hexa(colorsys.hls_to_rgb(h, l_accent, max(s, 0.75)))
-    frise = _hexa(colorsys.hls_to_rgb(h, l_accent - 0.1, max(s, 0.75)))
-    fond = _hexa(tuple(0.07 * c + 0.93 for c in _rvb(bandeau)))  # bandeau mélangé à 7 % dans du blanc
-    return {"bandeau": bandeau, "accent": accent, "frise": frise, "fond_gauche": fond}
+    """Ancien nom : palette tirée d'une seule couleur (celle que l'IA connaît)."""
+    return palette(marque)
 
 
 # --- Textes -----------------------------------------------------------------------------
@@ -150,7 +118,7 @@ def paragraphe_profil(profil: Profil, infos: dict, angle: str) -> str:
 
 
 def donnees_cv(profil: Profil, contenu: Contenu, infos: dict, angle: str = "",
-               max_projets: int = 3, max_puces: int = 4, max_categories: int = 4) -> dict:
+               max_projets: int = 3, max_puces: int = 4, max_categories: int = 4, couleurs: dict | None = None) -> dict:
     """Tout ce que le gabarit affiche. Les réglages max_* servent à tenir sur une page sans réduire les polices."""
     ident = profil.identite
     prenom, _, nom = ident.nom.partition(" ")
@@ -190,7 +158,7 @@ def donnees_cv(profil: Profil, contenu: Contenu, infos: dict, angle: str = "",
         "profil": paragraphe_profil(profil, infos, angle),
         "competences": [{"titre": TITRES_COMPETENCES.get(c, c), "elements": profil.competences[c]} for c in categories],
         "projets": liste_projets,
-        "couleurs": couleurs_entreprise(contenu.couleur_marque),
+        "couleurs": couleurs or palette(contenu.couleur_marque),
     }
 
 
@@ -222,8 +190,8 @@ def _chrome() -> str:
 def html_cv(donnees: dict, modele: str = "bandeau") -> str:
     env = Environment(loader=FileSystemLoader(GABARIT), autoescape=select_autoescape(["html"]))
     variante = modele if modele in MODELES_CV and modele != "bandeau" else ""
-    return env.get_template("cv.html").render(**donnees, icones=ICONES, polices=(GABARIT / "polices").as_uri(),
-                                              variante=variante)
+    return env.get_template(FICHIERS_CV.get(modele, "cv.html")).render(
+        **donnees, icones=ICONES, polices=(GABARIT / "polices").as_uri(), variante=variante)
 
 
 def imprimer(html: str, chemin: Path) -> int:
@@ -276,14 +244,48 @@ REDUCTIONS = [{}, {"max_puces": 3}, {"max_puces": 2}, {"max_puces": 2, "max_proj
 
 
 def rendre_cv_modele(profil: Profil, contenu: Contenu, infos: dict, chemin: Path, angle: str = "",
-                     modele: str | None = None) -> list[str]:
+                     modele: str | None = None, couleurs: dict | None = None) -> list[str]:
     """Crée cv.pdf sur une seule page, dans le modèle choisi (Réglages). Renvoie les avertissements."""
     if modele is None:
         from app.reglages import charger_reglages
 
         modele = charger_reglages().modele_cv
     for n, reduction in enumerate(REDUCTIONS):
-        donnees = donnees_cv(profil, contenu, infos, angle, **reduction)
+        donnees = donnees_cv(profil, contenu, infos, angle, couleurs=couleurs, **reduction)
         if imprimer(html_cv(donnees, modele), chemin) == 1:
             return [f"CV raccourci pour tenir sur une page ({', '.join(f'{k}={v}' for k, v in reduction.items())})."] if n else []
     return ["Le CV dépasse une page même raccourci : à relire."]
+
+
+# --- Lettre de motivation (modeles_cv_lettre/lettre.html) -----------------------------------------
+
+MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre",
+        "décembre"]
+
+
+def donnees_lettre(texte: str, profil: Profil, infos: dict, objet: str, couleurs: dict, jour=None) -> dict:
+    """En-tête, destinataire, date, objet ajoutés autour du texte de lettre.md, repris tel quel (règle n°1)."""
+    from datetime import date
+
+    ident = profil.identite
+    jour = jour or date.today()
+    prenom, _, nom = ident.nom.partition(" ")
+    for avant, apres in (("« ", "«\u00a0"), (" »", "\u00a0»"), (" :", "\u00a0:"), (" ;", "\u00a0;"),
+                         (" !", "\u00a0!"), (" ?", "\u00a0?")):  # typographie française
+        texte = texte.replace(avant, apres)
+    paragraphes = [p.strip() for p in texte.strip().split("\n\n") if p.strip()]
+    if paragraphes and "\n" in paragraphes[-1] and paragraphes[-1].rsplit("\n", 1)[1].strip() == ident.nom:
+        formule, _, _ = paragraphes[-1].rpartition("\n")  # « Cordialement,\nPrénom Nom » : la signature à part
+        paragraphes[-1:] = [formule.strip(), ident.nom]
+    entreprise = infos.get("entreprise") or ""
+    return {"prenom": prenom, "nom": nom, "coordonnees": [x for x in (ident.ville, ident.telephone, ident.email) if x],
+            "entreprise": entreprise if entreprise != "À identifier" else "",
+            "lieu_date": f"{ident.ville}, le {jour.day} {MOIS[jour.month - 1]} {jour.year}",
+            "objet": objet, "paragraphes": paragraphes, "signature": ident.nom, "couleurs": couleurs}
+
+
+def rendre_lettre_modele(texte: str, profil: Profil, infos: dict, objet: str, couleurs: dict, chemin: Path) -> None:
+    env = Environment(loader=FileSystemLoader(GABARIT), autoescape=select_autoescape(["html"]))
+    html = env.get_template("lettre.html").render(**donnees_lettre(texte, profil, infos, objet, couleurs),
+                                                  polices=(GABARIT / "polices").as_uri())
+    imprimer(html, chemin)

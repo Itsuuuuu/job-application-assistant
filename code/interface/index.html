@@ -154,6 +154,11 @@ textarea.field{resize:vertical;line-height:1.55}
 .md p{margin:0 0 8px}
 .md ul{margin:0;padding:0;list-style:none}
 .md li{margin:0;padding:10px 0;border-top:.5px solid var(--hair)}
+.entsec h3{font-size:15px;margin:0}
+.entl{display:flex;flex-direction:column;gap:2px;padding:6px 0;border-top:.5px solid var(--line)}
+.entl:first-of-type{border-top:0}
+.entl small{color:var(--ink2);font-size:12.5px}
+.entl a{font-size:12.5px;align-self:flex-start}
 .paper{background:var(--field);border:.5px solid var(--line);border-radius:10px;min-height:460px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--ink2);text-align:center;padding:32px}
 .bar{height:8px;border-radius:4px;background:var(--grey)}
 .statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
@@ -1585,7 +1590,7 @@ input[type=range]{accent-color:var(--btn)}
             </div>
           </sc-if>
           <div class="card svtable {{svD}}">
-            <div class="svrow svhead"><span>Date d'envoi</span><span>Entreprise</span><span>État</span><span>Réponse reçue</span><span></span></div>
+            <div class="svrow svhead"><span>Date d'envoi</span><span>Entreprise</span><span>État</span><span>Résultat</span><span></span></div>
             <sc-for list="{{suiviRows}}" as="r" hint-placeholder-count="4">
               <div class="svrow">
                 <span class="svd">{{r.date}}</span>
@@ -1598,8 +1603,8 @@ input[type=range]{accent-color:var(--btn)}
                 </select>
                 <div class="svrep" role="group" aria-label="Réponse de {{r.entreprise}}">
                   <button class="rsel {{r.non.cls}}" aria-pressed="{{r.non.on}}" onClick="{{r.non.pick}}">Pas de réponse</button>
-                  <button class="rsel pos {{r.pos.cls}}" aria-pressed="{{r.pos.on}}" onClick="{{r.pos.pick}}">Positive</button>
-                  <button class="rsel neg {{r.neg.cls}}" aria-pressed="{{r.neg.on}}" onClick="{{r.neg.pick}}">Négative</button>
+                  <button class="rsel pos {{r.pos.cls}}" aria-pressed="{{r.pos.on}}" onClick="{{r.pos.pick}}">Acceptée</button>
+                  <button class="rsel neg {{r.neg.cls}}" aria-pressed="{{r.neg.on}}" onClick="{{r.neg.pick}}">Refusée</button>
                 </div>
                 <button class="xbtn" aria-label="Retirer {{r.entreprise}} du suivi" onClick="{{r.remove}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
               </div>
@@ -1805,7 +1810,7 @@ input[type=range]{accent-color:var(--btn)}
                     </sc-if>
                   </div>
                   <span class="t2">{{d.poste}}</span>
-                  <span style="margin-top:3px;display:flex;gap:6px;flex-wrap:wrap"><span class="pill {{d.pillCls}}">{{d.statutLabel}}</span><sc-if value="{{d.envoi}}" hint-placeholder-val="{{ false }}"><span class="pill p-peach">Envoyé ?</span></sc-if></span>
+                  <span style="margin-top:3px;display:flex;gap:6px;flex-wrap:wrap"><span class="pill {{d.pillCls}}">{{d.statutLabel}}</span><sc-if value="{{d.envoi}}" hint-placeholder-val="{{ false }}"><span class="pill p-peach" title="Dis-moi si tu l'as envoyée : elle ira dans le tableau de suivi">🔔 Envoyée ?</span></sc-if></span>
                 </button>
               </sc-for>
             </div>
@@ -1818,7 +1823,7 @@ input[type=range]{accent-color:var(--btn)}
           <div class="detcol">
             <sc-if value="{{det}}" hint-placeholder-val="{{ true }}">
             <sc-if value="{{envoiBanner}}" hint-placeholder-val="{{ false }}">
-              <div class="envoibar"><span><b>As-tu envoyé ta candidature ?</b><small>Le mail a été ouvert dans ta messagerie.</small></span>
+              <div class="envoibar"><span><b>🔔 As-tu envoyé ta candidature ?</b><small>{{envoiRaison}} « Oui » l'ajoute au tableau de suivi (Candidatures envoyées).</small></span>
                 <span class="row" style="gap:8px;flex:none"><button class="btn btn-rose" onClick="{{envoiNon}}">Pas encore</button><button class="btn btn-green" onClick="{{envoiOui}}">Oui, c'est envoyé</button></span></div>
             </sc-if>
             <div class="card">
@@ -1898,15 +1903,33 @@ input[type=range]{accent-color:var(--btn)}
               <sc-if value="{{tabCv}}" hint-placeholder-val="{{ false }}">
                 <div class="paper">
                   <sc-if value="{{cvUrl}}" hint-placeholder-val="{{ true }}">
-                    <div style="width:70%;display:flex;flex-direction:column;gap:10px" aria-hidden="true"><div class="bar" style="width:55%;height:14px"></div><div class="bar"></div><div class="bar" style="width:90%"></div><div class="bar" style="width:80%"></div><div class="bar" style="width:60%;margin-top:12px"></div><div class="bar"></div><div class="bar" style="width:85%"></div></div>
-                    <div>{{cvLabel}}</div>
-                    <a href="{{cvUrl}}" target="_blank" rel="noopener">Ouvrir le PDF</a>
+                    <object data="{{cvApercu}}" type="application/pdf" aria-label="Aperçu de {{cvLabel}}" style="width:100%;height:560px;border-radius:6px"></object>
+                    <a href="{{cvApercu}}" target="_blank" rel="noopener">Ouvrir {{cvLabel}} en grand</a>
                   </sc-if>
                   <sc-if value="{{noCv}}" hint-placeholder-val="{{ false }}">
                     <div>Pas encore de PDF pour ce dossier.</div>
                     <button class="btn btn-primary" onClick="{{act.generer}}">Générer les documents</button>
                   </sc-if>
                 </div>
+                <sc-if value="{{coul.show}}" hint-placeholder-val="{{ true }}">
+                  <div class="card stack" style="margin-top:12px;gap:12px">
+                    <div class="row" style="justify-content:space-between;gap:12px;flex-wrap:nowrap">
+                      <b>Couleurs du CV et de la lettre</b>
+                      <span class="row" style="gap:6px;flex:none" aria-hidden="true"><sc-for list="{{coul.nuancier}}" as="n" hint-placeholder-count="4"><span title="{{n.nom}}" style="display:inline-block;width:22px;height:22px;border-radius:6px;background:{{n.hex}};box-shadow:0 0 0 .5px var(--line)"></span></sc-for></span>
+                    </div>
+                    <div class="sub">D'après : {{coul.source}}. Le CV ATS reste en noir et blanc (lu par des logiciels).</div>
+                    <div class="row" style="gap:14px;flex-wrap:wrap;align-items:center">
+                      <label class="row sub" style="gap:6px">Principale <input type="color" value="{{coul.primaire}}" onInput="{{coul.setPrimaire}}" aria-label="Couleur principale"></label>
+                      <label class="row sub" style="gap:6px">Secondaire <input type="color" value="{{coul.secondaire}}" onInput="{{coul.setSecondaire}}" aria-label="Couleur secondaire"></label>
+                      <button class="btn" onClick="{{coul.appliquer}}" disabled="{{coul.busy}}">Appliquer mes couleurs</button>
+                    </div>
+                    <div class="row" style="gap:10px;flex-wrap:nowrap">
+                      <input class="field grow" type="url" placeholder="https://site-officiel-de-l-entreprise.fr" aria-label="Site officiel de l'entreprise" value="{{coul.site}}" onInput="{{coul.setSite}}">
+                      <button class="btn" style="flex:none" onClick="{{coul.duSite}}" disabled="{{coul.busy}}">Prendre les couleurs du site</button>
+                    </div>
+                    <div><button class="linkbtn" onClick="{{coul.modele}}" disabled="{{coul.busy}}">Revenir aux couleurs du modèle</button></div>
+                  </div>
+                </sc-if>
               </sc-if>
 
               <!-- Lettre -->
@@ -1920,6 +1943,50 @@ input[type=range]{accent-color:var(--btn)}
                     <span class="sub">La lettre PDF est régénérée à l'enregistrement.</span>
                     <button class="btn btn-primary" onClick="{{saveLettre}}" disabled="{{busy}}">Enregistrer</button>
                   </div>
+                </div>
+              </sc-if>
+
+              <!-- Entretien -->
+              <sc-if value="{{tabEntretien}}" hint-placeholder-val="{{ false }}">
+                <div class="stack">
+                  <sc-if value="{{ent.vide}}" hint-placeholder-val="{{ true }}">
+                    <div class="card stack">
+                      <b>Préparer l'entretien</b>
+                      <div class="sub">Une fiche sur l'entreprise : sa carte d'identité officielle (annuaire de l'État, gratuit), puis, sur ton clic, une recherche web de l'IA (environ 30 000 tokens) : activité, chiffres et actualités avec leurs sources, culture, concurrents, questions probables avec des pistes tirées de ton profil, et questions à poser. Rien n'est inventé.</div>
+                      <div><button class="btn btn-primary" onClick="{{ent.preparer}}" disabled="{{ent.busy}}">{{ent.bouton}}</button></div>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{ent.hasConsigne}}" hint-placeholder-val="{{ false }}">
+                    <div class="card stack">
+                      <div class="sub">Donne cette demande à Claude Code (recherche web autorisée), puis clique sur « J'ai fini ».</div>
+                      <div class="copybox">{{ent.consigne}}</div>
+                      <div class="row" style="gap:10px"><button class="btn" onClick="{{ent.copier}}">Copier la demande</button><button class="btn btn-primary" onClick="{{ent.fini}}">J'ai fini</button></div>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{ent.plein}}" hint-placeholder-val="{{ false }}">
+                    <div class="row" style="justify-content:space-between;gap:10px">
+                      <span class="sub">Fiche préparée le {{ent.date}}. Vérifie les points importants sur leurs sources.</span>
+                      <button class="linkbtn" onClick="{{ent.preparer}}" disabled="{{ent.busy}}">{{ent.bouton}}</button>
+                    </div>
+                    <sc-if value="{{ent.hasSite}}" hint-placeholder-val="{{ false }}">
+                      <div class="card row" style="justify-content:space-between;gap:12px;flex-wrap:nowrap">
+                        <span><b>Site officiel</b> · <a href="{{ent.site}}" target="_blank" rel="noopener">{{ent.site}}</a></span>
+                        <button class="btn" style="flex:none" onClick="{{ent.couleursDuSite}}">Mettre ses couleurs sur mon CV</button>
+                      </div>
+                    </sc-if>
+                    <sc-for list="{{ent.sections}}" as="sec" hint-placeholder-count="4">
+                      <div class="card stack entsec">
+                        <h3>{{sec.titre}}</h3>
+                        <sc-for list="{{sec.lignes}}" as="l" hint-placeholder-count="3">
+                          <div class="entl">
+                            <span>{{l.texte}}</span>
+                            <sc-if value="{{l.hasSous}}" hint-placeholder-val="{{ false }}"><small>{{l.sous}}</small></sc-if>
+                            <sc-if value="{{l.hasLien}}" hint-placeholder-val="{{ false }}"><a href="{{l.lien}}" target="_blank" rel="noopener">source ↗</a></sc-if>
+                          </div>
+                        </sc-for>
+                      </div>
+                    </sc-for>
+                  </sc-if>
                 </div>
               </sc-if>
 
@@ -2438,7 +2505,7 @@ class Component extends DCLogic {
     adv: false, loading: false, errDispo: false, bilanR: null, showEc: false, ecartees: [],
     jug: null, jugRes: null, manual: false, m: { lien: '', fichier: null, drag: false },
     triMode: 'offres', offres: [], entreprises: [],
-    dossiers: [], filtre: 'traiter', sel: null, det: null, tab: 'fiche', lettre: '', mail: { destinataire: '', objet: '', corps: '' }, consigneD: null, confirmDel: false, genOpen: false, genSel: { cv: true, cvats: true, lettre: true, mail: true },
+    dossiers: [], filtre: 'traiter', sel: null, det: null, tab: 'fiche', coul: {}, pdfVersion: 0, lettre: '', mail: { destinataire: '', objet: '', corps: '' }, consigneD: null, confirmDel: false, genOpen: false, genSel: { cv: true, cvats: true, lettre: true, mail: true },
     reg: { seuil: 12, max_jugees_par_jour: 50, max_dossiers_par_jour: 5 }, bilan: null,
     toast: '', busy: false, menuOpen: false, offerSel: null, suivi: [], suiviFiltre: 'tous', histFiltre: 'tous', suiviAdd: false, sv: { entreprise: '', poste: '', date: '', contrat: 'alternance' },
     dispoOpen: false, dMode: 'depuis', dYear: new Date().getFullYear() + 1, dStart: null, dEnd: null, dTarget: 'start',
@@ -2842,7 +2909,8 @@ class Component extends DCLogic {
       pf: pfv,
       modeles: (s.modeles || []).map((m) => ({ nom: m.nom, choisi: !!m.choisi, libre: !m.choisi, cls: m.choisi ? 'on' : '', apercu: m.apercu_url || '', hasApercu: !!m.apercu_url, noApercu: !m.apercu_url, choisir: () => this.choisirModele(m.id) })),
       envoiBanner: !!(dl && dl.envoi_a_confirmer && !(s.envoiIgnore || {})[sel]),
-      envoiOui: () => this.statut('envoye', 'Candidature marquée comme envoyée'),
+      envoiRaison: (dl && dl.envoi_raison) || '',
+      envoiOui: () => this.statut('envoye', 'Candidature envoyée : ajoutée au tableau de suivi'),
       envoiNon: () => this.setState({ envoiIgnore: Object.assign({}, this.state.envoiIgnore, { [sel]: true }) })
     };
   }
@@ -2850,7 +2918,7 @@ class Component extends DCLogic {
     const pf = s.pf;
     const LAB = { identite: 'Identité', recherche: 'Ce que je cherche', ce_que_je_cherche: 'Ce que je cherche', formations: 'Formations', formation: 'Formations', experiences: 'Expériences', projets: 'Projets', competences: 'Compétences', langues: 'Langues', qualites: 'Qualités', loisirs: 'Loisirs',
       prenom: 'Prénom', nom: 'Nom', email: 'E-mail', telephone: 'Téléphone', ville: 'Ville', permis: 'Permis', vehicule: 'Véhicule', linkedin: 'LinkedIn', github: 'GitHub', contrats: 'Contrats', rythme: 'Rythme', codes_metiers: 'Codes métiers', romes: 'Codes métiers', niveau: 'Niveau', orientations: 'Orientations', libelle: 'Libellé', mots_cles: 'Mots-clés', interet: 'Intérêt',
-      intitule: 'Intitulé', etablissement: 'Établissement', organisme: 'Organisme', entreprise: 'Entreprise', poste: 'Poste', debut: 'Début', fin: 'Fin', missions: 'Missions', confidentiel: 'Confidentiel', faits: 'Ce qui a été fait', en_equipe: 'En équipe', ma_part: 'Ma part', en_apprentissage: 'En apprentissage', reseaux: 'Réseaux', securite: 'Sécurité', systemes: 'Systèmes', developpement: 'Développement', langue: 'Langue', description: 'Description', lien: 'Lien', adresse: 'Adresse', titre: 'Titre', diplome: 'Diplôme', periode: 'Période', nom_complet: 'Nom complet' };
+      intitule: 'Intitulé', etablissement: 'Établissement', organisme: 'Organisme', entreprise: 'Entreprise', poste: 'Poste', debut: 'Début', fin: 'Fin', missions: 'Missions', confidentiel: 'Confidentiel', faits: 'Ce qui a été fait', en_equipe: 'En équipe', ma_part: 'Ma part', en_apprentissage: 'En apprentissage', reseaux: 'Réseaux', securite: 'Sécurité', systemes: 'Systèmes', developpement: 'Développement', langue: 'Langue', description: 'Description', lien: 'Lien', adresse: 'Adresse', titre: 'Titre', diplome: 'Diplôme', periode: 'Période', nom_complet: 'Nom complet', technos: 'Technos (servent à choisir le projet pour une offre)', contexte: 'Contexte (école, perso, entreprise…)', angles: 'Orientations', travail_en_equipe: 'En équipe', id: 'Identifiant' };
     const hum = (k) => LAB[k] || String(k).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
     const ORDER = ['identite', 'recherche', 'ce_que_je_cherche', 'formations', 'formation', 'experiences', 'projets', 'competences', 'langues', 'qualites', 'loisirs'];
     const rows = [];
@@ -2950,7 +3018,69 @@ class Component extends DCLogic {
     const mailModifie = garder && this.mailModifie(this.state);
     this.setState({ sel: id, det: d, lettre: lettreModifiee ? this.state.lettre : (d.lettre || ''),
       mail: mailModifie ? this.state.mail : Object.assign({ destinataire: '', objet: '', corps: '' }, d.mail),
-      confirmDel: false, genOpen: false, tab: keepTab ? this.state.tab : 'fiche' });
+      confirmDel: false, genOpen: false, tab: keepTab ? this.state.tab : 'fiche', coul: this.coulDe(d),
+      ent: garder ? this.state.ent : null });
+  }
+  async loadEntretien() {
+    const id = this.state.sel;
+    if (!id) return;
+    const r = await this.safe(() => API.dossiers.entretien(id));
+    if (r && this.state.sel === id) this.setState({ ent: Object.assign({}, this.state.ent, { data: r.entretien, auto: r.automatique, charge: true }) });
+  }
+  async preparerEntretien() {
+    const id = this.state.sel;
+    this.setState({ ent: Object.assign({}, this.state.ent, { busy: true, consigne: '' }) });
+    const r = await this.safe(() => API.dossiers.preparerEntretien(id));
+    this.setState({ ent: Object.assign({}, this.state.ent, { busy: false }) });
+    if (!r || this.state.sel !== id) return;
+    if (r.entretien) { this.setState({ ent: Object.assign({}, this.state.ent, { data: r.entretien }) }); this.say('Fiche entretien prête'); }
+    else this.setState({ ent: Object.assign({}, this.state.ent, { consigne: r.consigne }) });
+  }
+  entView(s) {
+    const e = s.ent || {};
+    const d = e.data;
+    const web = (u) => (typeof u === 'string' && /^https?:\/\//.test(u)) ? u : '';  // jamais de lien « javascript: »
+    const L = (texte, sous, lien) => ({ texte: texte || '', sous: sous || '', lien: web(lien), hasSous: !!sous, hasLien: !!web(lien) });
+    const sections = [];
+    if (d) {
+      const o = d.officielles; const f = d.fiche || {};
+      if (o) sections.push({ titre: "Carte d'identité (annuaire officiel des entreprises)", lignes: [
+        L(o.nom, 'SIREN ' + o.siren + (o.en_activite === false ? ' — entreprise fermée' : ''), o.lien),
+        o.activite && L(o.activite, 'Activité'), L(o.effectif, 'Effectif'), o.categorie && L(o.categorie, 'Catégorie'),
+        o.creation && L(o.creation, 'Création'), o.siege && L(o.siege, 'Siège'),
+        o.etablissements && L(String(o.etablissements), 'Établissements ouverts'),
+        ...(o.dirigeants || []).map((x) => L(x, 'Dirigeant'))].filter(Boolean) });
+      const liste = (titre, xs, f2) => { const l = (xs || []).map(f2).filter((x) => x.texte); if (l.length) sections.push({ titre, lignes: l }); };
+      if (f.en_bref) sections.push({ titre: 'En bref', lignes: [L(f.en_bref)] });
+      liste('Activité et produits', f.activite, (x) => L(x));
+      liste('Chiffres clés', f.chiffres, (x) => L(x.texte, '', x.source));
+      liste('Actualité récente', f.actualites, (x) => L(x.texte, x.date, x.source));
+      liste('Culture et valeurs', f.culture, (x) => L(x));
+      liste('Concurrents', f.concurrents, (x) => L(x));
+      liste('Ce que le poste attend', f.poste, (x) => L(x));
+      liste('Questions probables et pistes de réponse', f.questions_probables, (x) => L(x.question, x.piste));
+      liste('Questions à poser au recruteur', f.questions_a_poser, (x) => L(x));
+      liste('Sources consultées', f.sources, (x) => L(x, '', x));
+    }
+    const site = d && d.fiche ? web(d.fiche.site_officiel) : '';
+    return {
+      vide: !d, plein: !!d, busy: !!e.busy, sections, site, hasSite: !!site, date: d ? d.prepare_le : '',
+      consigne: e.consigne || '', hasConsigne: !!e.consigne,
+      bouton: e.busy ? 'Recherche en cours (1 à 3 minutes)…' : (d ? 'Mettre à jour' : "Préparer l'entretien"),
+      preparer: () => this.preparerEntretien(), copier: () => this.copy(e.consigne, 'Demande copiée'), fini: () => this.loadEntretien(),
+      couleursDuSite: () => { this.setState({ tab: 'cv' }); this.changerCouleurs({ site }); },
+    };
+  }
+  coulDe(d) {
+    const c = d.couleurs || {}; const p = c.palette || {};
+    return { primaire: c.primaire || p.bandeau || '#0A1E46', secondaire: c.secondaire || p.accent || '#35D0EA', site: c.site || '', busy: false };
+  }
+  async changerCouleurs(corps) {
+    if (!this.state.sel) return;
+    this.setState({ coul: Object.assign({}, this.state.coul, { busy: true }) });
+    const r = await this.safe(() => API.dossiers.couleurs(this.state.sel, corps));
+    this.setState({ coul: Object.assign({}, this.state.coul, { busy: false }) });
+    if (r) { this.say(r.message); this.setState({ pdfVersion: Date.now() }); this.loadDet(this.state.sel, true); }
   }
   openDossier(id) {
     if (id !== this.state.sel && !this.abandonnerSiBesoin(['lettre', 'mail'])) return;
@@ -3187,7 +3317,7 @@ class Component extends DCLogic {
     const fl = s.histFiltre; const LAB = { alternance: 'Alternance', stage: 'Stage', cdi: 'CDI' };
     const cnt = { tous: all.length, alternance: all.filter((x) => x.contrat === 'alternance').length, stage: all.filter((x) => x.contrat === 'stage').length, cdi: all.filter((x) => x.contrat === 'cdi').length };
     const filtres = [['tous', 'Tout'], ['alternance', 'Alternances'], ['stage', 'Stages'], ['cdi', 'CDI']].map(([k, l]) => ({ label: l + ' · ' + cnt[k], cls: fl === k ? 'on' : '', pick: () => this.setState({ histFiltre: k }) }));
-    const RL = { aucune: ['Pas de réponse', 'p-grey'], positive: ['Réponse positive', 'p-green'], negative: ['Réponse négative', 'p-rose'] };
+    const RL = { aucune: ['Pas de réponse', 'p-grey'], positive: ['Acceptée', 'p-green'], negative: ['Refusée', 'p-rose'] };
     const items = []; let last = '';
     all.filter((x) => fl === 'tous' || x.contrat === fl).forEach((x) => {
       const d = new Date(x.date_envoi);
@@ -3202,7 +3332,7 @@ class Component extends DCLogic {
   suiviVals(s) {
     const all = s.suivi || []; const fl = s.suiviFiltre;
     const cnt = { tous: all.length, aucune: all.filter((x) => x.reponse === 'aucune').length, positive: all.filter((x) => x.reponse === 'positive').length, negative: all.filter((x) => x.reponse === 'negative').length };
-    const filtres = [['tous', 'Toutes'], ['aucune', 'Sans réponse'], ['positive', 'Positives'], ['negative', 'Négatives']].map(([k, l]) => ({ label: l + ' · ' + cnt[k], cls: fl === k ? 'on' : '', pick: () => this.setState({ suiviFiltre: k }) }));
+    const filtres = [['tous', 'Toutes'], ['aucune', 'Pas de réponse'], ['positive', 'Acceptées'], ['negative', 'Refusées']].map(([k, l]) => ({ label: l + ' · ' + cnt[k], cls: fl === k ? 'on' : '', pick: () => this.setState({ suiviFiltre: k }) }));
     const rows = all.filter((x) => fl === 'tous' || x.reponse === fl).map((x) => {
       let date = '';
       try { date = new Date(x.date_envoi).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { date = x.date_envoi || ''; }
@@ -3222,7 +3352,7 @@ class Component extends DCLogic {
     return {
       svD: rows.length <= 3 ? 'd1' : (rows.length <= 6 ? 'd2' : 'd3'),
       suiviFiltres: filtres, suiviRows: rows, suiviEmpty: rows.length === 0,
-      suiviStats: [{ label: 'Envoyées', n: cnt.tous, cls: 'p-grey' }, { label: 'Sans réponse', n: cnt.aucune, cls: 'p-amber' }, { label: 'Positives', n: cnt.positive, cls: 'p-green' }, { label: 'Négatives', n: cnt.negative, cls: 'p-rose' }],
+      suiviStats: [{ label: 'Envoyées', n: cnt.tous, cls: 'p-grey' }, { label: 'Pas de réponse', n: cnt.aucune, cls: 'p-amber' }, { label: 'Acceptées', n: cnt.positive, cls: 'p-green' }, { label: 'Refusées', n: cnt.negative, cls: 'p-rose' }],
       suiviAdd: s.suiviAdd, sv: Object.assign({}, s.sv, { date: s.sv.date || dflt }), setSv, svc: { alternance: s.sv.contrat === 'alternance', stage: s.sv.contrat === 'stage', cdi: s.sv.contrat === 'cdi' },
       toggleSvAdd: () => this.setState({ suiviAdd: !this.state.suiviAdd }), exportPdf: () => this.exportSuivi('pdf'), exportCsv: () => this.exportSuivi('csv'), addSuivi: () => this.addSuivi(),
       isSuivi: s.screen === 'suivi'
@@ -3555,9 +3685,10 @@ class Component extends DCLogic {
       noEnvoye: dt.statut === 'envoye' || dt.statut === 'supprime' || dt.statut === 'attente_claude',
       noSupprimer: dt.statut === 'supprime'
     }) : null;
-    const tabs = [['fiche', 'Fiche'], ['cv', 'CV'], ['cvats', 'CV ATS'], ['lettre', 'Lettre'], ['mail', 'Mail']].map(([k, label]) => ({
-      label, cls: s.tab === k ? 'on' : '', pick: () => this.setState({ tab: k })
+    const tabs = [['fiche', 'Fiche'], ['cv', 'CV'], ['cvats', 'CV ATS'], ['lettre', 'Lettre'], ['mail', 'Mail'], ['entretien', 'Entretien']].map(([k, label]) => ({
+      label, cls: s.tab === k ? 'on' : '', pick: () => { this.setState({ tab: k }); if (k === 'entretien') this.loadEntretien(); }
     }));
+    const entretienVue = this.entView(s);
     const ficheBlocs = [];
     if (dt && dt.fiche_markdown) {
       dt.fiche_markdown.split('\n').forEach((raw) => {
@@ -3571,6 +3702,19 @@ class Component extends DCLogic {
       });
     }
     const cvUrl = dt ? (s.tab === 'cvats' ? dt.cv_ats_url : dt.cv_url) : null;
+    const cvApercu = cvUrl ? cvUrl + (cvUrl.indexOf('?') < 0 ? '?' : '&') + 'v=' + (s.pdfVersion || 0) : '';  // refait après un changement de couleurs
+    const cc = (dt && dt.couleurs) || {}; const pal = cc.palette || {}; const co = s.coul || {};
+    const majCoul = (patch) => this.setState({ coul: Object.assign({}, this.state.coul, patch) });
+    const coul = {
+      show: !!dt && s.tab === 'cv', source: cc.source || 'couleurs du modèle', busy: !!co.busy,
+      primaire: co.primaire || '#0A1E46', secondaire: co.secondaire || '#35D0EA', site: co.site || '',
+      nuancier: [['bandeau', 'Principale (foncée)'], ['accent', 'Accent'], ['frise', 'Traits'], ['fond_gauche', 'Fond']].filter(([k]) => pal[k]).map(([k, nom]) => ({ hex: pal[k], nom })),
+      setPrimaire: (e) => majCoul({ primaire: e.target.value }), setSecondaire: (e) => majCoul({ secondaire: e.target.value }),
+      setSite: (e) => majCoul({ site: e.target.value }),
+      appliquer: () => this.changerCouleurs({ primaire: co.primaire, secondaire: co.secondaire }),
+      duSite: () => this.changerCouleurs({ site: co.site }),
+      modele: () => this.changerCouleurs({ reinitialiser: true }),
+    };
 
     const setMail = {};
     ['destinataire', 'objet', 'corps'].forEach((k) => { setMail[k] = (e) => this.setState({ mail: Object.assign({}, this.state.mail, { [k]: e.target.value }) }); });
@@ -3669,8 +3813,8 @@ class Component extends DCLogic {
       filtres, liD: liste.length <= 4 ? 'd1' : (liste.length <= 7 ? 'd2' : 'd3'), listeDossiers: liste, listeHas: liste.length > 0, listeVide: liste.length === 0,
       consigneD: s.consigneD || {}, consigneTexte: nAttente + (nAttente > 1 ? ' candidatures à faire rédiger' : ' candidature à faire rédiger') + ' par ' + this.iaInfo(s).court,
       lancerRedaction: () => this.rediger(), redigeLabel: s.redige ? 'Rédaction en cours…' : 'Lancer la rédaction', copierConsigneD: () => s.consigneD && this.copy(s.consigneD.consigne, 'Copié'),
-      det, noDet: !dt, tabs, tabFiche: s.tab === 'fiche', tabCv: s.tab === 'cv' || s.tab === 'cvats', tabLettre: s.tab === 'lettre', tabMail: s.tab === 'mail',
-      ficheBlocs, cvUrl: cvUrl || '', noCv: !cvUrl, cvLabel: s.tab === 'cvats' ? 'cv_ats.pdf' : 'cv.pdf',
+      det, noDet: !dt, tabs, tabFiche: s.tab === 'fiche', tabCv: s.tab === 'cv' || s.tab === 'cvats', tabLettre: s.tab === 'lettre', tabMail: s.tab === 'mail', tabEntretien: s.tab === 'entretien', ent: entretienVue,
+      ficheBlocs, cvUrl: cvUrl || '', cvApercu, coul, noCv: !cvUrl, cvLabel: s.tab === 'cvats' ? 'cv_ats.pdf' : 'cv.pdf',
       lettre: s.lettre, setLettre: (e) => this.setState({ lettre: e.target.value }), saveLettre: () => this.saveLettre(),
       mail: s.mail, setMail, saveMail: () => this.saveMail(), copierMail: () => this.copierMail(), ouvrirMail: () => this.ouvrirMail(), exporterPdf: () => this.exporterPdf(),
       confirmDel: s.confirmDel,

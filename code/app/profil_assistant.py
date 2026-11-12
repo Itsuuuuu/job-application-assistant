@@ -10,7 +10,7 @@ from pathlib import Path
 import yaml
 from pydantic import ValidationError
 
-from app import documents
+from app import documents, projets
 from app import profil as _profil
 from app.ia import lancer_claude
 from app.lecture import ErreurLecture
@@ -46,11 +46,16 @@ def _valider(donnees: dict) -> Profil:
 
 def lire() -> dict:
     """Le profil tel qu'il est enregistré (vide s'il n'existe pas encore)."""
-    return yaml.safe_load(lire_texte(_chemin())) if _chemin().exists() else {}
+    if not _chemin().exists():
+        return {}
+    donnees = yaml.safe_load(lire_texte(_chemin())) or {}
+    donnees["projets"] = projets.fusion(donnees.get("projets"))  # le formulaire montre la base mes_projets/
+    return donnees
 
 
 def enregistrer(donnees: dict) -> Profil:
     """Vérifie puis enregistre le profil (l'ancien est gardé en copie), et met le résumé court à jour."""
+    donnees = dict(donnees) | {"projets": [projets.normaliser(p) for p in donnees.get("projets") or []]}
     profil = _valider(donnees)
     if (donnees.get("identite") or {}).get("nom") in (None, "", "Prénom Nom"):
         raise ValueError("Indique ton prénom et ton nom.")
@@ -58,6 +63,7 @@ def enregistrer(donnees: dict) -> Profil:
     chemin.parent.mkdir(parents=True, exist_ok=True)
     if chemin.exists():
         ecrire_texte(chemin.parent / "profil.precedent.yaml", lire_texte(chemin))
+    projets.enregistrer_tous(donnees.pop("projets", None) or [])  # un fichier par projet dans mes_projets/
     ecrire_texte(chemin, yaml.safe_dump(donnees, allow_unicode=True, sort_keys=False, width=120))
     _brouillon().unlink(missing_ok=True)
     mettre_a_jour_resume(profil)

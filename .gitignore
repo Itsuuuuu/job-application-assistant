@@ -1,6 +1,10 @@
 # Données personnelles : ne doivent JAMAIS aller sur GitHub
 mes_documents/
 mes_cv/
+# mes projets : seuls le mode d'emploi et l'exemple sont partagés
+mes_projets/*
+!mes_projets/LISEZ-MOI.md
+!mes_projets/_exemple.yaml
 donnees/
 sauvegardes/
 # anciens emplacements (avant la réorganisation)

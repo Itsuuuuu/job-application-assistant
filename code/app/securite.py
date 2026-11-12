@@ -178,7 +178,9 @@ def dossiers_chiffres() -> list[Path]:
     """Tout ce qui est écrit dedans est chiffré : candidatures (PDF compris), documents donnés, aperçus de CV."""
     from app import dossier
 
-    return [Path(dossier.RACINE_CANDIDATURES), _profil.MES_DOCUMENTS, _profil.DONNEES / "apercus"]
+    from app import projets
+
+    return [Path(dossier.RACINE_CANDIDATURES), _profil.MES_DOCUMENTS, Path(projets.DOSSIER), _profil.DONNEES / "apercus"]
 
 
 def _a_chiffrer() -> list[Path]:
@@ -190,7 +192,8 @@ def _a_chiffrer() -> list[Path]:
                                        lot / jugement.CHEMIN_CORRESPONDANCE.name, Path(recherche.CHEMIN_PARAMETRES), CHEMIN_CONFIG]
     for racine in dossiers_chiffres():
         if racine.is_dir():
-            fichiers += [f for f in racine.rglob("*") if f.is_file() and not f.is_symlink() and f.name != ".DS_Store"]
+            fichiers += [f for f in racine.rglob("*") if f.is_file() and not f.is_symlink()
+                         and f.name not in (".DS_Store", "LISEZ-MOI.md") and not f.name.startswith("_exemple")]
     return fichiers
 
 

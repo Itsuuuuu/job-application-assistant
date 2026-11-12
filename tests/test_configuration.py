@@ -121,9 +121,9 @@ def test_brouillon_illisible_refuse():
 
 def test_choix_du_modele_de_cv(client):
     modeles = _ok(client.get("/api/modeles-cv"))
-    assert [m["id"] for m in modeles] == ["bandeau", "epure"] and modeles[0]["choisi"]
+    assert [m["id"] for m in modeles] == ["bandeau", "epure", "neutre"] and modeles[0]["choisi"]
     _ok(client.put("/api/modele-cv", json={"id": "epure"}))
-    assert [m["choisi"] for m in _ok(client.get("/api/modeles-cv"))] == [False, True]
+    assert [m["choisi"] for m in _ok(client.get("/api/modeles-cv"))] == [False, True, False]
     assert _ok(client.put("/api/reglages", json={"seuil": 13}))["modele_cv"] == "epure"  # non écrasé par l'écran Réglages
     _ok(client.put("/api/modele-cv", json={"id": "inconnu"}), 400)
 

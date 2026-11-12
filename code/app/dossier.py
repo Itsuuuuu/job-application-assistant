@@ -64,8 +64,10 @@ def detecter_angles(texte_offre: str, profil: Profil) -> list[str]:
     return [a for a, s in scores.items() if s * 2 >= meilleur]
 
 
-def extraits_profil(profil: Profil, angles: list[str], disponibilite: str = "") -> dict:
+def extraits_profil(profil: Profil, angles: list[str], disponibilite: str = "", texte_offre: str = "") -> dict:
     """Seulement ce qui sert à rédiger pour ces angles. Pas de coordonnées : le CV les ajoute lui-même.
+
+    Projets : ceux des bons angles, puis les plus proches de l'offre (mots partagés, 0 token), 6 au plus.
 
     La disponibilité vient des paramètres de la dernière recherche, pas du profil.
     """
@@ -83,14 +85,18 @@ def extraits_profil(profil: Profil, angles: list[str], disponibilite: str = "") 
             item["pertinence"] = e.pertinence
         experiences.append(item)
 
+    from app import projets as _projets
+
+    candidats = [p for p in profil.projets if not angles or not p.angles or set(p.angles) & set(angles)]
     projets = []
-    for p in profil.projets:
-        if not angles or set(p.angles) & set(angles):
-            item = {"id": p.id, "nom": p.nom, "faits": p.faits}
-            if p.travail_en_equipe:
-                item["travail_en_equipe"] = True
-                item["ma_part"] = p.ma_part or "A_COMPLETER"
-            projets.append(item)
+    for p in _projets.pertinents(candidats, texte_offre) if texte_offre else candidats:
+        item = {"id": p.id, "nom": p.nom, "faits": p.faits}
+        if p.technos:
+            item["technos"] = p.technos
+        if p.travail_en_equipe:
+            item["travail_en_equipe"] = True
+            item["ma_part"] = p.ma_part or "A_COMPLETER"
+        projets.append(item)
 
     ident = profil.identite
     return {
@@ -146,7 +152,8 @@ def preparer_dossier(texte_offre: str, entreprise: str, poste: str, lien: str = 
     infos = {"entreprise": entreprise, "poste": poste, "lien": lien.strip(), "disponibilite": disponibilite,
              "contrat": deviner_contrat(texte_offre, poste), "date": date.today().isoformat()}
     _ecrire_yaml(fichier(dossier, "infos.yaml"), infos)
-    _ecrire_yaml(fichier(dossier, "extraits_profil.yaml"), extraits_profil(profil, detecter_angles(texte_offre, profil), disponibilite))
+    _ecrire_yaml(fichier(dossier, "extraits_profil.yaml"), extraits_profil(profil, detecter_angles(texte_offre, profil), disponibilite,
+                                                                      texte_offre))
     return dossier
 
 
@@ -318,6 +325,8 @@ def exporter_pdf(dossier: Path) -> tuple[Path, list[str]]:
     destination.mkdir(parents=True, exist_ok=True)
     for nom in noms:
         (destination / nom).write_bytes(lire_octets(fichier(dossier, nom)))
+    chemin = fichier(dossier, "infos.yaml")  # pour demander ensuite « Envoyée ? »
+    _ecrire_yaml(chemin, yaml.safe_load(lire_texte(chemin)) | {"export_le": date.today().isoformat()})
     return destination, noms
 
 
@@ -363,6 +372,8 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
         infos["poste"] = contenu.fiche.poste or infos["poste"]
         infos.pop("a_identifier")
 
+    texte_offre = lire_texte(fichier(dossier, "offre.txt"))
+    _chercher_couleurs(infos, contenu, texte_offre)
     cv = construire_cv(profil, contenu, infos["poste"])  # valide les identifiants même sans PDF demandé
     fichiers = []
     avertissements_cv = []
@@ -378,11 +389,9 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
     if "lettre" in elements:
         if not lettre.exists():
             ecrire_texte(lettre, contenu.lettre.strip() + "\n")
-        with sortie_chiffree(fichier(dossier, "lettre.pdf")) as pdf:
-            rendre_lettre(lire_texte(lettre), profil, pdf)
+        _rendre_lettre(dossier, lire_texte(lettre), profil, infos, contenu)
         fichiers += [lettre, fichier(dossier, "lettre.pdf")]
 
-    texte_offre = lire_texte(fichier(dossier, "offre.txt"))
     contacts = trouver_emails(texte_offre)
     ecarts = contenu.ecarts + ecarts_technos(texte_offre, profil, contenu.ecarts)
     _ecrire_fiche(fichier(dossier, "fiche.md"), infos, contenu, ecarts, contacts)
@@ -413,6 +422,87 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
     return Resultat(fichiers=fichiers, avertissements=avertissements)
 
 
+def _chercher_couleurs(infos: dict, contenu: Contenu, texte_offre: str) -> None:
+    """Une seule fois par dossier : les vraies couleurs du site officiel, s'il est connu (lien dans l'offre, site donné
+    par l'IA ou par toi). Gardées dans infos.yaml ; tu peux les changer dans l'onglet CV."""
+    from app import charte
+
+    if infos.get("couleurs") or infos.get("couleurs_essayees"):
+        return
+    site = next((s for s in (infos.get("site"), contenu.site_entreprise, charte.site_dans_le_texte(texte_offre))
+                 if s and charte.est_site_valide(s)), None)
+    if not site:
+        return
+    primaire, secondaire = charte.lire_couleurs(site)
+    infos["site"] = site
+    if primaire:
+        infos["couleurs"] = {"primaire": primaire, "secondaire": secondaire, "source": f"site {site}"}
+    else:
+        infos["couleurs_essayees"] = site  # rien de net (ou site injoignable) : on ne réessaie pas à chaque génération
+
+
+def couleurs(dossier: Path, infos: dict | None = None, contenu: Contenu | None = None) -> tuple[dict, dict]:
+    """(palette du gabarit, résumé pour l'interface) du dossier."""
+    from app.charte import couleurs_du_dossier
+
+    infos = infos or yaml.safe_load(lire_texte(fichier(dossier, "infos.yaml")))
+    if contenu is None and fichier(dossier, "contenu.yaml").exists():
+        contenu = Contenu.model_validate(yaml.safe_load(lire_contenu(dossier)))
+    return couleurs_du_dossier(infos, contenu.couleur_marque if contenu else None)
+
+
+def changer_couleurs(dossier: Path, primaire: str = "", secondaire: str = "", site: str = "",
+                     reinitialiser: bool = False) -> dict:
+    """Tes couleurs (dernier mot), celles d'un site officiel, ou retour au modèle. Refait le CV et la lettre."""
+    from app import charte
+
+    chemin = fichier(dossier, "infos.yaml")
+    infos = yaml.safe_load(lire_texte(chemin))
+    if reinitialiser:
+        for cle in ("couleurs", "couleurs_essayees"):
+            infos.pop(cle, None)
+        infos["couleurs_essayees"] = infos.get("site") or "aucun"  # ne pas relire le site tout de suite
+    elif site:
+        site = site.strip()
+        if not site.startswith("http"):
+            site = "https://" + site
+        if not charte.est_site_valide(site):
+            raise ValueError("Donne l'adresse du site officiel de l'entreprise (pas un site d'annonces).")
+        primaire, secondaire = charte.lire_couleurs(site)
+        if not primaire:
+            raise ValueError("Aucune couleur nette trouvée sur ce site (ou site injoignable) : choisis-les toi-même.")
+        infos["site"] = site
+        infos["couleurs"] = {"primaire": primaire, "secondaire": secondaire, "source": f"site {site}"}
+    else:
+        couleur = re.compile(r"^#[0-9A-Fa-f]{6}$")
+        if not couleur.match(primaire or "") or (secondaire and not couleur.match(secondaire)):
+            raise ValueError("Couleur invalide : format #RRGGBB.")
+        infos["couleurs"] = {"primaire": primaire.upper(), "secondaire": (secondaire or "").upper() or None,
+                             "source": "choisies par toi"}
+    _ecrire_yaml(chemin, infos)
+    if fichier(dossier, "contenu.yaml").exists():
+        generer_documents(dossier, elements=["cv", "lettre"])
+    return couleurs(dossier, infos)[1]
+
+
+def _rendre_lettre(dossier: Path, texte: str, profil: Profil, infos: dict | None = None,
+                   contenu: Contenu | None = None) -> None:
+    """lettre.pdf : le modèle de modeles_cv_lettre/ aux couleurs de l'entreprise ; sans Chrome, la version simple."""
+    from app.cv_modele import chrome_disponible, rendre_lettre_modele
+
+    infos = infos or yaml.safe_load(lire_texte(fichier(dossier, "infos.yaml")))
+    with sortie_chiffree(fichier(dossier, "lettre.pdf")) as pdf:
+        if not chrome_disponible():
+            rendre_lettre(texte, profil, pdf)
+            return
+        palette, _ = couleurs(dossier, infos, contenu)
+        if fichier(dossier, "mail.txt").exists():
+            objet = lire_mail(dossier)[1]
+        else:
+            objet = contenu.mail.objet if contenu and contenu.mail else f"Candidature : {infos.get('poste', '')}"
+        rendre_lettre_modele(texte, profil, infos, objet, palette, pdf)
+
+
 def _rendre_cv(profil: Profil, contenu: Contenu, infos: dict, cv, dossier: Path) -> list[str]:
     """CV mis en forme : reproduction du CV modèle (app/cv_modele.py) avec Chrome ; sinon l'ancien rendu, signalé."""
     from app.cv_modele import chrome_disponible, rendre_cv_modele
@@ -423,8 +513,9 @@ def _rendre_cv(profil: Profil, contenu: Contenu, infos: dict, cv, dossier: Path)
         return ["Aucun navigateur Chrome, Chromium, Edge ou Brave trouvé : CV mis en forme simplifié, pas celui du modèle."]
     extraits = yaml.safe_load(lire_texte(fichier(dossier, "extraits_profil.yaml"))) or {}
     angle = (extraits.get("angles") or [a.id for a in profil.recherche.angles] or [""])[0]
+    palette, _ = couleurs(dossier, infos, contenu)
     with sortie_chiffree(fichier(dossier, "cv.pdf")) as pdf:
-        return rendre_cv_modele(profil, contenu, infos, pdf, angle=angle)
+        return rendre_cv_modele(profil, contenu, infos, pdf, angle=angle, couleurs=palette)
 
 
 def _marquer_modifie(dossier: Path) -> None:
@@ -438,8 +529,7 @@ def enregistrer_lettre(dossier: Path, texte: str, profil: Profil | None = None) 
     dossier = Path(dossier)
     ecrire_texte(fichier(dossier, "lettre.md"), texte.strip() + "\n")
     if fichier(dossier, "lettre.pdf").exists():
-        with sortie_chiffree(fichier(dossier, "lettre.pdf")) as pdf:
-            rendre_lettre(texte, profil or charger_profil(), pdf)
+        _rendre_lettre(dossier, texte, profil or charger_profil())
     _marquer_modifie(dossier)
 
 

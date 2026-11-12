@@ -100,7 +100,7 @@ def test_lettre_pdf_suit_la_lettre_modifiee(tmp_path, profil, contenu):
     fichier(dossier, "lettre.md").write_text("Madame, Monsieur,\n\nVersion relue à la main.\n", encoding="utf-8")
     generer_documents(dossier, profil=profil)
     texte = "".join(p.extract_text() for p in PdfReader(io.BytesIO(lire_octets(fichier(dossier, "lettre.pdf")))).pages)
-    assert "Version relue à la main." in texte and "Camille Test" in texte
+    assert "Version relue à la main." in texte and "camille test" in texte.lower()  # nom en capitales dans l'en-tête
 
 
 def test_ancien_contenu_sans_fiche_ni_mail_accepte(tmp_path, profil, contenu):

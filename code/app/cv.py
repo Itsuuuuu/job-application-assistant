@@ -77,6 +77,7 @@ class Contenu(BaseModel):
     mail: Mail | None = None
     # Couleur principale de la marque de l'entreprise (#RRGGBB), seulement si Claude la connaît avec certitude.
     couleur_marque: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
+    site_entreprise: str | None = Field(default=None, pattern=r"^https?://\S+$")  # le code y lit les vraies couleurs
 
 
 @dataclass

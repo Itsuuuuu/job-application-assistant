@@ -89,6 +89,19 @@ la rédaction dans `code/app/redaction.py`. Deux modes, choisis dans les Réglag
 - `mes_documents/.profil/` : source de vérité en YAML (expériences, formations, compétences, projets, infos perso)
   + `resume_court.md` pour le jugement. Le PDF n'est qu'une sortie, jamais une source.
 - `mes_documents/` (cv/, diplomes/, projets/, objectifs/, autres/) : documents donnés par l'utilisateur.
+- `mes_projets/` : **base de tous les projets**, un YAML chiffré par projet (`code/app/projets.py`), seule source des
+  projets (le formulaire « Mon profil » y lit et écrit ; ceux de l'ancien profil.yaml y sont déplacés au lancement).
+  Pour une offre, le code garde les 6 projets qui partagent le plus de mots avec elle (technos ×2, 0 token) ;
+  l'IA en choisit 2 à 4.
+- `modeles_cv_lettre/` : gabarits HTML du CV (`cv_neutre.html`, `cv.html` bandeau/épuré) et de la lettre
+  (`lettre.html`), avec les polices. Aucune donnée personnelle, partagé avec l'application.
+- Couleurs du CV et de la lettre (`code/app/charte.py`, 0 token) : tes couleurs > celles lues sur le site officiel
+  (meta theme-color, feuilles de style) > celle que l'IA connaît > celles du modèle ; contrastes WCAG vérifiés.
+- Onglet « Entretien » (`code/app/entretien.py`) : annuaire officiel des entreprises (API Recherche d'entreprises,
+  gratuite, 0 token) puis, sur clic seulement, recherche web de l'IA (≈ 30 000 tokens) avec une source par chiffre
+  et par actualité. Fiche chiffrée dans `.travail/entretien.json`.
+- Suivi : toute candidature aux documents prêts affiche « 🔔 Envoyée ? » ; « Oui » l'ajoute au tableau
+  (date, état, résultat : pas de réponse / acceptée / refusée).
 - Imports : archive LinkedIn et GitHub (voir « Imports » ci-dessous).
 
 ## Sources d'offres (vérifiées dans la doc officielle les 17 et 18 octobre 2026 ; une source = un module de `code/app/sources/`)

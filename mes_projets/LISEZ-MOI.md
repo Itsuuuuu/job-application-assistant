@@ -1,0 +1,30 @@
+# Mes projets
+
+Ce dossier est la **base de tous tes projets** (école, perso, entreprise, hackathon…). Pour chaque offre,
+l'assistant choisit lui-même les plus pertinents (ceux qui partagent le plus de mots avec l'offre, les
+technos comptant double), puis l'IA garde les 2 à 4 meilleurs pour le CV et la lettre.
+
+## Ajouter un projet
+
+- **Le plus simple** : dans l'assistant, « Mon profil » > section Projets > « + Ajouter ».
+- **Ou à la main** : copie `_exemple.yaml`, renomme-le (ex. `site_vitrine.yaml`), remplis-le, enregistre.
+  Au lancement suivant, il est lu puis **chiffré** comme le reste de tes données : ensuite, modifie-le
+  depuis « Mon profil ».
+
+## Les champs
+
+| Champ | Obligatoire | Exemple |
+|---|---|---|
+| `id` | non (sinon le nom du fichier) | `site_vitrine` |
+| `nom` | **oui** | `Site vitrine pour une boulangerie` |
+| `faits` | **oui** | une ligne par fait réel : ce que tu as fait, avec quoi, le résultat |
+| `technos` | conseillé | `[Python, Flask, Docker]` : servent à choisir le projet pour une offre |
+| `periode` | non | `2025` |
+| `contexte` | non | `école`, `personnel`, `entreprise`, `hackathon` |
+| `angles` | non | orientations de ton profil (ex. `[reseaux_cyber]`) ; vide = toutes |
+| `lien` | non | dépôt GitHub, démo |
+| `travail_en_equipe` / `ma_part` | non | si c'était à plusieurs : ta part exacte |
+
+**Règle n°1 : n'écris que ce qui est vrai.** Le CV ne contiendra jamais rien d'autre que ces faits.
+
+Les fichiers qui commencent par `_` (comme `_exemple.yaml`) sont ignorés.

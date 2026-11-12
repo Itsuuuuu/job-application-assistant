@@ -1,0 +1,11 @@
+# Exemple : copie ce fichier sous un autre nom (sans « _ » au début) puis remplace tout.
+id: site_vitrine
+nom: Site vitrine pour une boulangerie
+periode: "2025"
+contexte: personnel
+technos: [HTML, CSS, JavaScript]
+faits:
+  - Maquette, intégration et mise en ligne d'un site de 5 pages
+  - Formulaire de contact relié à la boîte mail du commerçant
+lien: https://github.com/exemple/site-vitrine
+travail_en_equipe: false

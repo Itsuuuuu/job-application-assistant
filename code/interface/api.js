@@ -152,6 +152,8 @@
           : { destinataire: '', objet: '', corps: '' },
         cv_url: genere ? '#cv' : null,
         cv_ats_url: genere ? '#cv-ats' : null,
+        couleurs: { primaire: '#0B3D91', secondaire: '#F28C28', source: 'site https://exemple.fr', site: 'https://exemple.fr',
+          palette: { bandeau: '#07285F', accent: '#F28C28', frise: '#DA720D', fond_gauche: '#EEF0F4' } },
       };
     }
     return db.details[d.id];
@@ -445,6 +447,29 @@
       d.statut = 'modifie';
       return { ok: true };
     }
+    if ((m = path.match(/^\/api\/dossiers\/([^/]+)\/entretien$/))) {
+      const d = trouveDossier(decodeURIComponent(m[1]));
+      db.entretiens = db.entretiens || {};
+      if (method === 'POST') db.entretiens[d.id] = {
+        prepare_le: new Date().toISOString().slice(0, 10),
+        officielles: { nom: d.entreprise.toUpperCase(), siren: '123456789', activite: 'Information et communication – code NAF 62.02A', effectif: '50 à 99 salariés (2023)', categorie: 'PME', creation: '2009-03-01', siege: '1 RUE EXEMPLE 76600 LE HAVRE', etablissements: 2, dirigeants: ['Camille Exemple (Président de SAS)'], lien: 'https://exemple.fr', en_activite: true },
+        fiche: { site_officiel: 'https://exemple.fr', en_bref: d.entreprise + " conçoit des logiciels pour l'industrie portuaire (démo).",
+          activite: ['Logiciels de suivi logistique', 'Infogérance'], chiffres: [{ texte: '80 collaborateurs en 2025', source: 'https://exemple.fr/a-propos' }],
+          actualites: [{ date: '2026-09', texte: 'Ouverture d\'une agence à Rouen', source: 'https://exemple.fr/actu' }],
+          culture: ['Travail en petites équipes', 'Formation continue'], concurrents: ['Concurrent A', 'Concurrent B'],
+          poste: ['Développer des API REST', 'Participer aux revues de code'],
+          questions_probables: [{ question: 'Parlez-moi d\'un projet dont vous êtes fier.', piste: 'Ton projet « API de réservation » : ce que tu as fait, ce que tu as appris.' }],
+          questions_a_poser: ['Comment se passe l\'intégration d\'un alternant ?'], sources: ['https://exemple.fr/a-propos'] } };
+      return { entretien: (db.entretiens || {})[d.id] || null, automatique: true, consigne: null };
+    }
+    if ((m = path.match(/^\/api\/dossiers\/([^/]+)\/couleurs$/))) {
+      const det = detailDe(trouveDossier(decodeURIComponent(m[1])));
+      if (body.reinitialiser) det.couleurs = { primaire: null, secondaire: null, source: 'couleurs du modèle', site: det.couleurs.site, palette: { bandeau: '#0A1E46', accent: '#35D0EA', frise: '#00B7D4', fond_gauche: '#EDF5F9' } };
+      else if (body.site) det.couleurs = Object.assign({}, det.couleurs, { source: 'site ' + body.site, site: body.site });
+      else det.couleurs = Object.assign({}, det.couleurs, { primaire: body.primaire, secondaire: body.secondaire, source: 'choisies par toi',
+        palette: Object.assign({}, det.couleurs.palette, { bandeau: body.primaire, accent: body.secondaire || det.couleurs.palette.accent }) });
+      return { couleurs: det.couleurs, message: 'Couleurs appliquées : CV et lettre refaits. (démo)' };
+    }
     if ((m = path.match(/^\/api\/dossiers\/([^/]+)\/exporter$/))) {
       return { dossier: '~/Downloads/' + decodeURIComponent(m[1]), fichiers: ['cv.pdf', 'cv_ats.pdf', 'lettre.pdf'],
         message: '3 PDF dans Downloads/' + decodeURIComponent(m[1]) + ' : joins-les à ton mail, puis supprime cette copie. (démo)' };
@@ -635,6 +660,9 @@
       mail: (id, mail) => request('PUT', '/api/dossiers/' + enc(id) + '/mail', mail),
       mailto: (id) => request('GET', '/api/dossiers/' + enc(id) + '/mailto'),
       exporter: (id) => request('POST', '/api/dossiers/' + enc(id) + '/exporter'),
+      couleurs: (id, corps) => request('PUT', '/api/dossiers/' + enc(id) + '/couleurs', corps),
+      entretien: (id) => request('GET', '/api/dossiers/' + enc(id) + '/entretien'),
+      preparerEntretien: (id) => request('POST', '/api/dossiers/' + enc(id) + '/entretien'),
       statut: (id, statut) => request('POST', '/api/dossiers/' + enc(id) + '/statut', { statut }),
     },
     reglages: {

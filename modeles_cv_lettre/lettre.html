@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Lettre de motivation – {{ prenom }} {{ nom }}</title>
+<style>
+/* Modèle NEUTRE de lettre de motivation : une page A4, mêmes couleurs que le CV de la même candidature.
+   Le texte de la lettre (lettre.md) est repris tel quel : seuls l'en-tête, le destinataire, la date et l'objet
+   sont ajoutés ici (voir LISEZ-MOI.md de ce dossier). */
+@font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Regular.otf"); font-weight: 400; }
+@font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Bold.otf"); font-weight: 700; }
+@font-face { font-family: "Questrial"; src: url("{{ polices }}/Questrial-Regular.ttf"); }
+
+:root {
+  --bandeau: {{ couleurs.bandeau }};
+  --accent: {{ couleurs.accent }};
+  --frise: {{ couleurs.frise }};
+  --texte: #1F2328;
+  --gris: #5B6470;
+}
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #fff; }
+body { font-family: "Glacial"; color: var(--texte); }
+
+.page { width: 1032px; min-height: 1459px; zoom: 0.76909; border-top: 14px solid var(--bandeau); padding: 64px 96px 70px; }
+
+.haut { display: flex; justify-content: space-between; align-items: flex-start; }
+.expediteur .nom { font-family: "Questrial"; font-size: 34px; letter-spacing: .06em; text-transform: uppercase; color: var(--bandeau); }
+.expediteur .nom b { font-family: "Glacial"; font-weight: 700; }
+.expediteur .ligne { font-size: 17px; line-height: 25px; color: var(--gris); }
+.filet { height: 3px; margin: 24px 0 34px; background: linear-gradient(90deg, var(--accent) 0 120px, #E6E8EB 120px); }
+
+.destinataire { margin-left: auto; width: 46%; font-size: 18px; line-height: 26px; }
+.destinataire b { color: var(--bandeau); }
+.date { margin: 30px 0 0 auto; width: 46%; font-size: 17px; color: var(--gris); }
+.objet { margin: 40px 0 30px; font-size: 18.5px; }
+.objet b { color: var(--bandeau); }
+
+.texte p { white-space: pre-line; font-size: 18.5px; line-height: 28px; text-align: justify; hyphens: auto; }
+.texte p + p { margin-top: 16px; }
+.texte p.signature { margin-top: 30px; text-align: right; font-weight: 700; color: var(--bandeau); }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="haut">
+    <div class="expediteur">
+      <div class="nom">{{ prenom }} <b>{{ nom }}</b></div>
+      {% for l in coordonnees %}<div class="ligne">{{ l }}</div>{% endfor %}
+    </div>
+  </div>
+  <div class="filet"></div>
+
+  <div class="destinataire">
+    <b>{{ entreprise }}</b><br>
+    À l'attention du service recrutement
+  </div>
+  <div class="date">{{ lieu_date }}</div>
+
+  <div class="objet"><b>Objet :</b> {{ objet }}</div>
+
+  <div class="texte">
+    {% for p in paragraphes %}<p{% if loop.last and p == signature %} class="signature"{% endif %}>{{ p }}</p>{% endfor %}
+  </div>
+</div>
+</body>
+</html>

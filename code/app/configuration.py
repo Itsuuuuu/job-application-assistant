@@ -99,7 +99,9 @@ def manques_du_profil() -> list[str]:
     a_completer = _compter_a_completer(p.model_dump())
     if a_completer:
         manques.append(f"{a_completer} information(s) encore « à compléter »")
-    return manques
+    from app import projets
+
+    return manques + projets.charger()[1]  # fichier de mes_projets/ illisible ou incomplet
 
 
 def _compter_a_completer(valeur) -> int:

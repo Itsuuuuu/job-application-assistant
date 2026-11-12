@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>CV {{ prenom }} {{ nom }}</title>
+<style>
+/* Modèle NEUTRE : base sobre, une seule page A4, prête à recevoir les couleurs de l'entreprise visée.
+   Mêmes données et mêmes variables de couleur que cv.html (voir LISEZ-MOI.md de ce dossier). */
+@font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Regular.otf"); font-weight: 400; }
+@font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Bold.otf"); font-weight: 700; }
+@font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Italic.otf"); font-weight: 400; font-style: italic; }
+@font-face { font-family: "Questrial"; src: url("{{ polices }}/Questrial-Regular.ttf"); }
+
+:root {
+  --bandeau: {{ couleurs.bandeau }};      /* couleur principale (foncée) : nom, titres */
+  --accent: {{ couleurs.accent }};        /* couleur vive : filets, puces */
+  --frise: {{ couleurs.frise }};          /* nuance de l'accent : traits fins */
+  --fond-gauche: {{ couleurs.fond_gauche }}; /* teinte très claire : fond de la colonne de gauche */
+  --texte: #1F2328;
+  --gris: #5B6470;
+}
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #fff; }
+body { font-family: "Glacial"; color: var(--texte); }
+a { color: inherit; text-decoration: none; }
+
+.page { width: 1032px; min-height: 1459px; zoom: 0.76909; background: #fff; display: flex; flex-direction: column; }
+
+/* ---- En-tête : nom, titre visé, coordonnées sur une ligne ---- */
+header { padding: 64px 72px 26px; border-top: 14px solid var(--bandeau); }
+.nom { font-family: "Questrial"; font-size: 46px; letter-spacing: .06em; text-transform: uppercase; color: var(--bandeau); line-height: 1.05; }
+.nom b { font-family: "Glacial"; font-weight: 700; }
+.titre { margin-top: 10px; font-size: 24px; color: var(--texte); }
+.rythme { margin-top: 4px; font-size: 18px; color: var(--gris); }
+.contact { display: flex; flex-wrap: wrap; gap: 8px 26px; margin-top: 22px; list-style: none; font-size: 17px; color: var(--gris); }
+.contact li { display: flex; align-items: center; gap: 8px; }
+.contact svg { width: 17px; height: 17px; fill: var(--accent); }
+.filet { height: 3px; margin: 0 72px; background: linear-gradient(90deg, var(--accent) 0 120px, #E6E8EB 120px); }
+
+/* ---- Corps : colonne étroite à gauche, principale à droite ---- */
+.corps { flex: 1; display: flex; gap: 44px; padding: 34px 72px 40px; }
+.gauche { width: 300px; flex: 0 0 300px; background: var(--fond-gauche); border-radius: 10px; padding: 24px 22px; }
+.droite { flex: 1; }
+section + section { margin-top: 28px; }
+h2 { font-family: "Questrial"; font-weight: 400; font-size: 19px; letter-spacing: .22em; text-transform: uppercase;
+     color: var(--bandeau); margin-bottom: 14px; display: flex; align-items: center; gap: 12px; }
+h2::after { content: ""; flex: 1; height: 1.5px; background: var(--frise); opacity: .55; }
+h3 { font-size: 17.5px; font-weight: 700; line-height: 23px; }
+
+ul.puces { list-style: none; }
+ul.puces li { position: relative; padding-left: 20px; font-size: 16.5px; line-height: 23px; }
+ul.puces li + li { margin-top: 4px; }
+ul.puces li::before { content: ""; position: absolute; left: 4px; top: 9px; width: 6px; height: 6px; border-radius: 2px; background: var(--accent); }
+.gauche ul.puces li { font-size: 16px; line-height: 22px; }
+.hobby small { display: block; color: var(--gris); font-size: 15px; }
+
+.profil { font-size: 17px; line-height: 25px; color: var(--texte); }
+.bloc + .bloc { margin-top: 14px; }
+.competences { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 26px; }
+.competences ul.puces li { font-size: 16px; line-height: 22px; }
+.projet .soustitre { font-style: italic; color: var(--gris); font-size: 16px; line-height: 22px; margin: 2px 0 6px; }
+.projet ul.puces li { font-size: 14px; line-height: 20px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="nom">{{ prenom }} <b>{{ nom }}</b></div>
+    <div class="titre">{{ titre }}</div>
+    {% if rythme %}<div class="rythme">Rythme : {{ rythme }}</div>{% endif %}
+    <ul class="contact">
+      {% for c in contact %}
+      <li>{{ icones[c.icone] | safe }}{% if c.lien %}<a href="{{ c.lien }}">{{ c.texte }}</a>{% else %}<span>{{ c.texte }}</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </header>
+  <div class="filet"></div>
+
+  <div class="corps">
+    <aside class="gauche">
+      <section>
+        <h2>Formation</h2>
+        <ul class="puces">{% for f in formation %}<li><b>{{ f.gras }}</b> – {{ f.texte }}</li>{% endfor %}</ul>
+      </section>
+      {% if softskills %}<section>
+        <h2>Qualités</h2>
+        <ul class="puces">{% for s in softskills %}<li>{{ s }}</li>{% endfor %}</ul>
+      </section>{% endif %}
+      {% if hobbies %}<section>
+        <h2>Loisirs</h2>
+        <ul class="puces">{% for h in hobbies %}<li class="hobby">{{ h.titre }}{% for d in h.details %}<small>{{ d }}</small>{% endfor %}</li>{% endfor %}</ul>
+      </section>{% endif %}
+    </aside>
+
+    <main class="droite">
+      <section>
+        <h2>Profil</h2>
+        <p class="profil">{{ profil }}</p>
+      </section>
+      <section>
+        <h2>Compétences</h2>
+        <div class="competences">
+          {% for c in competences %}
+          <div><h3>{{ c.titre }}</h3><ul class="puces">{% for i in c.elements %}<li>{{ i }}</li>{% endfor %}</ul></div>
+          {% endfor %}
+        </div>
+      </section>
+      <section>
+        <h2>Expériences</h2>
+        <ul class="puces">{% for e in experiences %}<li><b>{{ e.gras }}</b>{{ e.reste }}</li>{% endfor %}</ul>
+      </section>
+      {% if projets %}<section>
+        <h2>Projets</h2>
+        {% for p in projets %}
+        <div class="bloc projet"><h3>{{ p.nom }}</h3>
+          <div class="soustitre">{{ p.sous_titre }}</div>
+          {% if p.puces %}<ul class="puces">{% for i in p.puces %}<li>{{ i }}</li>{% endfor %}</ul>{% endif %}</div>
+        {% endfor %}
+      </section>{% endif %}
+    </main>
+  </div>
+</div>
+</body>
+</html>

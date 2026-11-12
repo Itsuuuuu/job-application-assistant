@@ -57,8 +57,11 @@ def lister_dossiers(racine: Path | None = None) -> list[dict]:
             "chemin": dossier, "entreprise": infos["entreprise"], "poste": infos["poste"],
             "type": infos.get("type", "offre"), "statut": etat, "ecarts": _ecarts(dossier),
             "lien": infos.get("lien", ""),
-            # mail ouvert dans la messagerie mais pas marqué envoyé : l'interface peut demander « Envoyé ? »
-            "envoi_a_confirmer": bool(infos.get("mail_ouvert_le")) and etat not in ("envoye", "supprime"),
+            # documents prêts mais pas marqués envoyés : l'interface demande « Envoyée ? » (cloche sur la carte)
+            "envoi_a_confirmer": etat in ("a_relire", "modifie", "valide"),
+            "envoi_raison": ("Le mail a été ouvert dans ta messagerie." if infos.get("mail_ouvert_le") else
+                             "Tes PDF ont été exportés." if infos.get("export_le") else
+                             "Tes documents sont prêts : dis-le dès que tu l'as envoyée."),
         })
     return resultat
 

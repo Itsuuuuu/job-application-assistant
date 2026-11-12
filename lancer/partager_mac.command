@@ -10,6 +10,7 @@ TMP=$(mktemp -d)
 
 rsync -a \
   --exclude '.git/' --exclude '.venv/' --exclude '.claude/' \
+  --include 'mes_projets/LISEZ-MOI.md' --include 'mes_projets/_exemple.yaml' --exclude 'mes_projets/*' \
   --exclude 'mes_documents/' --exclude 'mes_cv/' --exclude 'sauvegardes/' \
   --exclude 'code/donnees/' --exclude 'code/.env' \
   --exclude '__pycache__/' --exclude '.pytest_cache/' --exclude '.DS_Store' \

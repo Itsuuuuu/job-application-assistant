@@ -13,8 +13,8 @@ import yaml
 from flask import Flask, abort, jsonify, request, send_file, send_from_directory
 from pydantic import ValidationError
 
-from app import automatique, documents, envoi, securite, suivi
-from app.dossier import (consigne_claude, exporter_pdf, fichier, enregistrer_lettre, enregistrer_mail_champs,
+from app import automatique, documents, envoi, projets, securite, suivi
+from app.dossier import (changer_couleurs, consigne_claude, couleurs, exporter_pdf, fichier, enregistrer_lettre, enregistrer_mail_champs,
                          generer_documents, lien_mailto, lire_mail, preparer_offre_manuelle)
 from app.ia import ConfigIA, ErreurIA, charger_ia, enregistrer_cle, enregistrer_ia, etat, tester, verifier_config
 from app import jugement as _jugement
@@ -282,6 +282,7 @@ def _resume(d: dict) -> dict:
     return {"id": d["chemin"].name, "entreprise": d["entreprise"], "poste": d["poste"],
             "type": "entreprise" if d["type"] == "candidature_spontanee" else "offre",
             "statut": d["statut"], "ecarts": d["ecarts"], "lien": d["lien"], "envoi_a_confirmer": d["envoi_a_confirmer"],
+            "envoi_raison": d["envoi_raison"],
             # envoi d'un coup : candidatures spontanées rédigées, avec une adresse et leurs PDF
             "envoi_possible": d["type"] == "candidature_spontanee" and envoi.probleme(d["chemin"]) is None}
 
@@ -404,9 +405,37 @@ def dossier_detail(id_):
         mail = {"destinataire": "", "objet": "", "corps": ""}
     url = lambda nom: f"{request.host_url}fichiers/{id_}/{nom}" if fichier(dossier, nom).exists() else None  # noqa: E731
     lettre = fichier(dossier, "lettre.md")
+    palette, choix = couleurs(dossier, infos)
     return jsonify(statut=resume["statut"], ecarts=resume["ecarts"], fiche_markdown=_fiche_markdown(dossier, infos),
                    lettre=lire_texte(lettre) if lettre.exists() else "", mail=mail,
-                   cv_url=url("cv.pdf"), cv_ats_url=url("cv_ats.pdf"))
+                   cv_url=url("cv.pdf"), cv_ats_url=url("cv_ats.pdf"), lettre_url=url("lettre.pdf"),
+                   couleurs=choix | {"palette": palette, "site": infos.get("site") or ""})
+
+
+@app.get("/api/dossiers/<id_>/entretien")
+def dossier_entretien(id_):
+    from app import entretien
+
+    return jsonify(entretien=entretien.lire(_dossier(id_)), automatique=automatique.mode_automatique())
+
+
+@app.post("/api/dossiers/<id_>/entretien")
+def dossier_entretien_preparer(id_):
+    """Sur ton clic : en automatique, la fiche est faite tout de suite (1 à 3 minutes) ; sinon, la demande à copier."""
+    from app import entretien
+
+    dossier = _dossier(id_)
+    if automatique.mode_automatique():
+        return jsonify(entretien=entretien.preparer(dossier), consigne=None)
+    return jsonify(entretien=None, consigne=entretien.consigne_copier_coller(dossier))
+
+
+@app.put("/api/dossiers/<id_>/couleurs")
+def dossier_couleurs(id_):
+    d = corps()
+    choix = changer_couleurs(_dossier(id_), primaire=d.get("primaire", ""), secondaire=d.get("secondaire", ""),
+                             site=d.get("site", ""), reinitialiser=bool(d.get("reinitialiser")))
+    return jsonify(couleurs=choix, message="Couleurs appliquées : CV et lettre refaits.")
 
 
 @app.post("/api/dossiers/<id_>/generer")
@@ -767,6 +796,8 @@ def lancer(port: int = 8000, ouvrir: bool = True) -> None:
 
     for message in securite.preparer():
         print(message)
+    if deplaces := projets.migrer_du_profil():
+        print(f"{deplaces} projet(s) rangé(s) dans mes_projets/ (un fichier chiffré par projet)")
     if preparer_profil_vierge():  # premier lancement chez un nouvel utilisateur
         print(f"Bienvenue ! Un profil à remplir a été créé : {CHEMIN_PROFIL}")
     if ouvrir:

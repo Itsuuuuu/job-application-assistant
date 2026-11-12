@@ -67,11 +67,27 @@ LinkedIn, Indeed ou Welcome to the Jungle n'ont pas d'accès autorisé : ajoute 
 
 Tout est détaillé dans `SECURITE.md`.
 
+## Tes projets, ton CV, ton entretien
+
+- **Projets** : tous tes projets vont dans `mes_projets/` (ou « Mon profil » > Projets). Pour chaque offre,
+  l'assistant prend les plus proches de l'offre (les technos comptent double) et l'IA garde les meilleurs pour le CV.
+- **Couleurs** : le CV et la lettre prennent les couleurs de l'entreprise, lues sur son site officiel. Dans l'onglet
+  **CV** d'une candidature, tu vois l'aperçu et tu peux choisir tes propres couleurs ou revenir à celles du modèle.
+- **Modèles** : choisis la mise en page (neutre, bandeau, épurée) dans Réglages > Configuration ; les gabarits sont
+  dans `modeles_cv_lettre/`.
+- **Entretien** : l'onglet **Entretien** d'une candidature prépare une fiche sur l'entreprise : sa carte d'identité
+  officielle, puis (sur ton clic) son activité, ses chiffres et actualités avec leurs sources, sa culture, ses
+  concurrents, les questions probables avec des pistes tirées de ton profil, et des questions à poser.
+- **Suivi** : une candidature prête affiche **🔔 Envoyée ?**. Réponds « Oui » quand tu l'as envoyée : elle va dans
+  **Candidatures envoyées**, le tableau où tu notes ensuite : pas de réponse, acceptée ou refusée.
+
 ## Les dossiers
 
 | Dossier | Ce qu'il contient |
 |---|---|
 | `mes_documents/` | Ce que tu donnes au logiciel : ton CV actuel, tes diplômes, tes projets, ce que tu vises. |
+| `mes_projets/` | La base de tous tes projets (un fichier par projet, chiffré). Mode d'emploi : `mes_projets/LISEZ-MOI.md`. |
+| `modeles_cv_lettre/` | Les modèles de CV et de lettre (neutre, bandeau, épuré), modifiables. |
 | `mes_cv/candidatures/` | Une candidature prête à envoyer par offre gardée : CV, CV ATS, lettre, mail. |
 | `mes_cv/candidatures_spontanees/` | Pareil, pour les entreprises que tu démarches sans offre publiée. |
 | `lancer/` | Les fichiers pour ouvrir l'assistant, et `partager_mac.command` pour en donner une copie sans tes données. |
