@@ -126,3 +126,17 @@ def test_alertes_mail_en_lecture_seule():
     code = (Path(__file__).parent.parent / "code" / "app" / "sources" / "alertes_mail.py").read_text(encoding="utf-8")
     assert "smtplib" not in code and "readonly=True" in code and "BODY.PEEK" in code
     assert not re.search(r"boite\.(store|expunge|copy|move|append|delete|uid)\(", code)  # commandes qui modifient la boîte
+
+
+def test_formules_creuses_et_phrases_longues_signalees(profil):
+    from app.dossier import verifier_lettre
+
+    creuse = "Madame, Monsieur,\n\nDynamique et motivé, je me permets de vous écrire. N’hésitez pas à me contacter.\n\nCamille Test"
+    avertissements = verifier_lettre(creuse, profil)
+    formules = [a for a in avertissements if a.startswith("Formule creuse")]
+    assert len(formules) == 1 and all(f in formules[0] for f in ("« dynamique »", "« motivé »", "« je me permets »",
+                                                                  "« n'hésitez pas »"))  # apostrophe typographique comprise
+    longue = "Madame, Monsieur,\n\n" + " ".join(["mot"] * 40) + ".\n\nCamille Test"
+    assert any("plus de 35 mots" in a for a in verifier_lettre(longue, profil))
+    propre = "Madame, Monsieur,\n\nJ'ai développé une API en Python et livré le projet en deux semaines.\n\nCamille Test"
+    assert not [a for a in verifier_lettre(propre, profil) if "creuse" in a or "35 mots" in a]

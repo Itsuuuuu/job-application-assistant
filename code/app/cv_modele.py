@@ -19,10 +19,11 @@ from pypdf import PdfReader
 
 from app.charte import COULEURS_MODELE, contraste, luminance, palette  # noqa: F401 (réexportés)
 from app.cv import LIBELLES_COMPETENCES, MA_PART, Contenu
-from app.profil import Profil, RACINE
+from app.profil import Profil
 
 # Les modèles de CV et de lettre (HTML + polices) : dossier à la racine du projet, modifiable (voir son LISEZ-MOI.md).
-GABARIT = RACINE / "modeles_cv_lettre"
+# Calculé depuis l'emplacement du code (pas depuis RACINE, que les tests redirigent vers un dossier vide).
+GABARIT = Path(__file__).resolve().parent.parent.parent / "modeles_cv_lettre"
 # Navigateurs capables d'imprimer en PDF sans interface (moteur Chromium), cherchés sur macOS, Windows et Linux.
 NAVIGATEURS_MAC = ["Google Chrome", "Chromium", "Microsoft Edge", "Brave Browser"]
 NAVIGATEURS_WINDOWS = [r"Google\Chrome\Application\chrome.exe", r"Microsoft\Edge\Application\msedge.exe",

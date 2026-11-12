@@ -25,6 +25,20 @@ technos comptant double), puis l'IA garde les 2 à 4 meilleurs pour le CV et la 
 | `lien` | non | dépôt GitHub, démo |
 | `travail_en_equipe` / `ma_part` | non | si c'était à plusieurs : ta part exacte |
 
+## Bien écrire un fait (c'est ce qui rend le CV et la lettre convaincants)
+
+L'IA n'a le droit d'écrire que tes faits : plus ils sont précis, plus tes phrases sont fortes.
+Une ligne = **un verbe d'action + ce que tu as fait + avec quoi + le résultat**.
+
+| Faible | Fort |
+|---|---|
+| Travail sur un site web | Développé un site de 5 pages en HTML/CSS, mis en ligne et suivi avec Google Analytics |
+| Participation à un projet réseau | Configuré 3 VLAN et un pare-feu pfSense pour isoler le réseau des invités |
+| Script Python | Automatisé l'export des rapports en Python : 2 h de travail manuel en moins par semaine |
+
+Un chiffre réel (durée, volume, nombre d'utilisateurs, note) vaut mieux qu'un adjectif. Pas de chiffre ? Dis ce
+qui a été livré (« mis en production », « présenté au jury », « utilisé par l'équipe »).
+
 **Règle n°1 : n'écris que ce qui est vrai.** Le CV ne contiendra jamais rien d'autre que ces faits.
 
 Les fichiers qui commencent par `_` (comme `_exemple.yaml`) sont ignorés.

@@ -103,6 +103,9 @@ la rédaction dans `code/app/redaction.py`. Deux modes, choisis dans les Réglag
 - Suivi : toute candidature aux documents prêts affiche « 🔔 Envoyée ? » ; « Oui » l'ajoute au tableau
   (date, état, résultat : pas de réponse / acceptée / refusée).
 - Imports : archive LinkedIn et GitHub (voir « Imports » ci-dessous).
+- Style de rédaction : section « Style » de `code/app/consigne_redaction.md` (lettre en 4 temps, preuves tirées des
+  extraits, mots de l'offre, phrases ≤ 25 mots, formules creuses interdites, mail en 3 temps). Le code signale
+  sans les corriger les formules creuses et les phrases de plus de 35 mots (`dossier.verifier_lettre`).
 
 ## Sources d'offres (vérifiées dans la doc officielle les 17 et 18 octobre 2026 ; une source = un module de `code/app/sources/`)
 Réglables dans Réglages > Configuration, « Sources d'offres » (clé, interrupteur). Clés dans le trousseau du système (une ancienne `code/.env` y est déplacée au démarrage).

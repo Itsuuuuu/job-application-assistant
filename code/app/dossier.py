@@ -36,6 +36,13 @@ def fichier(dossier: Path, nom: str) -> Path:
 POSTE_SPONTANE = "Candidature spontanée en alternance"
 CONSIGNE = "code/app/consigne_redaction.md"
 
+# Formules creuses (consigne de rédaction, « Style ») : signalées, jamais corrigées à ta place.
+FORMULES_CREUSES = ["dynamique", "motivé", "motivée", "passionné", "passionnée", "rigoureux", "rigoureuse", "polyvalent",
+                    "polyvalente", "je me permets", "n'hésitez pas", "prestigieuse", "leader", "véritable", "challenge",
+                    "valeur ajoutée", "force de proposition", "au sein de votre structure", "je suis convaincu",
+                    "je suis convaincue", "fort de", "forte de", "depuis toujours"]
+MOTS_PAR_PHRASE = 35  # au-delà, la phrase est signalée comme trop longue
+
 # Technos à surveiller dans la lettre. Volontairement court : on l'allonge quand une offre l'exige.
 TECHNOS = ["angular", "react", "vue", "javascript", "typescript", ".net", "c#", "java", "php", "node",
            "aws", "azure", "gcp", "docker", "kubernetes", "sql", "python", "linux", "windows", "ansible",
@@ -242,6 +249,14 @@ def verifier_lettre(texte: str, profil: Profil, nom: str = "lettre", max_mots: i
             avertissements.append(f"« {t} » est en apprentissage : vérifie que la {nom} ne le présente pas comme maîtrisé.")
         elif not _compter(t, profil_bas):
             avertissements.append(f"« {t} » est cité dans la {nom} mais absent du profil.")
+    creuses = [f for f in FORMULES_CREUSES if _compter(f, bas.replace("’", "'"))]
+    if creuses:
+        avertissements.append(f"Formule creuse dans la {nom} : {', '.join(f'« {f} »' for f in creuses)}. "
+                              "Remplace-la par un fait (ce que tu as fait, avec quoi, le résultat).")
+    longues = [p for p in re.split(r"(?<=[.!?])\s+", " ".join(texte.split())) if len(p.split()) > MOTS_PAR_PHRASE]
+    if longues:
+        avertissements.append(f"{len(longues)} phrase(s) de plus de {MOTS_PAR_PHRASE} mots dans la {nom} : "
+                              f"coupe-la en deux (« {' '.join(longues[0].split()[:8])}… »).")
     mots = len(texte.split())
     if mots > max_mots:
         avertissements.append(f"{nom.capitalize()} longue : {mots} mots (maximum conseillé : {max_mots}).")
