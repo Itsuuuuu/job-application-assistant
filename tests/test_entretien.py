@@ -32,6 +32,8 @@ REPONSE_IA = json.dumps({
                  {"texte": "Chiffre sans source", "source": ""}],
     "actualites": [{"date": "2026-09", "texte": "Agence à Rouen", "source": "javascript:alert(1)"}],
     "culture": ["Petites équipes"], "concurrents": ["Beta"], "poste": ["API REST"],
+    "ce_qu_elle_m_apporte": "Des API en production, avec revues de code.",
+    "ce_que_je_lui_apporte": "J'ai conçu le Projet Solo de [CANDIDAT].",
     "questions_probables": [{"question": "Un projet dont vous êtes fier ?", "piste": "Projet Solo, signé [CANDIDAT]"}],
     "questions_a_poser": ["Comment se passe l'intégration ?"],
     "sources": ["https://acme-industrie.fr/a-propos", "javascript:alert(1)"]})
@@ -86,6 +88,8 @@ def test_copier_coller_masque_puis_relu(dossier_pret, profil, monkeypatch):
     fichier(dossier_pret, "entretien.json").write_text(REPONSE_IA)  # écrit en clair par Claude Code
     donnees = entretien.lire(dossier_pret)
     assert donnees["fiche"]["questions_probables"][0]["piste"] == "Projet Solo, signé Camille Test"  # repère remis
+    assert donnees["fiche"]["ce_que_je_lui_apporte"] == "J'ai conçu le Projet Solo de Camille Test."
+    assert donnees["fiche"]["ce_qu_elle_m_apporte"].startswith("Des API")
     assert securite.est_chiffre(fichier(dossier_pret, "entretien.json"))
     assert entretien.lire(dossier_pret) == donnees  # relu tel quel ensuite
 

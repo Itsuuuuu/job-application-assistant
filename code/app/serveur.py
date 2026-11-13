@@ -198,10 +198,13 @@ def offre_manuelle():
     else:
         raise ValueError("Donne un lien ou un fichier.")
     dossier = preparer_offre_manuelle(titre, texte, lien)
+    infos = yaml.safe_load(securite.lire_texte(fichier(dossier, "infos.yaml")))
+    trouve = {"entreprise": infos["entreprise"], "poste": infos["poste"]}
     if automatique.mode_automatique():
         automatique.rediger_en_arriere_plan()
-        return jsonify(dossier=dossier.name, consigne="Rédaction automatique en cours : le dossier passera « À relire » tout seul.")
-    return jsonify(dossier=dossier.name, consigne=consigne_claude(dossier))
+        return jsonify(dossier=dossier.name, automatique=True, **trouve,
+                       consigne="Rédaction automatique en cours : le dossier passera « À relire » tout seul.")
+    return jsonify(dossier=dossier.name, automatique=False, **trouve, consigne=consigne_claude(dossier))
 
 
 # --- Jugement -------------------------------------------------------------------

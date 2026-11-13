@@ -197,6 +197,14 @@ def test_offre_manuelle_par_fichier(client):
     assert dossier["id"] == reponse["dossier"] and dossier["statut"] == "attente_claude"
 
 
+def test_route_renvoie_l_entreprise_et_le_poste(client):
+    texte = "Entreprise : Acme Industrie\nPoste : Stage administrateur réseau\n" + "Missions variées au Havre. " * 8
+    donnees = _ok(client.post("/api/offre-manuelle", content_type="multipart/form-data",
+                              data={"fichier": (io.BytesIO(texte.encode()), "offre.txt")}))
+    assert (donnees["entreprise"], donnees["poste"]) == ("Acme Industrie", "Stage administrateur réseau")
+    assert donnees["automatique"] is False and "acme-industrie" in donnees["dossier"]
+
+
 def test_offre_manuelle_refuse_linkedin_et_formats_inconnus(client):
     assert "LinkedIn" in _ok(client.post("/api/offre-manuelle", json={"lien": "https://www.linkedin.com/jobs/1"}), 400)["erreur"]
     erreur = _ok(client.post("/api/offre-manuelle", content_type="multipart/form-data",

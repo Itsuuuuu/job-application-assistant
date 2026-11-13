@@ -99,7 +99,11 @@ la rédaction dans `code/app/redaction.py`. Deux modes, choisis dans les Réglag
   (meta theme-color, feuilles de style) > celle que l'IA connaît > celles du modèle ; contrastes WCAG vérifiés.
 - Onglet « Entretien » (`code/app/entretien.py`) : annuaire officiel des entreprises (API Recherche d'entreprises,
   gratuite, 0 token) puis, sur clic seulement, recherche web de l'IA (≈ 30 000 tokens) avec une source par chiffre
-  et par actualité. Fiche chiffrée dans `.travail/entretien.json`.
+  et par actualité, plus deux paragraphes : ce que l'entreprise apporte au candidat, ce qu'il lui apporte (profil
+  seulement). Fiche chiffrée dans `.travail/entretien.json`.
+- Offre ajoutée à la main (bouton « Ajouter une offre » ou glisser-déposer d'un fichier / lien sur « Mes candidatures ») :
+  `lecture.identifier` lit l'entreprise et le poste écrits dans l'offre (lignes « Entreprise : … », JSON-LD
+  « JobPosting » de la page, « … chez X » dans le titre ; 0 token), sinon « À identifier » et l'IA les trouve en rédigeant.
 - Suivi : toute candidature aux documents prêts affiche « 🔔 Envoyée ? » ; « Oui » l'ajoute au tableau
   (date, état, résultat : pas de réponse / acceptée / refusée).
 - Imports : archive LinkedIn et GitHub (voir « Imports » ci-dessous).

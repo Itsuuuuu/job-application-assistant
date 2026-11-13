@@ -207,7 +207,7 @@
       }
       const id = '2026-10-16_' + slug(ent) + '_' + slug(poste);
       db.dossiers.unshift({ id, entreprise: ent, poste, type: 'offre', statut: 'attente_claude', ecarts: [], lien: body.lien || '' });
-      return { dossier: id, consigne: 'Claude, lis cette offre, identifie l\'entreprise et le poste, puis rédige le dossier « ' + id + ' ».' };
+      return { dossier: id, entreprise: ent, poste, automatique: false, consigne: 'Claude, lis cette offre, identifie l\'entreprise et le poste, puis rédige le dossier « ' + id + ' ».' };
     }
     if (path === '/api/jugement/preparer') {
       return { nombre: db.pendingJuge, consigne: 'Claude, juge les ' + db.pendingJuge + ' offres en attente avec le fichier jugement_a_faire.json puis écris jugement.json.' };
@@ -458,6 +458,8 @@
           actualites: [{ date: '2026-09', texte: 'Ouverture d\'une agence à Rouen', source: 'https://exemple.fr/actu' }],
           culture: ['Travail en petites équipes', 'Formation continue'], concurrents: ['Concurrent A', 'Concurrent B'],
           poste: ['Développer des API REST', 'Participer aux revues de code'],
+          ce_qu_elle_m_apporte: 'Une première expérience sur des logiciels utilisés en production par des ports, avec revues de code et encadrement (démo).',
+          ce_que_je_lui_apporte: 'J\'ai déjà conçu une API REST de réservation : je peux contribuer vite aux API du poste (démo).',
           questions_probables: [{ question: 'Parlez-moi d\'un projet dont vous êtes fier.', piste: 'Ton projet « API de réservation » : ce que tu as fait, ce que tu as appris.' }],
           questions_a_poser: ['Comment se passe l\'intégration d\'un alternant ?'], sources: ['https://exemple.fr/a-propos'] } };
       return { entretien: (db.entretiens || {})[d.id] || null, automatique: true, consigne: null };

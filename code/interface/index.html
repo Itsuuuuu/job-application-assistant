@@ -929,6 +929,11 @@ input[type=range]{accent-color:var(--btn)}
 .app .offsheet h2{font-size:20px;letter-spacing:-.02em}
 .app .dropz{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:150px;padding:20px;border-radius:16px;background:rgba(58,148,250,.06);box-shadow:inset 0 0 0 1.5px rgba(58,148,250,.35);cursor:pointer;text-align:center;transition:background .15s,box-shadow .15s}
 .app .dropz{background-image:none;border:0}
+.app .cdrop-zone{position:relative}
+.app .cdrop{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(58,148,250,.10);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);pointer-events:none}
+.app .cdrop-in{display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;max-width:420px;padding:28px 32px;border-radius:20px;background:var(--card, #fff);box-shadow:inset 0 0 0 2px var(--btn),0 12px 40px rgba(0,0,0,.12)}
+.app .cdrop-in b{font-size:19px}
+.app .cdrop-in span{font-size:14px;color:var(--muted, #6e6e73)}
 .app .dropz:hover,.app .dropz.drag{background:rgba(58,148,250,.12);box-shadow:inset 0 0 0 2px var(--btn)}
 .app .dropz.has{background:rgba(60,60,67,.05);box-shadow:inset 0 0 0 .5px rgba(60,60,67,.25)}
 .app .dz-ico{color:var(--btn);display:flex}
@@ -1741,9 +1746,12 @@ input[type=range]{accent-color:var(--btn)}
             <button class="{{f.cls}}" onClick="{{f.pick}}">{{f.label}}</button>
           </sc-for>
         </div>
-        <div></div>
+        <div class="tr" style="justify-self:end"><button class="btn" onClick="{{openManual}}" title="Ou glisse le fichier de l'offre (ou son lien) sur cette page">Ajouter une offre</button></div>
       </div>
-      <div class="page" style="max-width:1288px">
+      <div class="page cdrop-zone" style="max-width:1288px" onDragOver="{{cDrop.over}}" onDragLeave="{{cDrop.leave}}" onDrop="{{cDrop.drop}}">
+        <sc-if value="{{cDrop.actif}}" hint-placeholder-val="{{ false }}">
+          <div class="cdrop" aria-hidden="true"><div class="cdrop-in"><b>Dépose l'offre ici</b><span>PDF, Word, texte ou lien : je lis l'entreprise et le poste, puis je prépare le dossier tout seul.</span></div></div>
+        </sc-if>
         <div class="cols">
           <div class="listcol">
             <sc-if value="{{consigneD.nombre}}" hint-placeholder-val="{{ false }}">
@@ -1952,7 +1960,7 @@ input[type=range]{accent-color:var(--btn)}
                   <sc-if value="{{ent.vide}}" hint-placeholder-val="{{ true }}">
                     <div class="card stack">
                       <b>Préparer l'entretien</b>
-                      <div class="sub">Une fiche sur l'entreprise : sa carte d'identité officielle (annuaire de l'État, gratuit), puis, sur ton clic, une recherche web de l'IA (environ 30 000 tokens) : activité, chiffres et actualités avec leurs sources, culture, concurrents, questions probables avec des pistes tirées de ton profil, et questions à poser. Rien n'est inventé.</div>
+                      <div class="sub">Une fiche sur l'entreprise : sa carte d'identité officielle (annuaire de l'État, gratuit), puis, sur ton clic, une recherche web de l'IA (environ 30 000 tokens) : activité, chiffres et actualités avec leurs sources, culture, concurrents, ce que l'entreprise peut t'apporter et ce que tu peux lui apporter, questions probables avec des pistes tirées de ton profil, et questions à poser. Rien n'est inventé.</div>
                       <div><button class="btn btn-primary" onClick="{{ent.preparer}}" disabled="{{ent.busy}}">{{ent.bouton}}</button></div>
                     </div>
                   </sc-if>
@@ -2509,7 +2517,7 @@ class Component extends DCLogic {
     reg: { seuil: 12, max_jugees_par_jour: 50, max_dossiers_par_jour: 5 }, bilan: null,
     toast: '', busy: false, menuOpen: false, offerSel: null, suivi: [], suiviFiltre: 'tous', histFiltre: 'tous', suiviAdd: false, sv: { entreprise: '', poste: '', date: '', contrat: 'alternance' },
     dispoOpen: false, dMode: 'depuis', dYear: new Date().getFullYear() + 1, dStart: null, dEnd: null, dTarget: 'start',
-    cat: 'vrai', domOpen: false, domCustom: '', docs: [], docCat: 'cv', dragOver: false,
+    cat: 'vrai', domOpen: false, domCustom: '', docs: [], docCat: 'cv', dragOver: false, cDrop: false,
     ia: { fournisseur: 'claude_code', modele: '', url_base: '', mode: 'api', cle_definie: false }, iaSaved: null, regSaved: null, iaKey: '', iaTest: '', redige: false, usage: null, usageBusy: false, config: null, accOpen: false, accPremiere: false, accGithub: '', accBusy: false, accMsgs: [], env: null, envApercu: null, envAsk: false, adr: null, adrConsigne: '', adrBilan: null, envProg: null, mbOpen: false, mbForm: null, sources: [], carrieres: [], srcEdit: {}, secu: null, secuCle: '', secuBusy: false, secuMsg: '', carr: { lien: '', nom: '', busy: false, msg: '', err: '' }, cfgCle: { open: false, val: '', msg: '', err: '', busy: false }, cfgDocs: false, pf: null, pfSaved: null, pfManques: [], pfDraft: false, pfBusy: false, pfConsigne: '', pfOpen: {}, modeles: [], envoiIgnore: {}
   };
 
@@ -3058,6 +3066,8 @@ class Component extends DCLogic {
       liste('Culture et valeurs', f.culture, (x) => L(x));
       liste('Concurrents', f.concurrents, (x) => L(x));
       liste('Ce que le poste attend', f.poste, (x) => L(x));
+      if (f.ce_qu_elle_m_apporte) sections.push({ titre: "Ce que l'entreprise peut t'apporter", lignes: [L(f.ce_qu_elle_m_apporte)] });
+      if (f.ce_que_je_lui_apporte) sections.push({ titre: 'Ce que tu peux lui apporter', lignes: [L(f.ce_que_je_lui_apporte)] });
       liste('Questions probables et pistes de réponse', f.questions_probables, (x) => L(x.question, x.piste));
       liste('Questions à poser au recruteur', f.questions_a_poser, (x) => L(x));
       liste('Sources consultées', f.sources, (x) => L(x, '', x));
@@ -3145,14 +3155,41 @@ class Component extends DCLogic {
     if (r) { this.setState({ jugRes: r, jug: null }); this.refreshTri(); this.say('Jugement importé'); }
   }
   async sendManual() {
+    if (await this.ajouterOffre(this.state.m)) this.setState({ manual: false, m: { lien: '', fichier: null, drag: false } });
+  }
+  /* Offre ajoutée à la main (bouton ou glisser-déposer) : le serveur lit l'offre, retrouve l'entreprise et le poste,
+     crée le dossier, puis (mode automatique) le fait rédiger. On l'ouvre dans « Mes candidatures ». */
+  async ajouterOffre(o) {
+    if (this.state.busy) return false;
     this.setState({ busy: true });
-    const r = await this.safe(() => API.offreManuelle(this.state.m));
+    this.say("Lecture de l'offre…");
+    const r = await this.safe(() => API.offreManuelle(o));
     this.setState({ busy: false });
-    if (r) {
-      this.setState({ manual: false, m: { lien: '', fichier: null, drag: false } });
-      this.say('Offre ajoutée · analyse en cours');
-      this.refreshDossiers();
-    }
+    if (!r) return false;
+    const qui = [r.poste, r.entreprise && r.entreprise !== 'À identifier' ? r.entreprise : ''].filter(Boolean).join(' · ');
+    this.say('Offre ajoutée' + (qui ? ' : ' + qui : '') + (r.automatique ? ' · rédaction en cours' : ' · demande à copier en haut de la liste'));
+    this.goTo('dossiers'); this.setState({ filtre: 'traiter', sel: r.dossier, tab: 'fiche' });
+    await this.refreshDossiers();
+    return true;
+  }
+  candDropView() {
+    const s = this.state;
+    const utile = (e) => { const t = Array.from((e.dataTransfer && e.dataTransfer.types) || []); return t.includes('Files') || t.includes('text/uri-list'); };
+    return {
+      actif: !!s.cDrop,
+      over: (e) => { if (!utile(e)) return; e.preventDefault(); if (!this.state.cDrop) this.setState({ cDrop: true }); },
+      leave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) this.setState({ cDrop: false }); },
+      drop: (e) => {
+        if (!utile(e)) return;
+        e.preventDefault();
+        this.setState({ cDrop: false });
+        const dt = e.dataTransfer;
+        const f = dt.files && dt.files[0];
+        const lien = (dt.getData('text/uri-list') || '').split(/\r?\n/).find((l) => /^https?:\/\//i.test(l)) || '';
+        if (f) this.ajouterOffre({ fichier: f, lien: '' });
+        else if (lien) this.ajouterOffre({ fichier: null, lien });
+      },
+    };
   }
 
   /* ---------- tri ---------- */
@@ -3803,7 +3840,7 @@ class Component extends DCLogic {
       })(),
       preparerJugement: () => this.preparerJugement(), importerJugement: () => this.importerJugement(),
       copierJug: () => s.jug && this.copy(s.jug.consigne, 'Copié'),
-      manual: s.manual, m: mView, setM, openManual: () => this.setState({ manual: true }), closeManual: () => this.setState({ manual: false, m: { lien: '', fichier: null, drag: false } }), sendManual: () => this.sendManual(),
+      manual: s.manual, m: mView, setM, cDrop: this.candDropView(), openManual: () => this.setState({ manual: true }), closeManual: () => this.setState({ manual: false, m: { lien: '', fichier: null, drag: false } }), sendManual: () => this.sendManual(),
       /* tri */
       triModes, isOffreMode: s.triMode === 'offres', isEntrepriseMode: s.triMode === 'entreprises',
       triHas: list.length > 0, triEmpty: list.length === 0, cur,

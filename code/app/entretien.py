@@ -70,6 +70,8 @@ class Fiche(BaseModel):
     culture: list[str] = []
     concurrents: list[str] = []
     poste: list[str] = []
+    ce_qu_elle_m_apporte: str = ""  # un paragraphe : ce que l'entreprise et le poste apportent au candidat
+    ce_que_je_lui_apporte: str = ""  # un paragraphe : ce que le candidat apporte, d'après son profil seulement
     questions_probables: list[Question] = []
     questions_a_poser: list[str] = []
     sources: list[str] = []

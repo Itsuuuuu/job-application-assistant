@@ -197,12 +197,17 @@ A_IDENTIFIER = "À identifier"
 
 def preparer_offre_manuelle(titre: str, texte: str, lien: str = "", racine: Path | None = None,
                             profil: Profil | None = None, parametres: ParametresRecherche | None = None) -> Path:
-    """Offre ajoutée à la main (lien ou fichier) : Claude retrouvera l'entreprise et le poste en rédigeant."""
-    poste = (titre or "Offre").strip()[:80]
+    """Offre ajoutée à la main (lien ou fichier). L'entreprise et le poste écrits dans l'offre sont lus par le code
+    (lecture.identifier, 0 token) ; l'IA les vérifie ou les trouve en rédigeant."""
+    from app.lecture import identifier
+
+    entreprise, poste = identifier(titre, texte)
+    entreprise = entreprise[:80] or A_IDENTIFIER
+    poste = (poste or titre or "Offre").strip()[:80]
     try:
-        dossier = preparer_dossier(texte, A_IDENTIFIER, poste, lien, racine=racine, profil=profil, parametres=parametres)
+        dossier = preparer_dossier(texte, entreprise, poste, lien, racine=racine, profil=profil, parametres=parametres)
     except FileExistsError:
-        dossier = preparer_dossier(texte, A_IDENTIFIER, f"{poste} {int(time.time()) % 10000}", lien, racine=racine,
+        dossier = preparer_dossier(texte, entreprise, f"{poste} {int(time.time()) % 10000}", lien, racine=racine,
                                    profil=profil, parametres=parametres)
     infos = yaml.safe_load(lire_texte(fichier(dossier, "infos.yaml")))
     _ecrire_yaml(fichier(dossier, "infos.yaml"), infos | {"a_identifier": True})
@@ -383,8 +388,9 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
     contenu = Contenu.model_validate(yaml.safe_load(lire_contenu(dossier)))
     infos = yaml.safe_load(lire_texte(fichier(dossier, "infos.yaml")))
     if infos.get("a_identifier") and contenu.fiche:  # offre ajoutée à la main : Claude a trouvé l'entreprise et le poste
-        infos["entreprise"] = contenu.fiche.nom_entreprise or infos["entreprise"]
-        infos["poste"] = contenu.fiche.poste or infos["poste"]
+        trouve = lambda v: v if v and v.strip() != A_IDENTIFIER else None  # noqa: E731
+        infos["entreprise"] = trouve(contenu.fiche.nom_entreprise) or infos["entreprise"]
+        infos["poste"] = trouve(contenu.fiche.poste) or infos["poste"]
         infos.pop("a_identifier")
 
     texte_offre = lire_texte(fichier(dossier, "offre.txt"))

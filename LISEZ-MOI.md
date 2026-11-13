@@ -46,7 +46,10 @@ Dans « Mes candidatures », le bloc « Candidatures spontanées » : « Cherche
 publiée par chaque entreprise (vérifiée sur la page, jamais inventée ; 3 par jour), puis un bouton te demande « Oui »
 ou « Non » pour toutes les envoyer d'un coup depuis ta boîte mail (bouton « Configurer ma boîte mail »).
 
-LinkedIn, Indeed ou Welcome to the Jungle n'ont pas d'accès autorisé : ajoute ces offres à la main (lien ou fichier).
+LinkedIn, Indeed ou Welcome to the Jungle n'ont pas d'accès autorisé : ajoute ces offres à la main. Dans
+« Mes candidatures », bouton **Ajouter une offre**, ou glisse simplement le fichier de l'offre (PDF, Word, texte) ou son
+lien sur la page : l'assistant lit l'entreprise et le poste quand ils sont écrits dans l'offre (sans IA), crée le
+dossier, l'ouvre, puis le fait rédiger (mode automatique) ou te donne la demande à copier.
 
 ## Tes données sont protégées
 
@@ -77,7 +80,8 @@ Tout est détaillé dans `SECURITE.md`.
   dans `modeles_cv_lettre/`.
 - **Entretien** : l'onglet **Entretien** d'une candidature prépare une fiche sur l'entreprise : sa carte d'identité
   officielle, puis (sur ton clic) son activité, ses chiffres et actualités avec leurs sources, sa culture, ses
-  concurrents, les questions probables avec des pistes tirées de ton profil, et des questions à poser.
+  concurrents, ce que l'entreprise peut t'apporter et ce que tu peux lui apporter (d'après ton profil seulement),
+  les questions probables avec des pistes tirées de ton profil, et des questions à poser.
 - **Suivi** : une candidature prête affiche **🔔 Envoyée ?**. Réponds « Oui » quand tu l'as envoyée : elle va dans
   **Candidatures envoyées**, le tableau où tu notes ensuite : pas de réponse, acceptée ou refusée.
 
