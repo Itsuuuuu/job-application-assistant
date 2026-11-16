@@ -220,6 +220,25 @@ def test_avis_de_claude_sur_une_offre_donnee(client, monkeypatch):
     assert trie["source_libelle"] == "offre donnée par toi"
 
 
+
+def test_ecartees_avec_note_seuil_et_explication(client, monkeypatch):
+    texte = "Entreprise : Acme Industrie\nPoste : Stage développeur\n" + "Missions variées au Havre. " * 8
+    r = _ok(client.post("/api/offre-avis", content_type="multipart/form-data",
+                        data={"fichier": (io.BytesIO(texte.encode()), "offre.txt")}))
+    from app.memoire import Memoire
+    with Memoire() as m:
+        m.modifier("offre", r["id"], statut="ecartee", score=8, raison="Hors cible", niveau_requis="junior")
+    e = [x for x in _ok(client.get("/api/ecartees")) if x["id"] == r["id"]][0]
+    assert (e["score"], e["seuil"], e["explication"]) == (8, 12, None)
+    demande = _ok(client.post(f"/api/ecartees/{r['id']}/explication"))  # copier-coller : la demande, masquée
+    assert demande["explication"] is None and "8/20" in demande["consigne"]
+    monkeypatch.setattr("app.automatique.mode_automatique", lambda: True)
+    monkeypatch.setattr("app.ia.lancer_claude", lambda *a, **k: (
+        '{"correspond": ["Stage"], "manque": ["Loin"], "relecture": "", "conclusion": "Non."}', {"entree": 1, "sortie": 1}))
+    assert _ok(client.post(f"/api/ecartees/{r['id']}/explication"))["explication"]["manque"] == ["Loin"]
+    assert [x for x in _ok(client.get("/api/ecartees")) if x["id"] == r["id"]][0]["explication"]["conclusion"] == "Non."
+
+
 def test_offre_manuelle_refuse_linkedin_et_formats_inconnus(client):
     assert "LinkedIn" in _ok(client.post("/api/offre-manuelle", json={"lien": "https://www.linkedin.com/jobs/1"}), 400)["erreur"]
     erreur = _ok(client.post("/api/offre-manuelle", content_type="multipart/form-data",

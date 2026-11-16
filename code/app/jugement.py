@@ -102,6 +102,65 @@ def estimer(memoire: Memoire | None = None, reglages: Reglages | None = None,
     return {"offres": len(offres), "tokens": tokens, "pct_session": usage.en_pourcentage(tokens)}
 
 
+# --- Pourquoi cette note ? (sur ton clic seulement) ---------------------------------------------------
+
+MODELE_EXPLICATION = "haiku"
+CONSIGNE_EXPLICATION = """Tu as noté cette offre {score}/20 pour ce profil, avec la raison : « {raison} » (niveau requis
+estimé : {niveau}). Explique cette note au candidat, en français, d'après le profil et le texte de l'offre seulement.
+Si en relisant l'offre un élément de la raison te paraît faux (par exemple le niveau requis d'un stage ou d'une
+alternance), dis-le franchement dans `relecture`. Réponds UNIQUEMENT par cet objet JSON, sans texte autour :
+{{"correspond": ["Ce qui colle avec le profil, une ligne chacun (2 à 4)"],
+ "manque": ["Ce qui ne colle pas ou manque, une ligne chacun (2 à 4)"],
+ "relecture": "Vide si la note te paraît juste ; sinon ce qui était faux et la note que tu donnerais",
+ "conclusion": "2 phrases : faut-il quand même postuler, et à quelle condition"}}"""
+
+
+class Explication(BaseModel):
+    correspond: list[str] = []
+    manque: list[str] = []
+    relecture: str = ""
+    conclusion: str = ""
+
+
+def consigne_explication(ligne, chemin_resume: Path | None = None) -> str:
+    """Le profil court, ce que tu vises et l'offre (description jusqu'à 3 000 caractères) : ≈ 1 500 tokens."""
+    chemin = Path(chemin_resume or CHEMIN_RESUME)
+    resume = lire_texte(chemin).strip() if chemin.exists() else ""
+    vise = _ce_que_je_vise()
+    distance = f"{ligne['distance_km']} km" if ligne["distance_km"] is not None else "distance inconnue"
+    return (CONSIGNE_EXPLICATION.format(score=ligne["score"], raison=ligne["raison"] or "", niveau=ligne["niveau_requis"] or "?")
+            + f"\n\n## Profil\n{resume}" + (f"\n\n## Ce que je vise\n{vise}" if vise else "")
+            + f"\n\n## Offre\n{ligne['titre']} | {ligne['entreprise']} | {ligne['ville'] or '?'} | {distance} | "
+              f"{ligne['contrat']}\n{(ligne['description'] or '')[:3000]}")
+
+
+def lire_explication(texte: str) -> Explication:
+    debut, fin = texte.find("{"), texte.rfind("}")
+    if debut < 0 or fin < debut:
+        raise ValueError("L'IA n'a pas renvoyé d'explication : réessaie.")
+    try:
+        return Explication.model_validate(json.loads(texte[debut:fin + 1]))
+    except (json.JSONDecodeError, ValidationError) as e:
+        raise ValueError(f"Explication illisible : {str(e).splitlines()[0][:150]}") from e
+
+
+def expliquer(id_: str, memoire: Memoire | None = None, lancer=None, chemin_resume: Path | None = None) -> dict:
+    """Mode automatique : l'explication détaillée d'une note, demandée une seule fois puis gardée dans la base."""
+    from app.ia import lancer_claude
+
+    memoire = memoire or Memoire()
+    ligne = memoire.ligne("offre", id_)
+    if ligne is None or ligne["score"] is None:
+        raise KeyError("Offre jugée introuvable.")
+    if ligne["explication"]:
+        return json.loads(ligne["explication"])  # jamais deux fois
+    reponse, consommation = (lancer or lancer_claude)(consigne_explication(ligne, chemin_resume), modele=MODELE_EXPLICATION)
+    explication = lire_explication(reponse).model_dump()
+    memoire.modifier("offre", id_, explication=json.dumps(explication, ensure_ascii=False))
+    memoire.noter("tokens_jugement", consommation["entree"] + consommation["sortie"])
+    return explication
+
+
 @dataclass
 class BilanJugement:
     retenues: list[str] = field(default_factory=list)

@@ -5,6 +5,7 @@ en appels aux fonctions déjà testées de app/. Il n'écoute que ton Mac (127.0
 """
 
 import io
+import json
 import re
 import tempfile
 from pathlib import Path
@@ -169,9 +170,27 @@ def villes():
 def ecartees():
     with Memoire() as m:
         lignes = m.connexion.execute(
-            "SELECT id, titre, entreprise, raison FROM offres WHERE statut IN ('ecartee', 'fermee') ORDER BY juge_le DESC"
+            "SELECT id, titre, entreprise, raison, score, niveau_requis, contrat, ville, distance_km, statut, explication"
+            " FROM offres WHERE statut IN ('ecartee', 'fermee') ORDER BY juge_le DESC"
         ).fetchall()
-    return jsonify([dict(l) for l in lignes])
+    seuil = charger_reglages().seuil
+    return jsonify([dict(l) | {"seuil": seuil, "explication": json.loads(l["explication"]) if l["explication"] else None}
+                    for l in lignes])
+
+
+@app.post("/api/ecartees/<path:id_>/explication")
+def ecartee_explication(id_):
+    """Pourquoi cette note ? Mode automatique : Claude (modèle léger) explique, une seule fois. Copier-coller : la
+    demande à donner à Claude, masquée."""
+    from app.masque import masquer
+
+    with Memoire() as m:
+        ligne = m.ligne("offre", id_)
+        if ligne is None or ligne["score"] is None:
+            raise KeyError("Offre jugée introuvable.")
+        if ligne["explication"] or automatique.mode_automatique():
+            return jsonify(explication=_jugement.expliquer(id_, m), consigne=None)
+        return jsonify(explication=None, consigne=masquer(_jugement.consigne_explication(ligne))[0])
 
 
 @app.post("/api/ecartees/<path:id_>/reprendre")

@@ -90,3 +90,37 @@ def test_offre_donnee_jugee_puis_triee(tmp_path, profil, monkeypatch):
         decider(inconnue["id"], "garder", memoire=m, racine=tmp_path / "cv", profil=profil)
         dossier = next((tmp_path / "cv").rglob("infos.yaml"))
         assert yaml.safe_load(lire_texte(dossier))["a_identifier"]  # l'IA trouvera l'entreprise en rédigeant
+
+
+# --- « Pourquoi cette note ? » : explication d'une offre écartée, sur clic, une seule fois -------------------------
+
+def test_explication_d_une_offre_ecartee(tmp_path, monkeypatch):
+    from app import jugement
+    from app.memoire import Memoire
+    from app.tri import offre_donnee
+
+    resume = tmp_path / "resume_court.md"
+    resume.write_text("- Profil de test, junior, réseaux.", encoding="utf-8")
+    monkeypatch.setattr("app.jugement._ce_que_je_vise", lambda: "Domaines : Réseaux.")
+    appels = []
+
+    def faux(message, modele):
+        appels.append((message, modele))
+        return ('Voici : {"correspond": ["Stage en informatique"], "manque": [".NET demandé"], '
+                '"relecture": "Un stage est junior : je donnerais 11/20", "conclusion": "Postule si tu vises le dev."}',
+                {"entree": 1, "sortie": 1})
+
+    with Memoire(tmp_path / "offres.db") as m:
+        r = offre_donnee("offre", OFFRE_DONNEE, memoire=m)
+        m.modifier("offre", r["id"], statut="ecartee", score=8, raison="Titre Ingénieur (confirmé)", niveau_requis="confirmé")
+        e = jugement.expliquer(r["id"], m, lancer=faux, chemin_resume=resume)
+        assert e["manque"] == [".NET demandé"] and "11/20" in e["relecture"]
+        assert appels[0][1] == "haiku" and "8/20" in appels[0][0] and "Vous développez des API REST" in appels[0][0]
+        assert jugement.expliquer(r["id"], m, lancer=faux, chemin_resume=resume) == e and len(appels) == 1  # gardée
+
+
+def test_consigne_de_jugement_stage_junior():
+    from pathlib import Path
+
+    consigne = (Path(__file__).parent.parent / "code" / "app" / "consigne_jugement.md").read_text(encoding="utf-8")
+    assert "Un stage ou une alternance s'adresse à un étudiant" in consigne

@@ -929,6 +929,10 @@ input[type=range]{accent-color:var(--btn)}
 .app .offsheet h2{font-size:20px;letter-spacing:-.02em}
 .app .dropz{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:150px;padding:20px;border-radius:16px;background:rgba(58,148,250,.06);box-shadow:inset 0 0 0 1.5px rgba(58,148,250,.35);cursor:pointer;text-align:center;transition:background .15s,box-shadow .15s}
 .app .dropz{background-image:none;border:0}
+.app .catlist .crow.ouvert{flex:0 0 auto;max-height:none;align-items:flex-start}
+.app .ecnote{display:block;margin-top:4px;font-size:12.5px;color:var(--muted, #6e6e73)}
+.app .ecexpl{display:flex;flex-direction:column;gap:4px;margin-top:10px;padding:12px 14px;border-radius:12px;background:rgba(127,127,140,.10);font-size:13.5px;line-height:1.45}
+.app .ecexpl ul{margin:0 0 6px;padding-left:18px}.app .ecexpl p{margin:2px 0}.app .ecrel{color:var(--orange, #c26a00)}
 .app .cdrop-zone{position:relative}
 .app .cdrop{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(58,148,250,.10);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);pointer-events:none}
 .app .cdrop-in{display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;max-width:420px;padding:28px 32px;border-radius:20px;background:var(--card, #fff);box-shadow:inset 0 0 0 2px var(--btn),0 12px 40px rgba(0,0,0,.12)}
@@ -1558,9 +1562,21 @@ input[type=range]{accent-color:var(--btn)}
           </div></sc-if>
           <sc-if value="{{isEcCat}}" hint-placeholder-val="{{ false }}"><div class="card catlist {{catD}}" style="padding:0 20px">
             <sc-for list="{{ecList}}" as="o" hint-placeholder-count="3">
-              <div class="crow">
-                <div class="ct"><span class="t1">{{o.titre}}</span><span class="t2">{{o.entreprise}}</span><span class="t3 why">{{o.raison}}</span></div>
-                <button class="btn" aria-label="Récupérer {{o.titre}}" onClick="{{o.reprendre}}">Récupérer</button>
+              <div class="crow {{o.rowCls}}">
+                <div class="ct"><span class="t1">{{o.titre}}</span><span class="t2">{{o.entreprise}}</span><span class="t3 why">{{o.raison}}</span>
+                  <sc-if value="{{o.hasNote}}" hint-placeholder-val="{{ true }}"><span class="ecnote">{{o.note}}</span></sc-if>
+                  <sc-if value="{{o.hasExpl}}" hint-placeholder-val="{{ false }}"><div class="ecexpl">
+                    <sc-if value="{{o.hasCorr}}" hint-placeholder-val="{{ true }}"><b>Ce qui colle avec ton profil</b><ul><sc-for list="{{o.corr}}" as="x" hint-placeholder-count="2"><li>{{x}}</li></sc-for></ul></sc-if>
+                    <sc-if value="{{o.hasManq}}" hint-placeholder-val="{{ true }}"><b>Ce qui ne colle pas</b><ul><sc-for list="{{o.manq}}" as="x" hint-placeholder-count="2"><li>{{x}}</li></sc-for></ul></sc-if>
+                    <sc-if value="{{o.relecture}}" hint-placeholder-val="{{ false }}"><p class="ecrel"><b>En relisant l'offre :</b> {{o.relecture}}</p></sc-if>
+                    <sc-if value="{{o.conclusion}}" hint-placeholder-val="{{ true }}"><p><b>Conclusion :</b> {{o.conclusion}}</p></sc-if>
+                  </div></sc-if>
+                  <sc-if value="{{o.consigne}}" hint-placeholder-val="{{ false }}"><div class="ecexpl"><span class="sub">Mode copier-coller : colle cette demande dans Claude Code, il t'expliquera la note.</span><div class="copybox" style="max-height:120px;overflow:auto">{{o.consigne}}</div><button class="btn" style="align-self:flex-start" onClick="{{o.copier}}">Copier la demande</button></div></sc-if>
+                </div>
+                <div class="stack" style="gap:8px;align-items:stretch">
+                  <button class="btn" aria-label="Récupérer {{o.titre}}" onClick="{{o.reprendre}}">Récupérer</button>
+                  <sc-if value="{{o.peutExpliquer}}" hint-placeholder-val="{{ true }}"><button class="linkbtn" onClick="{{o.expliquer}}" disabled="{{o.explBusy}}" title="Claude détaille la note (modèle léger, environ 2 000 tokens, une seule fois par offre)">{{o.explLabel}}</button></sc-if>
+                </div>
               </div>
             </sc-for>
             <sc-if value="{{ecEmpty}}" hint-placeholder-val="{{ false }}"><div class="docs-empty">Aucune offre écartée.</div></sc-if>
@@ -2375,7 +2391,7 @@ input[type=range]{accent-color:var(--btn)}
   <!-- Feuille : offre à la main -->
   <sc-if value="{{manual}}" hint-placeholder-val="{{ false }}">
   <div class="scrim">
-    <div class="sheet offsheet" role="dialog" aria-label="Ajouter une offre" style="max-height:92vh;overflow:auto">
+    <div class="sheet offsheet" role="dialog" aria-label="Ajouter une offre" style="width:min(660px,94vw);max-height:92vh;overflow:auto">
       <h2>Ajouter une offre</h2>
       <div class="sub" style="font-size:14px;margin-top:-6px">Donne-moi le fichier ou le lien. « Avoir l'avis de Claude » : il la note sur 20 avec une raison, puis elle passe par ton tri. « Créer la candidature » : le dossier est préparé tout de suite.</div>
       <label class="dropz {{m.dropCls}}" onDragOver="{{m.dragOver}}" onDragLeave="{{m.dragLeave}}" onDrop="{{m.drop}}">
@@ -2532,7 +2548,7 @@ class Component extends DCLogic {
     reg: { seuil: 12, max_jugees_par_jour: 50, max_dossiers_par_jour: 5 }, bilan: null,
     toast: '', busy: false, menuOpen: false, offerSel: null, suivi: [], suiviFiltre: 'tous', histFiltre: 'tous', suiviAdd: false, sv: { entreprise: '', poste: '', date: '', contrat: 'alternance' },
     dispoOpen: false, dMode: 'depuis', dYear: new Date().getFullYear() + 1, dStart: null, dEnd: null, dTarget: 'start',
-    cat: 'vrai', domOpen: false, domCustom: '', docs: [], docCat: 'cv', dragOver: false, cDrop: false,
+    cat: 'vrai', domOpen: false, domCustom: '', docs: [], docCat: 'cv', dragOver: false, cDrop: false, ecExpl: {},
     ia: { fournisseur: 'claude_code', modele: '', url_base: '', mode: 'api', cle_definie: false }, iaSaved: null, regSaved: null, iaKey: '', iaTest: '', redige: false, usage: null, usageBusy: false, config: null, accOpen: false, accPremiere: false, accGithub: '', accBusy: false, accMsgs: [], env: null, envApercu: null, envAsk: false, adr: null, adrConsigne: '', adrBilan: null, envProg: null, mbOpen: false, mbForm: null, sources: [], carrieres: [], srcEdit: {}, secu: null, secuCle: '', secuBusy: false, secuMsg: '', carr: { lien: '', nom: '', busy: false, msg: '', err: '' }, cfgCle: { open: false, val: '', msg: '', err: '', busy: false }, cfgDocs: false, pf: null, pfSaved: null, pfManques: [], pfDraft: false, pfBusy: false, pfConsigne: '', pfOpen: {}, modeles: [], envoiIgnore: {}
   };
 
@@ -3150,6 +3166,12 @@ class Component extends DCLogic {
     this.setState({ loading: false });
     if (res) { this.setState({ bilanR: res }); this.refreshTri(); }
   }
+  async expliquerEcartee(id) {
+    const maj = (v) => this.setState({ ecExpl: Object.assign({}, this.state.ecExpl, { [id]: v }) });
+    maj({ busy: true });
+    const r = await this.safe(() => API.expliquerEcartee(id));
+    maj(r ? { data: r.explication, consigne: r.consigne } : {});
+  }
   async loadEcartees() { const e = await this.safe(() => API.ecartees()); if (e) this.setState({ ecartees: e }); }
   async reprendre(id) {
     const r = await this.safe(() => API.reprendre(id));
@@ -3190,14 +3212,15 @@ class Component extends DCLogic {
   /* « Avoir l'avis de Claude » : l'offre est jugée comme celles de la recherche, puis va au tri (ou aux écartées). */
   async demanderAvis() {
     if (this.state.busy) return;
-    this.setState({ busy: true });
+    this.setState({ busy: true, m: Object.assign({}, this.state.m, { avis: { attente: true } }) });
     const r = await this.safe(() => API.offreAvis(this.state.m));
-    this.setState({ busy: false });
-    if (r) this.setState({ m: Object.assign({}, this.state.m, { avis: r }) });
+    this.setState({ busy: false, m: Object.assign({}, this.state.m, { avis: r || null }) });
   }
   avisView(a) {
     const vide = { hasAvis: false, avisTitre: '', avisRaison: '', avisConsigne: '', avisTri: false, avisGarder: false, allerTriLabel: '', fermerLabel: 'Annuler', demanderAvis: () => this.demanderAvis() };
     if (!a) return vide;
+    if (a.attente) return Object.assign(vide, { hasAvis: true, avisTitre: "Claude lit l'offre et la note sur 20…",
+      avisRaison: "En général 10 à 30 secondes (plus s'il y a d'autres offres à juger). Ne ferme pas cette fenêtre : la note s'affichera ici." });
     const note = a.score != null ? String(a.score).replace('.', ',') + '/20' : '';
     const qui = [a.titre, a.entreprise && a.entreprise !== 'À identifier' ? a.entreprise : ''].filter(Boolean).join(' · ');
     const etats = {
@@ -3592,7 +3615,19 @@ class Component extends DCLogic {
       catTitle: TIT[s.cat] + ' · ' + (s.cat === 'ecart' ? (s.ecartees || []).length : catOffres.length), catOffres, catEmpty: catOffres.length === 0, catEmptySimple: catOffres.length === 0 && s.cat !== 'alerte', alerteGuide: catOffres.length === 0 && s.cat === 'alerte',
       alerteBouton: (s.env || {}).lire_alertes ? 'Ma boîte mail (lecture des alertes activée)' : 'Activer la lecture de mes alertes',
       isEcCat: s.cat === 'ecart', notEcCat: s.cat !== 'ecart', ecEmpty: (s.ecartees || []).length === 0,
-      ecList: (s.ecartees || []).map((e) => ({ titre: e.titre, entreprise: e.entreprise, raison: e.raison, reprendre: () => this.reprendre(e.id) })),
+      ecList: (s.ecartees || []).map((e) => {
+        const x = (s.ecExpl || {})[e.id] || {};
+        const ex = e.explication || x.data || null;
+        const num = (v) => String(v).replace('.', ',');
+        const note = e.score != null ? 'Note ' + num(e.score) + '/20 · ton seuil : ' + num(e.seuil) + '/20' + (e.niveau_requis ? ' · niveau estimé : ' + e.niveau_requis : '') + (e.contrat ? ' · ' + e.contrat : '') : '';
+        return { titre: e.titre, entreprise: e.entreprise, raison: e.raison, reprendre: () => this.reprendre(e.id),
+          note, hasNote: !!note, hasExpl: !!ex, corr: (ex && ex.correspond) || [], manq: (ex && ex.manque) || [],
+          hasCorr: !!(ex && ex.correspond && ex.correspond.length), hasManq: !!(ex && ex.manque && ex.manque.length),
+          relecture: (ex && ex.relecture) || '', conclusion: (ex && ex.conclusion) || '', consigne: ex ? '' : (x.consigne || ''),
+          copier: () => this.copy(x.consigne, 'Demande copiée'),
+          rowCls: ex || x.consigne ? 'ouvert' : '', peutExpliquer: e.score != null && !ex && !x.consigne, explBusy: !!x.busy,
+          explLabel: x.busy ? 'Claude explique… (10 à 30 s)' : 'Pourquoi cette note ?', expliquer: () => this.expliquerEcartee(e.id) };
+      }),
       /* documents */
       docCats: CATS.map(([k, label]) => ({ label, cls: s.docCat === k ? 'on' : '', pick: () => this.setState({ docCat: k }) })),
       docRows, docsEmpty: docs.length === 0, docsCount: docs.length + (docs.length > 1 ? ' documents' : ' document'),

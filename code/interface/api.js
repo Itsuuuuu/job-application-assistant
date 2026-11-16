@@ -70,7 +70,7 @@
         adresse: '4 rue Jules Siegfried, 76600 Le Havre', distance_km: 1.9, taille: '20-49', site: 'https://exemple.fr/capdata', url: 'https://exemple.fr/capdata-fiche', statut: 'a_trier' },
     ],
     ecartees: [
-      { id: 'e1', titre: 'Développeur Java confirmé', entreprise: 'Banque Régionale', raison: "Niveau confirmé exigé, pas d'alternance proposée" },
+      { id: 'e1', titre: 'Développeur Java confirmé', entreprise: 'Banque Régionale', raison: "Niveau confirmé exigé, pas d'alternance proposée", score: 6, seuil: 12, niveau_requis: 'confirmé', contrat: 'cdi' },
       { id: 'e2', titre: 'Technicien de maintenance informatique', entreprise: 'Prestige Services', raison: 'Poste à Paris, hors du rayon choisi' },
       { id: 'e3', titre: 'Alternant·e community manager', entreprise: 'Studio Marée', raison: "Hors domaine : communication, pas d'informatique" },
       { id: 'e4', titre: 'Stage data analyst', entreprise: 'Orion Analytics', raison: 'Offre déjà pourvue (fermée)' },
@@ -187,6 +187,11 @@
         .sort((x, y) => (starts(y[0]) ? 1 : 0) - (starts(x[0]) ? 1 : 0)).slice(0, 8).map(([nom, dep]) => ({ nom, dep }));
     }
     if (path === '/api/ecartees') return clone(db.ecartees);
+    if ((m = path.match(/^\/api\/ecartees\/([^/]+)\/explication$/)) && method === 'POST') {
+      return { consigne: null, explication: { correspond: ['Informatique, en alternance, près de chez toi (démo)'],
+        manque: ['Niveau confirmé demandé : plusieurs années d\'expérience (démo)'], relecture: '',
+        conclusion: 'Peu de chances sans expérience. Postule seulement si l\'offre accepte un alternant (démo).' } };
+    }
     if ((m = path.match(/^\/api\/ecartees\/([^/]+)\/reprendre$/)) && method === 'POST') {
       const id = decodeURIComponent(m[1]);
       const e = db.ecartees.find((x) => x.id === id);
@@ -651,6 +656,7 @@
     ecartees: () => request('GET', '/api/ecartees'),
     villes: { suggere: (q) => request('GET', '/api/villes?q=' + encodeURIComponent(q)) },
     reprendre: (id) => request('POST', '/api/ecartees/' + enc(id) + '/reprendre'),
+    expliquerEcartee: (id) => request('POST', '/api/ecartees/' + enc(id) + '/explication'),
     offreAvis: (o) => envoyerOffre('/api/offre-avis', o),
     offreAvis: (o) => envoyerOffre('/api/offre-avis', o),
     offreManuelle: (o) => envoyerOffre('/api/offre-manuelle', o),

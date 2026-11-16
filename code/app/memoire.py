@@ -73,7 +73,8 @@ CREATE TABLE IF NOT EXISTS evenements (
 # Colonnes ajoutées après la première version : ajoutées aux bases existantes sans rien perdre.
 COLONNES_AJOUTEES = {
     "executions": {"entreprises_nouvelles": "INTEGER DEFAULT 0"},
-    "offres": {"niveau_requis": "TEXT", "juge_le": "TEXT", "dossier": "TEXT", "verifie_le": "TEXT", "cle_doublon": "TEXT"},
+    "offres": {"niveau_requis": "TEXT", "juge_le": "TEXT", "dossier": "TEXT", "verifie_le": "TEXT", "cle_doublon": "TEXT",
+               "explication": "TEXT"},
     "entreprises": {"dossier": "TEXT"},
 }
 TABLES = {"offre": "offres", "entreprise": "entreprises"}
