@@ -104,6 +104,8 @@ la rédaction dans `code/app/redaction.py`. Deux modes, choisis dans les Réglag
 - Offre ajoutée à la main (bouton « Ajouter une offre » ou glisser-déposer d'un fichier / lien sur « Mes candidatures ») :
   `lecture.identifier` lit l'entreprise et le poste écrits dans l'offre (lignes « Entreprise : … », JSON-LD
   « JobPosting » de la page, « … chez X » dans le titre ; 0 token), sinon « À identifier » et l'IA les trouve en rédigeant.
+  « Avoir l'avis de Claude » (`tri.offre_donnee`, route `/api/offre-avis`) : l'offre entre en « à juger » (source
+  `manuelle`, sans pré-filtre), passe par le jugement en lot habituel puis par le tri ; jamais jugée deux fois.
 - Suivi : toute candidature aux documents prêts affiche « 🔔 Envoyée ? » ; « Oui » l'ajoute au tableau
   (date, état, résultat : pas de réponse / acceptée / refusée).
 - Imports : archive LinkedIn et GitHub (voir « Imports » ci-dessous).

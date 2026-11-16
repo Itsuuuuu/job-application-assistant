@@ -1,6 +1,8 @@
 """Offre ajoutée à la main (bouton ou glisser-déposer) : l'entreprise et le poste sont lus par le code (0 token),
 seulement s'ils sont écrits dans l'offre. Rien n'est deviné : sinon « À identifier », l'IA les trouvera en rédigeant."""
 
+import json
+
 import yaml
 
 from app import lecture
@@ -56,3 +58,35 @@ def test_l_ia_ne_remplace_pas_un_nom_trouve_par_a_identifier(dossier_pret, profi
     infos = yaml.safe_load(lire_texte(chemin))
     assert (infos["entreprise"], infos["poste"]) == ("Entreprise Test", "Stage développeur full stack")
     assert "a_identifier" not in infos
+
+
+# --- « Avoir l'avis de Claude » : l'offre donnée passe par le jugement puis par le tri ------------------------------
+
+OFFRE_DONNEE = "Entreprise : Acme Industrie\nPoste : Alternance développeur Python\n" + "Vous développez des API REST. " * 10
+
+
+def test_offre_donnee_jugee_puis_triee(tmp_path, profil, monkeypatch):
+    from app import automatique
+    from app.memoire import Memoire
+    from app.reglages import Reglages
+    from app.tri import a_trier, decider, offre_donnee
+
+    resume = tmp_path / "resume_court.md"
+    resume.write_text("- Profil de test, junior.", encoding="utf-8")
+    monkeypatch.setattr("app.jugement.CHEMIN_RESUME", resume)
+    monkeypatch.setattr("app.jugement.DONNEES", tmp_path)
+    with Memoire(tmp_path / "offres.db") as m:
+        r = offre_donnee("offre", OFFRE_DONNEE, "https://acme.fr/offre", memoire=m)
+        assert (r["statut"], r["entreprise"], r["titre"], r["deja_vue"]) == ("a_juger", "Acme Industrie",
+                                                                              "Alternance développeur Python", False)
+        reponse = json.dumps([{"n": 1, "score": 15, "raison": "Python et API, en alternance", "niveau_requis": "junior"}])
+        automatique.juger_automatiquement(m, Reglages(), lancer=lambda *a, **k: (reponse, {"entree": 1, "sortie": 1}))
+        assert [o["id"] for o in a_trier(m)] == [r["id"]]
+        encore = offre_donnee("offre", OFFRE_DONNEE, memoire=m)  # jamais jugée deux fois
+        assert encore["deja_vue"] and (encore["statut"], encore["score"]) == ("retenue", 15)
+        inconnue = offre_donnee("offre 2", "Vous développez des API et des outils internes. " * 8, memoire=m)
+        assert inconnue["entreprise"] == A_IDENTIFIER
+        m.modifier("offre", inconnue["id"], statut="retenue")
+        decider(inconnue["id"], "garder", memoire=m, racine=tmp_path / "cv", profil=profil)
+        dossier = next((tmp_path / "cv").rglob("infos.yaml"))
+        assert yaml.safe_load(lire_texte(dossier))["a_identifier"]  # l'IA trouvera l'entreprise en rédigeant

@@ -50,6 +50,9 @@ LinkedIn, Indeed ou Welcome to the Jungle n'ont pas d'accès autorisé : ajoute 
 « Mes candidatures », bouton **Ajouter une offre**, ou glisse simplement le fichier de l'offre (PDF, Word, texte) ou son
 lien sur la page : l'assistant lit l'entreprise et le poste quand ils sont écrits dans l'offre (sans IA), crée le
 dossier, l'ouvre, puis le fait rédiger (mode automatique) ou te donne la demande à copier.
+Pas sûr qu'elle vaille le coup ? Dans la même fenêtre, **Avoir l'avis de Claude** la note sur 20 avec une raison
+(le même jugement que pour la recherche, modèle léger, peu de tokens) : au-dessus de ton seuil elle arrive dans le
+**Tri**, sinon dans les écartées avec sa raison. Une offre déjà vue n'est jamais jugée deux fois.
 
 ## Tes données sont protégées
 

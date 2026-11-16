@@ -196,6 +196,14 @@
       }
       return { ok: true };
     }
+    if (path === '/api/offre-avis') {
+      const titre = body.fichier && body.fichier.nom ? body.fichier.nom.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ') : 'Offre donnée';
+      const id = 'manuelle:demo' + Date.now();
+      const raison = 'Démo : alternance en informatique, compétences proches de ton profil';
+      db.offres.push({ id, titre, entreprise: 'À identifier', ville: '', distance_km: null, contrat: 'alternance', score: 14,
+        raison, resume: '', lien: body.lien || '', statut: 'retenue', source: 'manuelle' });
+      return { id, titre, entreprise: 'À identifier', statut: 'retenue', score: 14, raison, automatique: true, consigne: null, deja_vue: false };
+    }
     if (path === '/api/offre-manuelle') {
       let ent = 'Entreprise à identifier', poste = 'Offre à analyser';
       if (body.fichier && body.fichier.nom) {
@@ -618,6 +626,20 @@
     a.href = u; a.download = nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
   }
   const request = (method, path, body) => (cfg.demo ? demo(method, path, body) : real(method, path, body));
+
+  /* Une offre donnée à la main : un fichier (envoyé tel quel) ou un lien. */
+  async function envoyerOffre(chemin, o) {
+    const f = o.fichier || null;
+    if (cfg.demo) return request('POST', chemin, { lien: o.lien || '', fichier: f ? { nom: f.name, taille: f.size } : null });
+    if (!f) return request('POST', chemin, { lien: o.lien || '' });
+    const fd = new FormData();
+    fd.append('fichier', f);
+    if (o.lien) fd.append('lien', o.lien);
+    const res = await fetch(cfg.base + chemin, { method: 'POST', body: fd });
+    let data = null; try { data = await res.json(); } catch (e) { /* vide */ }
+    if (!res.ok) throw new Error((data && data.erreur) || 'Erreur ' + res.status);
+    return data;
+  }
   const enc = encodeURIComponent;
 
   window.API = {
@@ -629,18 +651,9 @@
     ecartees: () => request('GET', '/api/ecartees'),
     villes: { suggere: (q) => request('GET', '/api/villes?q=' + encodeURIComponent(q)) },
     reprendre: (id) => request('POST', '/api/ecartees/' + enc(id) + '/reprendre'),
-    offreManuelle: async (o) => {
-      const f = o.fichier || null;
-      if (cfg.demo) return request('POST', '/api/offre-manuelle', { lien: o.lien || '', fichier: f ? { nom: f.name, taille: f.size } : null });
-      if (!f) return request('POST', '/api/offre-manuelle', { lien: o.lien || '' });
-      const fd = new FormData();
-      fd.append('fichier', f);
-      if (o.lien) fd.append('lien', o.lien);
-      const res = await fetch(cfg.base + '/api/offre-manuelle', { method: 'POST', body: fd });
-      let data = null; try { data = await res.json(); } catch (e) { /* vide */ }
-      if (!res.ok) throw new Error((data && data.erreur) || 'Erreur ' + res.status);
-      return data;
-    },
+    offreAvis: (o) => envoyerOffre('/api/offre-avis', o),
+    offreAvis: (o) => envoyerOffre('/api/offre-avis', o),
+    offreManuelle: (o) => envoyerOffre('/api/offre-manuelle', o),
     jugement: {
       preparer: () => request('POST', '/api/jugement/preparer'),
       importer: () => request('POST', '/api/jugement/importer'),

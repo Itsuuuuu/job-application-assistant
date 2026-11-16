@@ -42,7 +42,7 @@ class Offre:
         Vide si l'entreprise est inconnue (on ne fusionne pas deux offres anonymes).
         """
         entreprise = nom_entreprise(self.entreprise)
-        if not entreprise or entreprise in ("entreprise non precisee", "entreprise a identifier"):
+        if not entreprise or entreprise in ("entreprise non precisee", "entreprise a identifier", "a identifier"):
             return ""
         return f"{entreprise}|{intitule(self.titre)}|{self.contrat}"
 

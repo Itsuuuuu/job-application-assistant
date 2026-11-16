@@ -184,19 +184,40 @@ def reprendre(id_):
     return jsonify(ok=True)
 
 
-@app.post("/api/offre-manuelle")
-def offre_manuelle():
+def _offre_envoyee() -> tuple[str, str, str]:
+    """(titre, texte, lien) de l'offre envoyée par l'interface : un fichier (lu dans un dossier temporaire) ou un lien."""
     lien = (request.form.get("lien") or corps().get("lien") or "").strip()
     fichier_envoye = request.files.get("fichier")
     if fichier_envoye and fichier_envoye.filename:
         with tempfile.TemporaryDirectory() as tmp:
             chemin = Path(tmp) / Path(fichier_envoye.filename).name
             fichier_envoye.save(chemin)
-            titre, texte = lire_fichier(chemin, fichier_envoye.filename)
-    elif lien:
-        titre, texte = lire_lien(lien)
-    else:
-        raise ValueError("Donne un lien ou un fichier.")
+            return *lire_fichier(chemin, fichier_envoye.filename), lien
+    if lien:
+        return *lire_lien(lien), lien
+    raise ValueError("Donne un lien ou un fichier.")
+
+
+@app.post("/api/offre-avis")
+def offre_avis():
+    """Ton avis, Claude ? L'offre donnée est jugée comme celles de la recherche, puis va au tri (ou aux écartées)."""
+    from app.tri import avis, offre_donnee
+
+    resultat = offre_donnee(*_offre_envoyee())
+    if resultat["statut"] != "a_juger":  # déjà jugée : jamais deux fois
+        return jsonify(resultat | {"automatique": automatique.mode_automatique(), "consigne": None})
+    if automatique.mode_automatique():
+        automatique.juger_automatiquement()
+        return jsonify(avis(resultat["id"]) | {"automatique": True, "consigne": None, "deja_vue": False})
+    _, nombre = preparer_jugement()
+    return jsonify(resultat | {"automatique": False,
+                               "consigne": _jugement.consigne_copier_coller() if nombre else
+                               "Plafond d'offres jugées aujourd'hui atteint : elle sera jugée demain."})
+
+
+@app.post("/api/offre-manuelle")
+def offre_manuelle():
+    titre, texte, lien = _offre_envoyee()
     dossier = preparer_offre_manuelle(titre, texte, lien)
     infos = yaml.safe_load(securite.lire_texte(fichier(dossier, "infos.yaml")))
     trouve = {"entreprise": infos["entreprise"], "poste": infos["poste"]}
@@ -241,7 +262,7 @@ def tri_offres():
     offres = a_trier()
     for o in offres:  # d'où vient l'offre ; Adzuna, Himalayas et Remotive exigent leur mention, avec un lien
         source = SOURCES.get(o["source"])
-        o["source_libelle"] = source.LIBELLE if source else o["source"]
+        o["source_libelle"] = source.LIBELLE if source else ("offre donnée par toi" if o["source"] == "manuelle" else o["source"])
         o["source_lien"] = getattr(source, "SITE", None)
         if o["source"] == alertes_mail.NOM:  # « via Indeed (alerte mail) »
             o["source_libelle"] = f"{alertes_mail.site_de(o['id'])} (alerte mail)"

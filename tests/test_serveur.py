@@ -205,6 +205,21 @@ def test_route_renvoie_l_entreprise_et_le_poste(client):
     assert donnees["automatique"] is False and "acme-industrie" in donnees["dossier"]
 
 
+
+def test_avis_de_claude_sur_une_offre_donnee(client, monkeypatch):
+    texte = "Entreprise : Acme Industrie\nPoste : Stage administrateur réseau\n" + "Missions variées au Havre. " * 8
+    envoi = lambda: {"fichier": (io.BytesIO(texte.encode()), "offre.txt")}  # noqa: E731
+    r = _ok(client.post("/api/offre-avis", content_type="multipart/form-data", data=envoi()))
+    assert r["statut"] == "a_juger" and not r["automatique"] and "Juge les nouvelles offres" in r["consigne"]
+    monkeypatch.setattr("app.automatique.mode_automatique", lambda: True)
+    monkeypatch.setattr("app.automatique.lancer_claude", lambda *a, **k: (
+        '[{"n": 1, "score": 16, "raison": "Réseau, junior", "niveau_requis": "junior"}]', {"entree": 1, "sortie": 1}))
+    r = _ok(client.post("/api/offre-avis", content_type="multipart/form-data", data=envoi()))
+    assert (r["statut"], r["score"], r["raison"]) == ("retenue", 16, "Réseau, junior")
+    trie = [o for o in _ok(client.get("/api/tri/offres")) if o["id"] == r["id"]][0]
+    assert trie["source_libelle"] == "offre donnée par toi"
+
+
 def test_offre_manuelle_refuse_linkedin_et_formats_inconnus(client):
     assert "LinkedIn" in _ok(client.post("/api/offre-manuelle", json={"lien": "https://www.linkedin.com/jobs/1"}), 400)["erreur"]
     erreur = _ok(client.post("/api/offre-manuelle", content_type="multipart/form-data",

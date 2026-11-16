@@ -3,6 +3,7 @@
 « Garder » crée tout de suite le dossier de candidature (0 token), dans la limite du plafond par jour.
 """
 
+import hashlib
 import shutil
 from datetime import datetime
 from pathlib import Path
@@ -12,6 +13,7 @@ import yaml
 from app import dossier as _dossier
 from app.dossier import OFFRES, SPONTANEES, TRAVAIL, fichier, preparer_candidature_spontanee, preparer_dossier
 from app.memoire import Memoire
+from app.offres import Offre, nettoyer
 from app.reglages import Reglages, charger_reglages
 from app.securite import ecrire_texte, lire_texte
 
@@ -86,6 +88,34 @@ def rejeter_toutes_entreprises(memoire: Memoire | None = None) -> int:
     return len(lignes)
 
 
+def offre_donnee(titre: str, texte: str, lien: str = "", memoire: Memoire | None = None) -> dict:
+    """Une offre que tu donnes (fichier ou lien) entre dans le circuit normal : « à juger » par Claude (le même
+    jugement en lot que pour la recherche, modèle léger), puis le tri. Pas de pré-filtre : c'est toi qui l'as choisie.
+    Jamais jugée deux fois : une offre déjà vue renvoie son état actuel."""
+    from app.dossier import A_IDENTIFIER, deviner_contrat
+    from app.lecture import identifier
+
+    memoire = memoire or Memoire()
+    entreprise, poste = identifier(titre, texte)
+    poste = (poste or titre or "Offre").strip()[:120]
+    offre = Offre(id="manuelle:" + hashlib.sha256(nettoyer(texte).encode()).hexdigest()[:16], source="manuelle",
+                  titre=poste, entreprise=entreprise or A_IDENTIFIER, ville="", contrat=deviner_contrat(texte, poste),
+                  url=lien.strip(), description=nettoyer(texte))
+    deja = memoire.deja_vue(offre)
+    if not deja:
+        memoire.enregistrer(offre, "a_juger")
+    ligne = memoire.connexion.execute("SELECT * FROM offres WHERE id = ? OR empreinte = ? LIMIT 1",
+                                      (offre.id, offre.empreinte)).fetchone()
+    return avis(ligne["id"], memoire) | {"deja_vue": deja}
+
+
+def avis(id_: str, memoire: Memoire | None = None) -> dict:
+    """L'état d'une offre pour l'interface : à juger, retenue (dans le tri), écartée (avec la raison)…"""
+    o = (memoire or Memoire()).ligne("offre", id_)
+    return {"id": o["id"], "titre": o["titre"], "entreprise": o["entreprise"], "statut": o["statut"],
+            "score": o["score"], "raison": o["raison"] or ""}
+
+
 def creer_dossiers_gardes(memoire: Memoire | None = None, reglages: Reglages | None = None,
                           racine: Path | None = None, **options) -> list[str]:
     """Crée les dossiers des offres et entreprises gardées qui n'en ont pas encore, dans la limite du jour."""
@@ -113,8 +143,10 @@ def creer_dossiers_gardes(memoire: Memoire | None = None, reglages: Reglages | N
                                                          memoire=memoire, **options)
             infos = yaml.safe_load(lire_texte(fichier(dossier, "infos.yaml")))
             contrat = ligne["contrat"] if categorie == "offre" else "alternance"
-            ecrire_texte(fichier(dossier, "infos.yaml"), yaml.safe_dump(infos | {"contrat": contrat, "id_source": ligne["id"]},
-                                                               allow_unicode=True, sort_keys=False))
+            infos |= {"contrat": contrat, "id_source": ligne["id"]}
+            if categorie == "offre" and ligne["entreprise"] == _dossier.A_IDENTIFIER:
+                infos["a_identifier"] = True  # offre donnée à la main : l'IA trouve l'entreprise en rédigeant
+            ecrire_texte(fichier(dossier, "infos.yaml"), yaml.safe_dump(infos, allow_unicode=True, sort_keys=False))
             memoire.modifier(categorie, ligne["id"], dossier=str(dossier))
             memoire.noter("dossiers_crees", 1)
             messages.append(f"Dossier créé : {dossier.name}")
