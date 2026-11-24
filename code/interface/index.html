@@ -929,6 +929,7 @@ input[type=range]{accent-color:var(--btn)}
 .app .offsheet h2{font-size:20px;letter-spacing:-.02em}
 .app .dropz{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:150px;padding:20px;border-radius:16px;background:rgba(58,148,250,.06);box-shadow:inset 0 0 0 1.5px rgba(58,148,250,.35);cursor:pointer;text-align:center;transition:background .15s,box-shadow .15s}
 .app .dropz{background-image:none;border:0}
+.app .mdurl{word-break:break-all;color:var(--link, #0a66d8)}
 .app .catlist .crow.ouvert{flex:0 0 auto;max-height:none;align-items:flex-start}
 .app .ecnote{display:block;margin-top:4px;font-size:12.5px;color:var(--muted, #6e6e73)}
 .app .ecexpl{display:flex;flex-direction:column;gap:4px;margin-top:10px;padding:12px 14px;border-radius:12px;background:rgba(127,127,140,.10);font-size:13.5px;line-height:1.45}
@@ -1915,7 +1916,7 @@ input[type=range]{accent-color:var(--btn)}
                   <div class="md">
                     <sc-for list="{{ficheBlocs}}" as="b" hint-placeholder-count="4">
                       <sc-if value="{{b.isH}}" hint-placeholder-val="{{ false }}"><h3>{{b.text}}</h3></sc-if>
-                      <sc-if value="{{b.isLi}}" hint-placeholder-val="{{ true }}"><ul><li><b>{{b.label}}</b>{{b.text}}</li></ul></sc-if>
+                      <sc-if value="{{b.isLi}}" hint-placeholder-val="{{ true }}"><ul><li><b>{{b.label}}</b><sc-if value="{{b.noUrl}}" hint-placeholder-val="{{ true }}">{{b.text}}</sc-if><sc-if value="{{b.url}}" hint-placeholder-val="{{ false }}"><a class="mdurl" href="{{b.url}}" target="_blank" rel="noopener" title="Ouvrir l'offre dans un nouvel onglet">{{b.text}}</a></sc-if></li></ul></sc-if>
                       <sc-if value="{{b.isP}}" hint-placeholder-val="{{ false }}"><p>{{b.text}}</p></sc-if>
                     </sc-for>
                   </div>
@@ -3824,7 +3825,9 @@ class Component extends DCLogic {
         if (line.startsWith('#')) ficheBlocs.push({ isH: true, isLi: false, isP: false, text: line.replace(/^#+\s*/, ''), label: '' });
         else if (line.startsWith('- ') || line.startsWith('* ')) {
           const t = line.slice(2); const mm = t.match(/^\*\*(.+?)\*\*\s*:?\s*(.*)$/);
-          ficheBlocs.push({ isH: false, isLi: true, isP: false, label: mm ? mm[1] + ' : ' : '', text: mm ? mm[2] : t });
+          const texte = mm ? mm[2] : t;
+          const url = /^https?:\/\/\S+$/i.test(texte) ? texte : '';  // seulement http(s) : jamais « javascript: »
+          ficheBlocs.push({ isH: false, isLi: true, isP: false, label: mm ? mm[1] + ' : ' : '', text: texte, url, noUrl: !url });
         } else ficheBlocs.push({ isH: false, isLi: false, isP: true, text: line.replace(/\*\*/g, ''), label: '' });
       });
     }
