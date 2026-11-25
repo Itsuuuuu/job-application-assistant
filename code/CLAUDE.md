@@ -102,7 +102,9 @@ la rédaction dans `code/app/redaction.py`. Deux modes, choisis dans les Réglag
   mot dans le profil), projets et titre court (`titre_cv`, mots de l'offre seulement).
 - **Aucun tiret long (— –) dans un document envoyé** (CV, CV ATS, lettre, mail, objet) : il trahit une IA. Le code les
   remplace (`cv.sans_tiret_long`) et les signale ; dans les PDF, « - » est dessiné par Questrial, car celui de Glacial
-  est aussi large qu'un tiret long.
+  est aussi large qu'un tiret long. CV (les trois modèles et le CV de
+  secours) et lettre en PDF : apostrophe courbe (’), comme le CV modèle. CV ATS et mail : apostrophe du clavier. Une seule
+  fonction pour tous les documents, présents et à venir : `cv.typographie`.
 - Couleurs du CV et de la lettre (`code/app/charte.py`, 0 token) : tes couleurs > **logo officiel** (Wikidata + Commons,
   sans clé : même SIREN, ou même nom exact) > couleur que l'IA connaît avec certitude > site officiel (parfois bruité)
   > celles du modèle. Vraie couleur de marque, assombrie seulement si le blanc serait illisible (contrastes WCAG).

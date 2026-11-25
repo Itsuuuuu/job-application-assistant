@@ -6,7 +6,7 @@ Un identifiant inconnu est refusé : un CV ne peut rien contenir d'inventé.
 """
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields, is_dataclass, replace
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -63,6 +63,21 @@ def sans_tiret_long(texte: str, incise: str = " - ") -> str:
     """Aucun tiret long (— –) dans un document envoyé : ils trahissent une IA. Entre deux espaces, il devient `incise`
     (virgule dans une phrase, tiret court ailleurs) ; collé (2022–2024), un tiret court."""
     return re.sub(r"[–—]", "-", re.sub(r"[ \u00a0\u202f]+[–—][ \u00a0\u202f]+", incise, texte))
+
+
+def typographie(valeur, apostrophe: bool = True):
+    """Règle de tous les documents : aucun tiret long et, sauf CV ATS, l'apostrophe courbe du CV modèle (la droite « ' »
+    penche à l'envers et touche les lettres dans l'italique de Glacial). Textes, listes, dictionnaires, CV entier."""
+    if isinstance(valeur, str):
+        valeur = sans_tiret_long(valeur)
+        return re.sub(r"(?<=\w)'(?=\w)", "’", valeur) if apostrophe else valeur
+    if isinstance(valeur, (list, tuple)):
+        return type(valeur)(typographie(v, apostrophe) for v in valeur)
+    if isinstance(valeur, dict):
+        return {k: typographie(v, apostrophe) for k, v in valeur.items()}
+    if is_dataclass(valeur):
+        return replace(valeur, **{f.name: typographie(getattr(valeur, f.name), apostrophe) for f in fields(valeur)})
+    return valeur
 
 
 class Mail(BaseModel):
@@ -245,6 +260,7 @@ def _sections(cv: CV, titres, st) -> list:
 
 def rendre_cv_humain(cv: CV, chemin: Path) -> None:
     """Deux colonnes : compétences à gauche, parcours à droite."""
+    cv = typographie(cv)
     st = _styles(ACCENT)
     haut_entete = 30 * mm
     largeur_gauche = 58 * mm
@@ -282,6 +298,7 @@ def rendre_cv_humain(cv: CV, chemin: Path) -> None:
 
 def rendre_lettre(texte: str, profil: Profil, chemin: Path) -> None:
     """La lettre en PDF pour la joindre au mail. Refaite à chaque génération depuis lettre.md."""
+    texte = typographie(sans_tiret_long(texte, ", "))
     st = _styles(ACCENT)
     corps = ParagraphStyle("corps", parent=st["ligne"], fontSize=10.5, leading=14.5, spaceAfter=7)
     ident = profil.identite
@@ -302,6 +319,7 @@ def rendre_lettre(texte: str, profil: Profil, chemin: Path) -> None:
 
 def rendre_cv_ats(cv: CV, chemin: Path) -> None:
     """Version pour les logiciels de tri : une colonne, noir, sans image ni tableau, intitulés standards."""
+    cv = typographie(cv, apostrophe=False)  # apostrophe du clavier : lue à coup sûr par ces logiciels
     st = _styles(colors.black)
     doc = SimpleDocTemplate(
         str(chemin), pagesize=A4, leftMargin=MARGE, rightMargin=MARGE, topMargin=MARGE, bottomMargin=MARGE,

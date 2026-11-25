@@ -47,7 +47,7 @@ def test_textes_viennent_du_profil(profil, contenu):
 def test_paragraphe_et_titre(profil, contenu):
     d = donnees_cv(profil, contenu, INFOS, angle="reseaux_cyber")
     assert d["titre"] == "Recherche alternance - Admin réseau"
-    assert d["profil"].endswith("Activement à la recherche d'une alternance chez Entreprise Test, disponible dès janvier 2027.")
+    assert d["profil"].endswith("Activement à la recherche d’une alternance chez Entreprise Test, disponible dès janvier 2027.")
     assert "forte appétence pour la cybersécurité" in d["profil"]
     stage = donnees_cv(profil, contenu, INFOS | {"contrat": "stage"})
     assert stage["titre"] == "Recherche stage - Admin réseau (dès janvier 2027)" and stage["rythme"] == ""
@@ -181,3 +181,29 @@ def test_changer_le_texte_du_profil(dossier_pret, profil, monkeypatch):
     assert d.changer_profil(dossier_pret, "") == auto
     with pytest.raises(ValueError, match="trop long"):
         d.changer_profil(dossier_pret, "x" * 601)
+
+
+def test_apostrophe_courbe_comme_le_modele(profil, contenu):
+    from app.cv_modele import donnees_lettre
+
+    p = profil.model_copy(deep=True)
+    p.softskills = ["Travail d'équipe"]
+    cv, lettre = donnees_cv(p, contenu, INFOS), donnees_lettre("J'ai l'envie.\n\nCamille Test", p, INFOS, "Offre d'alternance", {})
+    assert cv["softskills"] == ["Travail d’équipe"] and "d’une alternance" in cv["profil"]
+    assert lettre["paragraphes"][0] == "J’ai l’envie." and lettre["objet"] == "Offre d’alternance"
+    assert all(c.get("lien", "").count("’") == 0 for c in cv["contact"])
+
+
+def test_regle_typographique_de_tous_les_cv(tmp_path, profil, contenu):
+    """Modèle, secours sans navigateur, CV ATS et lettre : tous les prochains documents suivent la même règle."""
+    from app.cv import construire_cv, rendre_cv_ats, rendre_cv_humain, rendre_lettre
+
+    p = profil.model_copy(deep=True)
+    p.projets[0].faits = ["Outil d'équipe – un fait", *p.projets[0].faits]
+    cv = construire_cv(p, contenu, "Admin réseau")
+    texte = lambda f: "".join(x.extract_text() for x in PdfReader(tmp_path / f).pages)  # noqa: E731
+    rendre_cv_humain(cv, tmp_path / "h.pdf"); rendre_cv_ats(cv, tmp_path / "a.pdf")
+    rendre_lettre("Je code — j'apprends.\n\nCamille Test", p, tmp_path / "l.pdf")
+    assert "d’équipe" in texte("h.pdf") and "d'équipe" in texte("a.pdf") and "j’apprends" in texte("l.pdf")
+    assert not any(c in texte(f) for f in ("h.pdf", "a.pdf", "l.pdf") for c in "–—")
+    assert "d’équipe" in donnees_cv(p, contenu, INFOS)["projets"][0]["sous_titre"]  # données des trois modèles

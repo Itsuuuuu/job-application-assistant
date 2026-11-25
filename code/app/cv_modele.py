@@ -19,7 +19,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from pypdf import PdfReader
 
 from app.charte import COULEURS_MODELE, contraste, luminance, palette  # noqa: F401 (réexportés)
-from app.cv import LIBELLES_COMPETENCES, MA_PART, Contenu, sans_tiret_long
+from app.cv import LIBELLES_COMPETENCES, MA_PART, Contenu, sans_tiret_long, typographie
 from app.profil import Profil
 
 # Les modèles de CV et de lettre (HTML + polices) : dossier à la racine du projet, modifiable (voir son LISEZ-MOI.md).
@@ -157,7 +157,7 @@ def donnees_cv(profil: Profil, contenu: Contenu, infos: dict, angle: str = "",
         liste_projets.append({"nom": p.nom, "sous_titre": p.faits[0] if p.faits else "", "puces": puces[:max_puces]})
 
     contrat = infos.get("contrat", "alternance")
-    return _sans_tirets({
+    return typographie({
         "prenom": prenom, "nom": nom, "titre": titre_vise(infos, contenu.titre_cv),
         "rythme": profil.recherche.rythme_alternance if contrat == "alternance" or infos.get("type") == "candidature_spontanee" else "",
         "contact": contact,
@@ -171,15 +171,6 @@ def donnees_cv(profil: Profil, contenu: Contenu, infos: dict, angle: str = "",
         "projets": liste_projets,
         "couleurs": couleurs or palette(contenu.couleur_marque),
     })
-
-
-def _sans_tirets(valeur):
-    """Tous les textes affichés, sans tiret long."""
-    if isinstance(valeur, str):
-        return sans_tiret_long(valeur)
-    if isinstance(valeur, list):
-        return [_sans_tirets(v) for v in valeur]
-    return {k: _sans_tirets(v) for k, v in valeur.items()} if isinstance(valeur, dict) else valeur
 
 
 # --- Rendu PDF ------------------------------------------------------------------------------
@@ -299,10 +290,10 @@ def donnees_lettre(texte: str, profil: Profil, infos: dict, objet: str, couleurs
         formule, _, _ = paragraphes[-1].rpartition("\n")  # « Cordialement,\nPrénom Nom » : la signature à part
         paragraphes[-1:] = [formule.strip(), ident.nom]
     entreprise = infos.get("entreprise") or ""
-    return {"prenom": prenom, "nom": nom, "coordonnees": [x for x in (ident.ville, ident.telephone, ident.email) if x],
+    return typographie({"prenom": prenom, "nom": nom, "coordonnees": [x for x in (ident.ville, ident.telephone, ident.email) if x],
             "entreprise": entreprise if entreprise != "À identifier" else "",
             "lieu_date": f"{ident.ville}, le {jour.day} {MOIS[jour.month - 1]} {jour.year}",
-            "objet": objet, "paragraphes": paragraphes, "signature": ident.nom, "couleurs": couleurs}
+            "objet": objet, "paragraphes": paragraphes, "signature": ident.nom, "couleurs": couleurs})
 
 
 def rendre_lettre_modele(texte: str, profil: Profil, infos: dict, objet: str, couleurs: dict, chemin: Path) -> None:
