@@ -7,8 +7,8 @@
 /* Modèle NEUTRE de lettre de motivation : une page A4, mêmes couleurs que le CV de la même candidature.
    Le texte de la lettre (lettre.md) est repris tel quel : seuls l'en-tête, le destinataire, la date et l'objet
    sont ajoutés ici (voir LISEZ-MOI.md de ce dossier). */
-@font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Regular.otf"); font-weight: 400; unicode-range: U+0-2C, U+2E-10FFFF; }
-@font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Bold.otf"); font-weight: 700; unicode-range: U+0-2C, U+2E-10FFFF; }
+@font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Regular.otf"); font-weight: 400; unicode-range: U+0-26, U+28-2C, U+2E-10FFFF; }
+@font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Bold.otf"); font-weight: 700; unicode-range: U+0-26, U+28-2C, U+2E-10FFFF; }
 @font-face { font-family: "Questrial"; src: url("{{ polices }}/Questrial-Regular.ttf"); }
 
 :root {
@@ -21,7 +21,7 @@
 @page { size: A4; margin: 0; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #fff; }
-body { font-family: "Glacial", "Questrial"; color: var(--texte); /* « - » : Questrial, plus court */ }
+body { font-family: "Glacial", "Questrial"; color: var(--texte); /* « - » et « ' » : Questrial (trop large et penchée à l'envers dans Glacial) */ }
 
 .page { width: 1032px; min-height: 1459px; zoom: 0.76909; border-top: 14px solid var(--bandeau); padding: 64px 96px 70px; }
 
@@ -54,7 +54,7 @@ body { font-family: "Glacial", "Questrial"; color: var(--texte); /* « - » : Qu
 
   <div class="destinataire">
     <b>{{ entreprise }}</b><br>
-    À l’attention du service recrutement
+    À l'attention du service recrutement
   </div>
   <div class="date">{{ lieu_date }}</div>
 

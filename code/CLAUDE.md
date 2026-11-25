@@ -100,11 +100,10 @@ la rédaction dans `code/app/redaction.py`. Deux modes, choisis dans les Réglag
   texte du profil. **Ce texte est fixe** (`cv_modele.paragraphe_profil`) : l'IA n'y ajoute rien (il devenait trop long) ;
   modifiable dans l'onglet CV. La colonne de gauche est fixe. L'IA choisit compétences (`competences_choisies`, mot pour
   mot dans le profil), projets et titre court (`titre_cv`, mots de l'offre seulement).
-- **Aucun tiret long (— –) dans un document envoyé** (CV, CV ATS, lettre, mail, objet) : il trahit une IA. Le code les
-  remplace (`cv.sans_tiret_long`) et les signale ; dans les PDF, « - » est dessiné par Questrial, car celui de Glacial
-  est aussi large qu'un tiret long. CV (les trois modèles et le CV de
-  secours) et lettre en PDF : apostrophe courbe (’), comme le CV modèle. CV ATS et mail : apostrophe du clavier. Une seule
-  fonction pour tous les documents, présents et à venir : `cv.typographie`.
+- **Signes du clavier dans tout document envoyé** (CV, CV ATS, lettre, mail, objet ; demande de l'utilisateur) : tiret court
+  « - », jamais de tiret long (— –, il trahit une IA), et apostrophe simple « ' » (l'été, d'outre, m'en), jamais la courbe (’).
+  Une seule fonction, `cv.typographie` ; dans les PDF, ces deux signes sont dessinés par Questrial (dans Glacial, « - » est
+  presque aussi large qu'un tiret long et « ' » penche à l'envers en italique).
 - Couleurs du CV et de la lettre (`code/app/charte.py`, 0 token) : tes couleurs > **logo officiel** (Wikidata + Commons,
   sans clé : même SIREN, ou même nom exact) > couleur que l'IA connaît avec certitude > site officiel (parfois bruité)
   > celles du modèle. Vraie couleur de marque, assombrie seulement si le blanc serait illisible (contrastes WCAG).

@@ -60,23 +60,23 @@ class Fiche(BaseModel):
 
 
 def sans_tiret_long(texte: str, incise: str = " - ") -> str:
-    """Aucun tiret long (— –) dans un document envoyé : ils trahissent une IA. Entre deux espaces, il devient `incise`
-    (virgule dans une phrase, tiret court ailleurs) ; collé (2022–2024), un tiret court."""
+    """Signes du clavier dans tout document envoyé : aucun tiret long (— –), qui trahit une IA, et l'apostrophe simple (').
+    Entre deux espaces, un tiret long devient `incise` (virgule dans une phrase, tiret court ailleurs) ; collé
+    (2022–2024), un tiret court."""
+    texte = re.sub(r"[‘’ʼ]", "'", texte)
     return re.sub(r"[–—]", "-", re.sub(r"[ \u00a0\u202f]+[–—][ \u00a0\u202f]+", incise, texte))
 
 
-def typographie(valeur, apostrophe: bool = True):
-    """Règle de tous les documents : aucun tiret long et, sauf CV ATS, l'apostrophe courbe du CV modèle (la droite « ' »
-    penche à l'envers et touche les lettres dans l'italique de Glacial). Textes, listes, dictionnaires, CV entier."""
+def typographie(valeur):
+    """La règle de `sans_tiret_long` appliquée à un texte, une liste, un dictionnaire ou un CV entier."""
     if isinstance(valeur, str):
-        valeur = sans_tiret_long(valeur)
-        return re.sub(r"(?<=\w)'(?=\w)", "’", valeur) if apostrophe else valeur
+        return sans_tiret_long(valeur)
     if isinstance(valeur, (list, tuple)):
-        return type(valeur)(typographie(v, apostrophe) for v in valeur)
+        return type(valeur)(typographie(v) for v in valeur)
     if isinstance(valeur, dict):
-        return {k: typographie(v, apostrophe) for k, v in valeur.items()}
+        return {k: typographie(v) for k, v in valeur.items()}
     if is_dataclass(valeur):
-        return replace(valeur, **{f.name: typographie(getattr(valeur, f.name), apostrophe) for f in fields(valeur)})
+        return replace(valeur, **{f.name: typographie(getattr(valeur, f.name)) for f in fields(valeur)})
     return valeur
 
 
@@ -319,7 +319,7 @@ def rendre_lettre(texte: str, profil: Profil, chemin: Path) -> None:
 
 def rendre_cv_ats(cv: CV, chemin: Path) -> None:
     """Version pour les logiciels de tri : une colonne, noir, sans image ni tableau, intitulés standards."""
-    cv = typographie(cv, apostrophe=False)  # apostrophe du clavier : lue à coup sûr par ces logiciels
+    cv = typographie(cv)
     st = _styles(colors.black)
     doc = SimpleDocTemplate(
         str(chemin), pagesize=A4, leftMargin=MARGE, rightMargin=MARGE, topMargin=MARGE, bottomMargin=MARGE,
