@@ -7,6 +7,7 @@ comme en Mode A (identifiants du profil, format), puis les documents sont géné
 
 import re
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 
 import yaml
@@ -22,6 +23,9 @@ from app.securite import ecrire_texte, lire_texte
 
 CONSIGNE = CODE / "app" / "consigne_redaction.md"
 MODELE_REDACTION = "sonnet"  # CLAUDE.md : le modèle léger pour juger, un modèle plus capable pour rédiger
+# Mesuré le 2026-11-25 sur la même offre : 10 483 tokens en effort réduit contre 23 391 sans réglage (presque toute la
+# différence est de la réflexion). Les règles à ne pas rater sont donc tenues par les données envoyées et par le code.
+EFFORT_REDACTION = "low"
 
 
 def consigne_automatique(dossier: Path) -> str:
@@ -89,7 +93,7 @@ def rediger_tous(racine: Path | None = None, profil: Profil | None = None, memoi
     """Rédige tous les dossiers en attente, un appel par dossier. S'arrête proprement si la limite d'usage est atteinte."""
     profil = profil or charger_profil()
     memoire = memoire or Memoire()
-    lancer = lancer or lancer_claude
+    lancer = lancer or partial(lancer_claude, effort=EFFORT_REDACTION)
     modele = charger_ia().modele or MODELE_REDACTION
     bilan = BilanRedaction()
     for dossier in dossiers_en_attente(racine):

@@ -3864,7 +3864,7 @@ class Component extends DCLogic {
     const pcTexte = s.pcvTexte != null ? s.pcvTexte : pc.texte;
     const pcv = {
       texte: pcTexte, modifie: !!pc.modifie, busy: !!s.pcvBusy, off: !!s.pcvBusy || pcTexte.trim() === pc.texte.trim(),
-      bouton: s.pcvBusy ? 'CV en cours…' : 'Enregistrer', aide: pc.modifie ? 'Écrit par toi.' : "Écrit pour cette entreprise, d'après ton profil. Modifie-le si tu veux : tu as le dernier mot.",
+      bouton: s.pcvBusy ? 'CV en cours…' : 'Enregistrer', aide: pc.modifie ? 'Écrit par toi.' : "Ton texte habituel, avec le nom de l'entreprise. Modifie-le si tu veux : tu as le dernier mot.",
       saisir: (e) => this.setState({ pcvTexte: e.target.value }),
       enregistrer: () => this.changerProfilCv(pcTexte), auto: () => this.changerProfilCv(''),
     };

@@ -154,9 +154,11 @@ def test_motivations_envoyees_seulement_pour_l_orientation(profil):
     from app.dossier import extraits_profil
 
     p = _avec_motivations(profil, ["Chercher la faille avant les autres."])
-    assert extraits_profil(p, ["reseaux_cyber"])["motivations"] == ["Chercher la faille avant les autres."]
-    assert "motivations" not in extraits_profil(p, ["fullstack"])
-    assert "motivations" not in extraits_profil(profil, ["reseaux_cyber"])
+    e = extraits_profil(_avec_motivations(profil, ["Voir sous le capot.", "Chercher la faille."]), ["reseaux_cyber"])
+    assert (e["accroche"], e["motivations"]) == ("Voir sous le capot.", ["Chercher la faille."])
+    assert extraits_profil(p, ["reseaux_cyber"])["accroche"] == "Chercher la faille avant les autres."
+    assert not {"accroche", "motivations"} & set(extraits_profil(p, ["fullstack"]))
+    assert not {"accroche", "motivations"} & set(extraits_profil(profil, ["reseaux_cyber"]))
 
 
 def test_motivation_inventee_signalee(profil):
@@ -213,3 +215,23 @@ def test_lecon_pretee_signalee():
     lettre = "J’ai codé en Python. Cet outil m’a appris à protéger des données dans un système réparti. Je suis disponible."
     assert len(lecons_pretees(lettre)) == 1 and "système réparti" in lecons_pretees(lettre)[0]
     assert lecons_pretees("J'ai appris le Python à 42.") == []
+
+
+def test_lettre_nomme_l_entreprise_et_pas_de_projet_en_cours(profil):
+    from app.dossier import A_IDENTIFIER, verifier_citations
+
+    p = profil.model_copy(deep=True)
+    p.projets[0].nom = "Rainfall (en cours)"
+    a = verifier_citations("Je travaille sur Rainfall et je candidate chez vous.", p, "Thales SA")
+    assert len(a) == 2 and "Thales" in a[0] and "Rainfall" in a[1]
+    assert verifier_citations("Je candidate chez Thales.", p, "Thales SA") == []
+    assert verifier_citations("Je candidate.", p, A_IDENTIFIER) == []
+
+
+def test_projet_en_cours_envoye_sans_ses_faits(profil):
+    from app.dossier import extraits_profil
+
+    p = profil.model_copy(deep=True)
+    p.projets[0].nom = "Rainfall (en cours)"
+    item = next(x for x in extraits_profil(p, [])["projets"] if x["id"] == p.projets[0].id)
+    assert item["cv_seulement"] and "faits" not in item and "technos" not in item

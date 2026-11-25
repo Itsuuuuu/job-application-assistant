@@ -119,7 +119,7 @@ def _lire_flux(stdout: str) -> tuple[dict | None, dict | None]:
 
 
 def lancer_claude(consigne: str, modele: str = "", delai: int = 900, systeme: str = SYSTEME,
-                  outils: str = "") -> tuple[str, dict]:
+                  outils: str = "", effort: str = "") -> tuple[str, dict]:
     """Lance `claude -p` sans aucun outil (il ne peut ni lire ni écrire de fichier) : texte en entrée, texte en sortie.
 
     `outils` : seule exception, « WebSearch,WebFetch » pour chercher une adresse publiée sur le web (app/adresses.py) ;
@@ -148,11 +148,15 @@ def lancer_claude(consigne: str, modele: str = "", delai: int = 900, systeme: st
         commande += ["--allowedTools", outils]
     if modele:
         commande += ["--model", modele]
+    if effort:  # moins de réflexion = moins de tokens (low, medium, high)
+        commande += ["--effort", effort]
     try:
         resultat = subprocess.run(commande, input=consigne, capture_output=True, text=True, timeout=delai,
                                   cwd=tempfile.gettempdir(), env=env_propre())
     except subprocess.TimeoutExpired as e:
         raise ErreurIA(f"Claude Code n'a pas répondu en {delai // 60} minutes.") from e
+    if effort and resultat.returncode != 0 and re.search(r"unknown option.*effort", resultat.stderr + resultat.stdout, re.I):
+        return lancer_claude(demasquer(consigne, table), modele, delai, systeme, outils)  # Claude Code trop ancien : sans réglage
     sortie, abonnement = _lire_flux(resultat.stdout)
     sortie = sortie or {"is_error": True, "result": (resultat.stdout or resultat.stderr).strip()[-500:]}
     texte = str(sortie.get("result", ""))

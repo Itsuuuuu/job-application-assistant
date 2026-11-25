@@ -96,10 +96,13 @@ la rédaction dans `code/app/redaction.py`. Deux modes, choisis dans les Réglag
 - `modeles_cv_lettre/` : gabarits HTML du CV (`cv_neutre.html`, `cv.html` bandeau/épuré) et de la lettre
   (`lettre.html`), avec les polices. Aucune donnée personnelle, partagé avec l'application.
 - **CV modèle** (`cv.html`, reproduit `CV_Alternance_Cybersecurite` de l'utilisateur). D'une entreprise à l'autre, seuls
-  changent : les couleurs, le titre visé, le texte du profil, les compétences et les projets majeurs. La colonne de
-  gauche est fixe (ordre du profil). L'IA choisit compétences (`competences_choisies`, mot pour mot dans le profil) et
-  projets, et propose une phrase (`profil_cv`) et un titre court (`titre_cv`), vérifiés par `dossier.verifier_accroche` :
-  écartés au moindre doute (nombre, techno, motivation ou mot inconnus). Texte du profil modifiable dans l'onglet CV.
+  changent : les couleurs, le titre visé, les compétences et les projets majeurs, et le nom de l'entreprise dans le
+  texte du profil. **Ce texte est fixe** (`cv_modele.paragraphe_profil`) : l'IA n'y ajoute rien (il devenait trop long) ;
+  modifiable dans l'onglet CV. La colonne de gauche est fixe. L'IA choisit compétences (`competences_choisies`, mot pour
+  mot dans le profil), projets et titre court (`titre_cv`, mots de l'offre seulement).
+- **Aucun tiret long (— –) dans un document envoyé** (CV, CV ATS, lettre, mail, objet) : il trahit une IA. Le code les
+  remplace (`cv.sans_tiret_long`) et les signale ; dans les PDF, « - » est dessiné par Questrial, car celui de Glacial
+  est aussi large qu'un tiret long.
 - Couleurs du CV et de la lettre (`code/app/charte.py`, 0 token) : tes couleurs > **logo officiel** (Wikidata + Commons,
   sans clé : même SIREN, ou même nom exact) > couleur que l'IA connaît avec certitude > site officiel (parfois bruité)
   > celles du modèle. Vraie couleur de marque, assombrie seulement si le blanc serait illisible (contrastes WCAG).
@@ -118,6 +121,9 @@ la rédaction dans `code/app/redaction.py`. Deux modes, choisis dans les Réglag
 - Motivations : `recherche.angles[].motivations`, écrites par l'utilisateur, seule source des motivations d'une lettre ;
   envoyées à l'IA pour les orientations de l'offre seulement. Le code signale toute motivation de la lettre qui ne
   reprend pas les siennes (`dossier.motivation_inventee`).
+- Rédaction en effort réduit (`redaction.EFFORT_REDACTION`, `claude -p --effort low`) : 10 483 tokens contre 23 391 sur la
+  même offre (2026-11-25). Projets « (en cours) » envoyés sans leurs faits (`cv_seulement`), première motivation envoyée
+  à part (`accroche`) : ces règles ne dépendent pas de l'obéissance de l'IA.
 - Façon d'écrire : `style` du profil (tirée de textes écrits par l'utilisateur), envoyée à l'IA pour le ton seulement ;
   les textes d'origine ne sont jamais envoyés (ils peuvent contenir des choses à ne pas dire à un recruteur).
 - Style de rédaction : section « Style » de `code/app/consigne_redaction.md` (lettre en 4 temps, preuves tirées des

@@ -169,7 +169,7 @@ def test_redaction_automatique(client, dossier_id, contenu, monkeypatch):
 
     dossier.fichier(dossier.RACINE_CANDIDATURES / dossier.OFFRES / dossier_id, "contenu.yaml").unlink()
     reponse = "```yaml\n" + yaml.safe_dump(contenu.model_dump(), allow_unicode=True) + "```"
-    monkeypatch.setattr("app.redaction.lancer_claude", lambda consigne, modele: (reponse, {"entree": 900, "sortie": 400}))
+    monkeypatch.setattr("app.redaction.lancer_claude", lambda consigne, modele, effort: (reponse, {"entree": 900, "sortie": 400}))
     _ok(client.put("/api/ia", json={"fournisseur": "claude_code", "mode": "api"}))
     assert _ok(client.post("/api/dossiers/rediger")) == {"ok": True, "nombre": 1, "erreurs": []}
     assert _ok(client.get("/api/dossiers"))[0]["statut"] == "a_relire"
@@ -180,7 +180,7 @@ def test_redaction_automatique_refuse_un_identifiant_invente(client, dossier_id,
 
     dossier.fichier(dossier.RACINE_CANDIDATURES / dossier.OFFRES / dossier_id, "contenu.yaml").unlink()
     faux = contenu.model_dump() | {"projets": ["projet_invente"]}
-    monkeypatch.setattr("app.redaction.lancer_claude", lambda c, modele: (yaml.safe_dump(faux), {"entree": 1, "sortie": 1}))
+    monkeypatch.setattr("app.redaction.lancer_claude", lambda c, modele, effort: (yaml.safe_dump(faux), {"entree": 1, "sortie": 1}))
     _ok(client.put("/api/ia", json={"fournisseur": "claude_code", "mode": "api"}))
     assert "absents du profil" in _ok(client.post("/api/dossiers/rediger"), 400)["erreur"]
     assert _ok(client.get("/api/dossiers"))[0]["statut"] == "attente_claude"

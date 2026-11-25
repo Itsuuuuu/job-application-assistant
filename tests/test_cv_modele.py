@@ -122,31 +122,45 @@ def test_competences_choisies_mot_pour_mot(profil, contenu):
     assert blocs["Développement / Scripting"] == lignes[:4]
 
 
-def test_phrase_de_profil_verifiee(profil, contenu):
-    from app.dossier import verifier_accroche
-
-    def garde(phrase, offre="Offre : administrer des serveurs Linux."):
-        c, av = verifier_accroche(contenu.model_copy(update={"profil_cv": phrase}), profil, offre)
-        return c.profil_cv, av
-
-    bonne = "Mes projets en Python répondent à vos besoins d'outils internes."
-    assert garde(bonne) == (bonne, [])
-    for mauvaise in ("Votre mission confirme mon intérêt pour le spatial.",  # motivation inventée
-                     "J'ai administré 350 serveurs en Python.",  # nombre absent
-                     "J'utilise Kubernetes au quotidien."):  # techno absente
-        gardee, av = garde(mauvaise)
-        assert gardee is None and "non gardée" in av[0], mauvaise
-    assert bonne in donnees_cv(profil, contenu.model_copy(update={"profil_cv": bonne}), INFOS)["profil"]
+def test_texte_du_profil_fixe_l_ia_n_ajoute_rien(profil, contenu):
+    fixe = donnees_cv(profil, contenu, INFOS)["profil"]
+    bavard = contenu.model_copy(update={"profil_cv": "Je m'appuie sur mes projets pour contribuer à vos missions."})
+    assert donnees_cv(profil, bavard, INFOS)["profil"] == fixe and "Je m'appuie" not in fixe
+    assert fixe.count(".") <= 3 and len(fixe.split()) <= 45
     assert donnees_cv(profil, contenu, INFOS | {"profil_cv": "Mon texte."})["profil"] == "Mon texte."  # dernier mot
 
 
-def test_titre_court_seulement_avec_les_mots_de_l_offre(profil, contenu):
-    from app.dossier import verifier_accroche
+def test_aucun_tiret_long_dans_les_documents(profil, contenu):
+    import re
+    from pathlib import Path
+
+    from app.cv import Contenu, sans_tiret_long
+    from app.cv_modele import GABARIT, donnees_lettre
+
+    assert sans_tiret_long("Un mot — une incise – et 2022–2024", ", ") == "Un mot, une incise, et 2022-2024"
+    brut = contenu.model_dump() | {"lettre": "Je code — en Python.\n\nCamille Test", "titre_cv": "Admin – réseau",
+                                   "mail": {"objet": "Candidature – Camille", "corps": "Bonjour — voici."}}
+    propre = Contenu.model_validate(brut)
+    assert (propre.lettre.split("\n")[0], propre.mail.objet, propre.mail.corps, propre.titre_cv) == (
+        "Je code, en Python.", "Candidature - Camille", "Bonjour, voici.", "Admin - réseau")
+    p = profil.model_copy(deep=True)
+    p.experiences[0].titre = "Stage – Mairie"; p.hobbies = ["Musique — piano"]
+    long = re.compile("[–—]")
+    assert not long.search(str(donnees_cv(p, propre, INFOS)))
+    assert not long.search(str(donnees_lettre("Un — deux.\n\nCamille Test", p, INFOS, "Objet – x", {})))
+    for f in ("cv.html", "cv_neutre.html", "lettre.html"):
+        html = (GABARIT / f).read_text(encoding="utf-8")
+        assert not long.search(html) and "unicode-range: U+0-2C, U+2E-10FFFF" in html  # « - » dessiné par Questrial
+    assert "Aucun tiret long" in (Path(__file__).parent.parent / "code/app/consigne_redaction.md").read_text(encoding="utf-8")
+
+
+def test_titre_court_seulement_avec_les_mots_de_l_offre(contenu):
+    from app.dossier import verifier_titre
 
     offre = "Stage cybersécurité des transports"
-    ok, _ = verifier_accroche(contenu.model_copy(update={"titre_cv": "Cybersécurité des transports"}), profil, offre)
-    non, _ = verifier_accroche(contenu.model_copy(update={"titre_cv": "Directeur cybersécurité"}), profil, offre)
-    assert ok.titre_cv == "Cybersécurité des transports" and non.titre_cv is None
+    titre = lambda t: verifier_titre(contenu.model_copy(update={"titre_cv": t}), offre).titre_cv  # noqa: E731
+    assert titre("Cybersécurité des transports") == "Cybersécurité des transports"
+    assert titre("Directeur cybersécurité") is None
 
 
 def test_colonne_de_gauche_fixe(profil, contenu):

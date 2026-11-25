@@ -5,11 +5,12 @@ contenu.yaml, et ce module recopie les textes correspondants depuis le profil.
 Un identifiant inconnu est refusé : un CV ne peut rien contenir d'inventé.
 """
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
@@ -58,10 +59,19 @@ class Fiche(BaseModel):
     poste: str | None = None
 
 
+def sans_tiret_long(texte: str, incise: str = " - ") -> str:
+    """Aucun tiret long (— –) dans un document envoyé : ils trahissent une IA. Entre deux espaces, il devient `incise`
+    (virgule dans une phrase, tiret court ailleurs) ; collé (2022–2024), un tiret court."""
+    return re.sub(r"[–—]", "-", re.sub(r"[ \u00a0\u202f]+[–—][ \u00a0\u202f]+", incise, texte))
+
+
 class Mail(BaseModel):
     model_config = ConfigDict(extra="forbid")
     objet: str
     corps: str
+
+    _objet = field_validator("objet")(lambda v: sans_tiret_long(v))
+    _corps = field_validator("corps")(lambda v: sans_tiret_long(v, ", "))
 
 
 class Contenu(BaseModel):
@@ -80,7 +90,9 @@ class Contenu(BaseModel):
     site_entreprise: str | None = Field(default=None, pattern=r"^https?://\S+$")  # le code y lit les vraies couleurs
     # CV adapté à l'entreprise (facultatifs ; le code écarte ce qui ne vient pas du profil ou de l'offre)
     titre_cv: str | None = Field(default=None, max_length=80)  # intitulé court du poste, avec les mots de l'offre
-    profil_cv: str | None = Field(default=None, max_length=320)  # une phrase du paragraphe « Profil »
+    profil_cv: str | None = None  # ancien champ, ignoré : le texte du profil est fixe (cv_modele.paragraphe_profil)
+    _lettre = field_validator("lettre")(lambda v: sans_tiret_long(v, ", "))
+    _titre = field_validator("titre_cv")(lambda v: sans_tiret_long(v) if v else v)
     competences_choisies: dict[str, list[str]] = {}  # par catégorie, les lignes du profil les plus utiles, mot pour mot
 
 

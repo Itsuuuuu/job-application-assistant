@@ -124,3 +124,33 @@ def test_mail_ouvert_propose_envoye(dossier_pret, profil):
 
 def test_copier_coller_ne_lance_rien(monkeypatch, offres_a_juger):
     assert automatique.apres_recherche(offres_a_juger) == []  # mode automatique coupé : pas d'appel à l'IA
+
+
+def test_redaction_en_effort_reduit(monkeypatch, dossier_pret):
+    from app import redaction
+    from app.dossier import fichier
+
+    recu = {}
+    fichier(dossier_pret, "contenu.yaml").unlink()
+    monkeypatch.setattr(redaction, "lancer_claude", lambda m, modele, effort: recu.update(effort=effort) or ("pas du yaml: [", {"entree": 1, "sortie": 1}))
+    redaction.rediger_tous(racine=dossier_pret.parent.parent)
+    assert recu == {"effort": "low"}
+
+
+def test_ancien_claude_code_sans_option_effort(monkeypatch):
+    from types import SimpleNamespace
+
+    from app import ia
+
+    commandes = []
+
+    def run(commande, **k):
+        commandes.append(commande)
+        if "--effort" in commande:
+            return SimpleNamespace(returncode=1, stdout="", stderr="error: unknown option '--effort'")
+        return SimpleNamespace(returncode=0, stderr="", stdout='{"type":"result","result":"ok","usage":{"input_tokens":1,"output_tokens":1}}\n')
+
+    monkeypatch.setattr(ia, "verifier_connexion", lambda: None)
+    monkeypatch.setattr(ia.shutil, "which", lambda n: "/claude")
+    monkeypatch.setattr(ia.subprocess, "run", run)
+    assert ia.lancer_claude("Bonjour", effort="low")[0] == "ok" and len(commandes) == 2

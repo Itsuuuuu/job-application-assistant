@@ -2,13 +2,13 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Lettre de motivation – {{ prenom }} {{ nom }}</title>
+<title>Lettre de motivation - {{ prenom }} {{ nom }}</title>
 <style>
 /* Modèle NEUTRE de lettre de motivation : une page A4, mêmes couleurs que le CV de la même candidature.
    Le texte de la lettre (lettre.md) est repris tel quel : seuls l'en-tête, le destinataire, la date et l'objet
    sont ajoutés ici (voir LISEZ-MOI.md de ce dossier). */
-@font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Regular.otf"); font-weight: 400; }
-@font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Bold.otf"); font-weight: 700; }
+@font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Regular.otf"); font-weight: 400; unicode-range: U+0-2C, U+2E-10FFFF; }
+@font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Bold.otf"); font-weight: 700; unicode-range: U+0-2C, U+2E-10FFFF; }
 @font-face { font-family: "Questrial"; src: url("{{ polices }}/Questrial-Regular.ttf"); }
 
 :root {
@@ -21,13 +21,13 @@
 @page { size: A4; margin: 0; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #fff; }
-body { font-family: "Glacial"; color: var(--texte); }
+body { font-family: "Glacial", "Questrial"; color: var(--texte); /* « - » : Questrial, plus court */ }
 
 .page { width: 1032px; min-height: 1459px; zoom: 0.76909; border-top: 14px solid var(--bandeau); padding: 64px 96px 70px; }
 
 .haut { display: flex; justify-content: space-between; align-items: flex-start; }
 .expediteur .nom { font-family: "Questrial"; font-size: 34px; letter-spacing: .06em; text-transform: uppercase; color: var(--bandeau); }
-.expediteur .nom b { font-family: "Glacial"; font-weight: 700; }
+.expediteur .nom b { font-family: "Glacial", "Questrial"; font-weight: 700; }
 .expediteur .ligne { font-size: 17px; line-height: 25px; color: var(--gris); }
 .filet { height: 3px; margin: 24px 0 34px; background: linear-gradient(90deg, var(--accent) 0 120px, #E6E8EB 120px); }
 

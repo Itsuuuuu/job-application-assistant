@@ -4,7 +4,7 @@ Règle d'or (Consigne_generation_CV.md) : le modèle ne change pas. Seuls change
 1. les couleurs (quatre variables, aux couleurs de l'entreprise visée : voir app/charte.py),
 2. certains textes : titre visé, rythme, paragraphe de profil, compétences et projets choisis pour l'offre.
 Règle n°1 : chaque texte vient du profil, de l'offre (entreprise, poste) ou de la recherche (disponibilité). Claude choisit
-compétences et projets (mot pour mot dans le profil) et propose une phrase du profil, vérifiée par le code ou écartée.
+compétences et projets (mot pour mot dans le profil) ; le paragraphe de profil est fixe, assemblé par le code.
 La version ATS (cv_ats.pdf) ne change pas : voir app/cv.py.
 """
 
@@ -19,7 +19,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from pypdf import PdfReader
 
 from app.charte import COULEURS_MODELE, contraste, luminance, palette  # noqa: F401 (réexportés)
-from app.cv import LIBELLES_COMPETENCES, MA_PART, Contenu
+from app.cv import LIBELLES_COMPETENCES, MA_PART, Contenu, sans_tiret_long
 from app.profil import Profil
 
 # Les modèles de CV et de lettre (HTML + polices) : dossier à la racine du projet, modifiable (voir son LISEZ-MOI.md).
@@ -62,24 +62,20 @@ def couleurs_entreprise(marque: str | None) -> dict:
 
 # --- Textes -----------------------------------------------------------------------------
 
-def _tiret(texte: str) -> str:
-    return texte.replace(" - ", " – ")
-
-
 def _formation(f) -> dict:
     cv = (f.model_extra or {}).get("cv")
     if cv:
-        return {"gras": cv["gras"], "texte": _tiret(cv["texte"])}
-    return {"gras": f.ecole, "texte": _tiret(f"{f.diplome} ({f.periode})")}
+        return {"gras": cv["gras"], "texte": cv["texte"]}
+    return {"gras": f.ecole, "texte": f"{f.diplome} ({f.periode})"}
 
 
 def _experience(e) -> dict:
     extra = e.model_extra or {}
     gras = extra.get("cv_gras") or e.titre.split(" - ")[0]
     if extra.get("cv_reste"):  # forme exacte du CV modèle, écrite dans le profil
-        return {"gras": gras, "reste": " " + _tiret(extra["cv_reste"])}
-    reste = e.titre[len(gras):] if e.titre.startswith(gras) else " – " + e.titre
-    return {"gras": gras, "reste": _tiret(f"{reste} ({e.periode})")}
+        return {"gras": gras, "reste": " " + extra["cv_reste"]}
+    reste = e.titre[len(gras):] if e.titre.startswith(gras) else " - " + e.titre
+    return {"gras": gras, "reste": f"{reste} ({e.periode})"}
 
 
 def _hobby(texte: str) -> dict:
@@ -103,9 +99,10 @@ def titre_vise(infos: dict, titre_court: str | None = None) -> str:
     return titre
 
 
-def paragraphe_profil(profil: Profil, infos: dict, angle: str, accroche: str | None = None) -> str:
-    """Ton texte s'il existe (dernier mot). Sinon, assemblé par le code : phrase du profil + intérêt selon l'angle
-    + `accroche` (phrase adaptée à l'entreprise, vérifiée par dossier.verifier_accroche) + entreprise et disponibilité."""
+def paragraphe_profil(profil: Profil, infos: dict, angle: str) -> str:
+    """Ton texte s'il existe (dernier mot). Sinon, le texte fixe du CV modèle, assemblé par le code : phrase du profil
+    + intérêt selon l'angle + entreprise et disponibilité. Rien d'autre : l'IA n'y ajoute aucune phrase (demande du
+    2026-11-26, le texte devenait trop long)."""
     if infos.get("profil_cv"):
         return infos["profil_cv"]
     debut = (profil.formation[0].model_extra or {}).get("cv_profil") or \
@@ -119,7 +116,7 @@ def paragraphe_profil(profil: Profil, infos: dict, angle: str, accroche: str | N
         recherche += f" chez {infos['entreprise']}"
     if infos.get("disponibilite"):
         recherche += f", disponible {infos['disponibilite']}"
-    return " ".join(phrases + ([accroche.strip()] if accroche else []) + [recherche + "."])
+    return " ".join(phrases + [recherche + "."])
 
 
 MAX_LIGNES = 4  # compétences par catégorie et lignes de qualités : comme le CV modèle
@@ -160,7 +157,7 @@ def donnees_cv(profil: Profil, contenu: Contenu, infos: dict, angle: str = "",
         liste_projets.append({"nom": p.nom, "sous_titre": p.faits[0] if p.faits else "", "puces": puces[:max_puces]})
 
     contrat = infos.get("contrat", "alternance")
-    return {
+    return _sans_tirets({
         "prenom": prenom, "nom": nom, "titre": titre_vise(infos, contenu.titre_cv),
         "rythme": profil.recherche.rythme_alternance if contrat == "alternance" or infos.get("type") == "candidature_spontanee" else "",
         "contact": contact,
@@ -168,12 +165,21 @@ def donnees_cv(profil: Profil, contenu: Contenu, infos: dict, angle: str = "",
         "softskills": profil.softskills[:MAX_QUALITES],  # une ligne chacune, comme le modèle
         "experiences": [_experience(e) for e in profil.experiences if e.dans_cv],
         "hobbies": [_hobby(h) for h in profil.hobbies],
-        "profil": paragraphe_profil(profil, infos, angle, contenu.profil_cv),
+        "profil": paragraphe_profil(profil, infos, angle),
         "competences": [{"titre": TITRES_COMPETENCES.get(c, c),
                          "elements": lignes_competences(profil, c, contenu.competences_choisies.get(c))} for c in categories],
         "projets": liste_projets,
         "couleurs": couleurs or palette(contenu.couleur_marque),
-    }
+    })
+
+
+def _sans_tirets(valeur):
+    """Tous les textes affichés, sans tiret long."""
+    if isinstance(valeur, str):
+        return sans_tiret_long(valeur)
+    if isinstance(valeur, list):
+        return [_sans_tirets(v) for v in valeur]
+    return {k: _sans_tirets(v) for k, v in valeur.items()} if isinstance(valeur, dict) else valeur
 
 
 # --- Rendu PDF ------------------------------------------------------------------------------
@@ -282,6 +288,7 @@ def donnees_lettre(texte: str, profil: Profil, infos: dict, objet: str, couleurs
     from datetime import date
 
     ident = profil.identite
+    texte, objet = sans_tiret_long(texte, ", "), sans_tiret_long(objet)
     jour = jour or date.today()
     prenom, _, nom = ident.nom.partition(" ")
     for avant, apres in (("« ", "«\u00a0"), (" »", "\u00a0»"), (" :", "\u00a0:"), (" ;", "\u00a0;"),

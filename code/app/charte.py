@@ -199,13 +199,16 @@ MARQUE_NOIRE = "#1D1D1F"  # logo noir (Apple) : anthracite, plus doux que le noi
 
 
 def _wikidata(get, **params) -> dict:
-    """Une question à Wikidata. S'il demande d'attendre (429), on attend le temps demandé (20 s au plus), une seule fois."""
+    """Une question à Wikidata. S'il demande d'attendre (429, 20 s au plus) ou répond à vide (ça arrive), on redemande
+    une seule fois."""
     for essai in range(2):
         reponse = get(WIKIDATA, params=params | {"format": "json"}, timeout=15, headers=ENTETES)
-        if reponse.status_code != 429 or essai:
-            break
-        time.sleep(min(int(reponse.headers.get("Retry-After") or 5) + 1, 20))
-    return reponse.json()
+        attente = reponse.status_code == 429
+        donnees = {} if attente else reponse.json()
+        if essai or donnees.get("search") or donnees.get("entities"):
+            return donnees
+        time.sleep(min(int(reponse.headers.get("Retry-After") or 5) + 1, 20) if attente else 2)
+    return {}
 
 
 def _valeurs(entite: dict, propriete: str) -> list:

@@ -43,7 +43,7 @@ FORMULES_CREUSES = ["dynamique", "motivé", "motivée", "passionné", "passionn�
                     "je suis convaincue", "fort de", "forte de", "depuis toujours",
                     # tournures d'IA relevées dans de vraies lettres
                     "illustre ma capacité", "me semble précieuse", "m'a confronté", "m'a confrontée", "au cœur de",
-                    "correspond directement à", "une démarche proche de"]
+                    "correspond directement à", "correspond exactement à", "recoupe directement", "une démarche proche de"]
 MOTS_MINI_LETTRE = 220  # la consigne demande 250 à 350 mots
 MOTS_PAR_PHRASE = 35  # au-delà, la phrase est signalée comme trop longue
 
@@ -106,6 +106,9 @@ def extraits_profil(profil: Profil, angles: list[str], disponibilite: str = "", 
     candidats = [p for p in profil.projets if not angles or not p.angles or set(p.angles) & set(angles)]
     projets = []
     for p in _projets.pertinents(candidats, texte_offre) if texte_offre else candidats:
+        if "(en cours)" in p.nom:  # choisi pour le CV seulement : sans ses faits, aucune lettre ne peut les prétendre faits
+            projets.append({"id": p.id, "nom": p.nom, "cv_seulement": True, "sujet": p.faits[0] if p.faits else ""})
+            continue
         item = {"id": p.id, "nom": p.nom, "faits": p.faits}
         if p.technos:
             item["technos"] = p.technos
@@ -118,7 +121,8 @@ def extraits_profil(profil: Profil, angles: list[str], disponibilite: str = "", 
     motivations = motivations_des(profil, angles)
     return {
         "angles": angles,
-        **({"motivations": motivations} if motivations else {}),
+        # La première ouvre la lettre ; les autres servent au paragraphe « Pourquoi vous ».
+        **({"accroche": motivations[0], "motivations": motivations[1:]} if motivations else {}),
         **({"style": profil.style} if profil.style else {}),
         # Pour signer et situer le candidat. Téléphone et mail restent hors des extraits : le CV les ajoute lui-même.
         "candidat": {"nom": ident.nom, "ville": ident.ville, "permis_vehicule": ident.permis_vehicule},
@@ -274,16 +278,14 @@ def verifier_lettre(texte: str, profil: Profil, nom: str = "lettre", max_mots: i
     if longues:
         avertissements.append(f"{len(longues)} phrase(s) de plus de {MOTS_PAR_PHRASE} mots dans la {nom} : "
                               f"coupe-la en deux (« {' '.join(longues[0].split()[:8])}… »).")
+    if re.search("[–—]", texte):
+        avertissements.append(f"Tiret long (— ou –) dans la {nom} : il trahit une IA. Mets une virgule ou coupe la phrase.")
     mots = len(texte.split())
     if mots > max_mots:
         avertissements.append(f"{nom.capitalize()} longue : {mots} mots (maximum conseillé : {max_mots}).")
     if mots < min_mots:
         avertissements.append(f"{nom.capitalize()} courte : {mots} mots (minimum conseillé : {min_mots}). Ajoute des détails concrets.")
     return avertissements
-
-
-MOTIVATIONS = re.compile(r"passion|motiv|ambition|rêve|objectif|souhait|intérêt|enthousias|convaincu|curieu|envie|désir|"
-                         r"aspir|fascin|attir|confirm", re.I)
 
 
 MOTIVATION_PRETEE = re.compile(r"\b(?:mon|mes|ma) (?:intérêt|objectif|ambition|rêve|envie|passion|goût|aspiration)s?\b|passionn|fascin|"
@@ -299,6 +301,20 @@ def lecons_pretees(texte: str) -> list[str]:
     return [f"Est-ce vrai ? L'IA écrit ce qu'une expérience t'a apporté : « {p[:140]} »" for p in phrases if LECON_PRETEE.search(p)]
 
 
+def verifier_citations(texte: str, profil: Profil, entreprise: str) -> list[str]:
+    """La lettre nomme l'entreprise (sinon elle fait générique) et ne s'appuie pas sur un projet « (en cours) »."""
+    from app.offres import nom_entreprise, normaliser
+
+    avertissements, lettre = [], normaliser(texte)
+    nom = nom_entreprise(entreprise)
+    if entreprise != A_IDENTIFIER and nom and nom not in lettre:
+        avertissements.append(f"La lettre ne nomme jamais {entreprise} : elle pourrait être envoyée à n'importe qui.")
+    for p in profil.projets:
+        if "(en cours)" in p.nom and normaliser(p.nom.replace("(en cours)", "")) in lettre:
+            avertissements.append(f"La lettre cite « {p.nom} » : vérifie qu'elle ne prétend pas que tu l'as fait ou commencé.")
+    return avertissements
+
+
 def motivation_inventee(texte: str, profil: Profil, angles: list[str]) -> list[str]:
     """Règle n°1 : les phrases de la lettre qui prêtent une motivation sans reprendre ce que tu as écrit pour cette
     orientation (au moins deux mots significatifs en commun)."""
@@ -311,30 +327,15 @@ def motivation_inventee(texte: str, profil: Profil, angles: list[str]) -> list[s
             for p in phrases if MOTIVATION_PRETEE.search(p) and len(mots(p) & ecrites) < 2]
 
 
-def verifier_accroche(contenu: Contenu, profil: Profil, texte_offre: str) -> tuple[Contenu, list[str]]:
-    """Règle n°1 pour les textes du CV proposés par l'IA : la phrase de profil est écartée au moindre doute (techno ou
-    nombre absent du profil, formule creuse, motivation que tu n'as pas écrite) ; le titre court, si un mot n'est pas
-    dans l'offre. Renvoie (contenu nettoyé, avertissements)."""
+def verifier_titre(contenu: Contenu, texte_offre: str) -> Contenu:
+    """Le titre court proposé par l'IA est ignoré si un de ses mots n'est pas dans l'offre (règle n°1)."""
     from app.offres import normaliser
 
-    changements, avertissements = {}, []
-    offre = normaliser(texte_offre)
-    if contenu.profil_cv:
-        soucis = verifier_lettre(contenu.profil_cv, profil, nom="phrase de profil", max_mots=40)
-        chiffres = lambda t: {re.sub(r"\D", "", n) for n in re.findall(r"\d[\d .,\u202f\xa0]*", t)}  # noqa: E731
-        inconnus = chiffres(contenu.profil_cv) - chiffres("\n".join(textes_du_profil(profil))) - chiffres(texte_offre)
-        if inconnus:
-            soucis.append(f"nombre absent du profil et de l'offre ({', '.join(sorted(inconnus))})")
-        if m := MOTIVATIONS.search(contenu.profil_cv):
-            soucis.append(f"motivation ou qualité que tu n'as pas écrite (« {m.group(0)}… »)")
-        if soucis:
-            changements["profil_cv"] = None
-            avertissements.append(f"Phrase de profil proposée par l'IA non gardée sur le CV : {soucis[0]}")
     if contenu.titre_cv:
-        permis = set((offre + " " + normaliser(contenu.fiche.poste or "" if contenu.fiche else "")).split())
+        permis = set(normaliser(f"{texte_offre} {contenu.fiche.poste or '' if contenu.fiche else ''}").split())
         if any(len(mot) > 3 and mot not in permis for mot in normaliser(contenu.titre_cv).split()):
-            changements["titre_cv"] = None
-    return contenu.model_copy(update=changements), avertissements
+            return contenu.model_copy(update={"titre_cv": None})
+    return contenu
 
 
 def _angle(dossier: Path, profil: Profil) -> str:
@@ -350,9 +351,7 @@ def profil_du_cv(dossier: Path, infos: dict | None = None, profil: Profil | None
     if not fichier(dossier, "contenu.yaml").exists():
         return {"texte": "", "modifie": False}
     profil = profil or charger_profil()
-    contenu = Contenu.model_validate(yaml.safe_load(lire_contenu(dossier)))
-    contenu, _ = verifier_accroche(contenu, profil, lire_texte(fichier(dossier, "offre.txt")))
-    return {"texte": paragraphe_profil(profil, infos, _angle(dossier, profil), contenu.profil_cv),
+    return {"texte": paragraphe_profil(profil, infos, _angle(dossier, profil)),
             "modifie": bool(infos.get("profil_cv"))}
 
 
@@ -498,7 +497,7 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
 
     texte_offre = lire_texte(fichier(dossier, "offre.txt"))
     _chercher_couleurs(infos, contenu, texte_offre)
-    contenu, avertissements_textes = verifier_accroche(contenu, profil, texte_offre)
+    contenu = verifier_titre(contenu, texte_offre)
     cv = construire_cv(profil, contenu, infos["poste"])  # valide les identifiants même sans PDF demandé
     fichiers = []
     avertissements_cv = []
@@ -523,12 +522,12 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
     fichiers.append(fichier(dossier, "fiche.md"))
 
     avertissements = [f"Écart : {e}" for e in ecarts]
-    avertissements += cv.avertissements + avertissements_cv + avertissements_textes
+    avertissements += cv.avertissements + avertissements_cv
     if lettre.exists():
         avertissements += verifier_lettre(lire_texte(lettre), profil, min_mots=MOTS_MINI_LETTRE)
         extraits = yaml.safe_load(lire_texte(fichier(dossier, "extraits_profil.yaml"))) or {}
         avertissements += motivation_inventee(lire_texte(lettre), profil, extraits.get("angles") or [])
-        avertissements += lecons_pretees(lire_texte(lettre))
+        avertissements += lecons_pretees(lire_texte(lettre)) + verifier_citations(lire_texte(lettre), profil, infos["entreprise"])
 
     mail = fichier(dossier, "mail.txt")
     if "mail" in elements and not mail.exists() and contenu.mail:
@@ -581,10 +580,10 @@ def _chercher_couleurs(infos: dict, contenu: Contenu, texte_offre: str) -> None:
     primaire, secondaire, source = *_couleurs_logo(infos), LOGO
     if not primaire and site and not contenu.couleur_marque:
         (primaire, secondaire), source = charte.lire_couleurs(site), f"site {site}"
+        if not primaire:
+            infos["couleurs_essayees"] = site  # rien de net : on ne relit pas le site à chaque génération
     if primaire:
         infos["couleurs"] = {"primaire": primaire, "secondaire": secondaire, "source": source}
-    else:
-        infos["couleurs_essayees"] = site or "logo"  # rien de net : on ne réessaie pas à chaque génération
 
 
 LOGO = "logo officiel (Wikidata)"

@@ -185,3 +185,16 @@ def test_logo_puis_ia_puis_site(dossier_pret, monkeypatch):
     monkeypatch.setattr("app.charte.couleurs_du_logo", lambda nom, siren="": ("#0056A5", None))
     assert essai(contenu, site="https://acme.fr")["couleurs"] == {"primaire": "#0056A5", "secondaire": None, "source": d.LOGO}
     assert "couleurs" not in essai(contenu, entreprise=d.A_IDENTIFIER)  # entreprise inconnue : aucune recherche
+
+
+def test_wikidata_redemande_une_seule_fois(monkeypatch):
+    monkeypatch.setattr(charte.time, "sleep", lambda s: None)
+    reponses = [(429, {}), (200, {"search": [{"id": "Q1"}]}), (200, {}), (200, {})]
+
+    def get(url, **k):
+        code, donnees = reponses.pop(0)
+        r = Reponse(""); r.status_code, r.headers, r.json = code, {"Retry-After": "3"}, lambda: donnees
+        return r
+
+    assert charte._wikidata(get, action="wbsearchentities") == {"search": [{"id": "Q1"}]}
+    assert charte._wikidata(get, action="wbsearchentities") == {} and not reponses

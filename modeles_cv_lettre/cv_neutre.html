@@ -6,9 +6,9 @@
 <style>
 /* Modèle NEUTRE : base sobre, une seule page A4, prête à recevoir les couleurs de l'entreprise visée.
    Mêmes données et mêmes variables de couleur que cv.html (voir LISEZ-MOI.md de ce dossier). */
-@font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Regular.otf"); font-weight: 400; }
-@font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Bold.otf"); font-weight: 700; }
-@font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Italic.otf"); font-weight: 400; font-style: italic; }
+@font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Regular.otf"); font-weight: 400; unicode-range: U+0-2C, U+2E-10FFFF; }
+@font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Bold.otf"); font-weight: 700; unicode-range: U+0-2C, U+2E-10FFFF; }
+@font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Italic.otf"); font-weight: 400; font-style: italic; unicode-range: U+0-2C, U+2E-10FFFF; }
 @font-face { font-family: "Questrial"; src: url("{{ polices }}/Questrial-Regular.ttf"); }
 
 :root {
@@ -22,7 +22,7 @@
 @page { size: A4; margin: 0; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #fff; }
-body { font-family: "Glacial"; color: var(--texte); }
+body { font-family: "Glacial", "Questrial"; color: var(--texte); /* « - » : Questrial, plus court */ }
 a { color: inherit; text-decoration: none; }
 
 .page { width: 1032px; min-height: 1459px; zoom: 0.76909; background: #fff; display: flex; flex-direction: column; }
@@ -30,7 +30,7 @@ a { color: inherit; text-decoration: none; }
 /* ---- En-tête : nom, titre visé, coordonnées sur une ligne ---- */
 header { padding: 64px 72px 26px; border-top: 14px solid var(--bandeau); }
 .nom { font-family: "Questrial"; font-size: 46px; letter-spacing: .06em; text-transform: uppercase; color: var(--bandeau); line-height: 1.05; }
-.nom b { font-family: "Glacial"; font-weight: 700; }
+.nom b { font-family: "Glacial", "Questrial"; font-weight: 700; }
 .titre { margin-top: 10px; font-size: 24px; color: var(--texte); }
 .rythme { margin-top: 4px; font-size: 18px; color: var(--gris); }
 .contact { display: flex; flex-wrap: wrap; gap: 8px 26px; margin-top: 22px; list-style: none; font-size: 17px; color: var(--gris); }
@@ -81,7 +81,7 @@ ul.puces li::before { content: ""; position: absolute; left: 4px; top: 9px; widt
     <aside class="gauche">
       <section>
         <h2>Formation</h2>
-        <ul class="puces">{% for f in formation %}<li><b>{{ f.gras }}</b> – {{ f.texte }}</li>{% endfor %}</ul>
+        <ul class="puces">{% for f in formation %}<li><b>{{ f.gras }}</b> - {{ f.texte }}</li>{% endfor %}</ul>
       </section>
       {% if softskills %}<section>
         <h2>Qualités</h2>

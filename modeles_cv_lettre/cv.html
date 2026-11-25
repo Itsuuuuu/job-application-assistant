@@ -6,9 +6,9 @@
 <style>
 /* Reproduction du CV modèle (Canva, CV_Alternance_Cybersecurite). Mesures en pixels du modèle rendu à 1032 px de large,
    puis la page entière est ramenée à l'A4 par `zoom`. Seules les 4 couleurs ci-dessous changent d'un CV à l'autre. */
-@font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Regular.otf"); font-weight: 400; font-style: normal; }
-@font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Bold.otf"); font-weight: 700; font-style: normal; }
-@font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Italic.otf"); font-weight: 400; font-style: italic; }
+@font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Regular.otf"); font-weight: 400; font-style: normal; unicode-range: U+0-2C, U+2E-10FFFF; }
+@font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Bold.otf"); font-weight: 700; font-style: normal; unicode-range: U+0-2C, U+2E-10FFFF; }
+@font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Italic.otf"); font-weight: 400; font-style: italic; unicode-range: U+0-2C, U+2E-10FFFF; }
 @font-face { font-family: "Questrial"; src: url("{{ polices }}/Questrial-Regular.ttf"); }
 
 :root {
@@ -21,7 +21,7 @@
 @page { size: A4; margin: 0; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #fff; }
-body { font-family: "Glacial"; color: var(--texte); }
+body { font-family: "Glacial", "Questrial"; color: var(--texte); /* « - » : Questrial, plus court */ }
 a { color: inherit; }
 
 .page { width: 1032px; min-height: 1459px; zoom: 0.76909; display: flex; flex-direction: column; background: #fff; }
@@ -111,7 +111,7 @@ ul.puces li::before { content: ""; position: absolute; left: 10px; top: 9.5px; w
       </section>
       <section>
         <h2>Formation</h2>
-        <ul class="puces">{% for f in formation %}<li><b>{{ f.gras }}</b> – {{ f.texte }}</li>{% endfor %}</ul>
+        <ul class="puces">{% for f in formation %}<li><b>{{ f.gras }}</b> - {{ f.texte }}</li>{% endfor %}</ul>
       </section>
       {% if softskills %}<section>
         <h2>Softskills</h2>
