@@ -6,7 +6,7 @@ Ils ne contiennent **aucune donnée personnelle** : le contenu vient de ton prof
 | Fichier | Rôle |
 |---|---|
 | `cv_neutre.html` | **CV neutre** : base sobre, prête à recevoir les couleurs de l'entreprise visée |
-| `cv.html` | CV « Bandeau coloré » (le modèle d'origine) et sa variante « Épuré » |
+| `cv.html` | CV « Bandeau coloré » (reproduction du CV modèle : anthracite et gris sans entreprise) et sa variante « Épuré » |
 | `lettre.html` | **Lettre de motivation neutre**, aux mêmes couleurs que le CV de la candidature |
 | `polices/` | Polices libres (Glacial Indifference, Questrial ; licence OFL) |
 
@@ -19,13 +19,13 @@ Quatre variables CSS, calculées pour chaque candidature (`code/app/charte.py`) 
 
 | Variable | Rôle | D'où elle vient |
 |---|---|---|
-| `--bandeau` | couleur principale, foncée : nom, titres, bandeau | couleur principale de l'entreprise, assombrie pour que le blanc reste lisible |
+| `--bandeau` | couleur principale, foncée : nom, titres, bandeau | vraie couleur de l'entreprise, assombrie seulement si le blanc y serait illisible |
 | `--accent` | couleur vive : filets, puces | couleur secondaire de l'entreprise (sinon la principale, éclaircie) |
 | `--frise` | traits fins | nuance de l'accent |
 | `--fond-gauche` | fond très clair d'une colonne | la principale à 7 % dans du blanc |
 
-Ordre de confiance : **les couleurs que tu choisis** (onglet CV d'une candidature) > celles lues sur le **site
-officiel** de l'entreprise > celle que l'IA connaît avec certitude > les couleurs du modèle.
+Ordre de confiance : **les couleurs que tu choisis** (onglet CV d'une candidature) > celles du **logo officiel** de
+l'entreprise (Wikidata) > celle que l'IA connaît avec certitude > celles de son site officiel > les couleurs du modèle.
 
 ## Modifier un modèle
 

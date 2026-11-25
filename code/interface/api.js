@@ -152,6 +152,7 @@
           : { destinataire: '', objet: '', corps: '' },
         cv_url: genere ? '#cv' : null,
         cv_ats_url: genere ? '#cv-ats' : null,
+        profil_cv: { texte: 'Étudiant en informatique, avec une forte appétence pour les réseaux. Activement à la recherche d\'un stage chez ' + d.entreprise + '.', modifie: false },
         couleurs: { primaire: '#0B3D91', secondaire: '#F28C28', source: 'site https://exemple.fr', site: 'https://exemple.fr',
           palette: { bandeau: '#07285F', accent: '#F28C28', frise: '#DA720D', fond_gauche: '#EEF0F4' } },
       };
@@ -477,9 +478,14 @@
           questions_a_poser: ['Comment se passe l\'intégration d\'un alternant ?'], sources: ['https://exemple.fr/a-propos'] } };
       return { entretien: (db.entretiens || {})[d.id] || null, automatique: true, consigne: null };
     }
+    if ((m = path.match(/^\/api\/dossiers\/([^/]+)\/profil-cv$/))) {
+      const det = detailDe(trouveDossier(decodeURIComponent(m[1])));
+      det.profil_cv = body.texte ? { texte: body.texte, modifie: true } : { texte: 'Texte automatique (démo).', modifie: false };
+      return { profil_cv: det.profil_cv, message: 'Texte du profil enregistré : CV refait. (démo)' };
+    }
     if ((m = path.match(/^\/api\/dossiers\/([^/]+)\/couleurs$/))) {
       const det = detailDe(trouveDossier(decodeURIComponent(m[1])));
-      if (body.reinitialiser) det.couleurs = { primaire: null, secondaire: null, source: 'couleurs du modèle', site: det.couleurs.site, palette: { bandeau: '#0A1E46', accent: '#35D0EA', frise: '#00B7D4', fond_gauche: '#EDF5F9' } };
+      if (body.reinitialiser) det.couleurs = { primaire: null, secondaire: null, source: 'couleurs du modèle', site: det.couleurs.site, palette: { bandeau: '#2C3137', accent: '#C4CBD3', frise: '#9AA3AD', fond_gauche: '#F1F2F4' } };
       else if (body.site) det.couleurs = Object.assign({}, det.couleurs, { source: 'site ' + body.site, site: body.site });
       else det.couleurs = Object.assign({}, det.couleurs, { primaire: body.primaire, secondaire: body.secondaire, source: 'choisies par toi',
         palette: Object.assign({}, det.couleurs.palette, { bandeau: body.primaire, accent: body.secondaire || det.couleurs.palette.accent }) });
@@ -682,6 +688,7 @@
       mailto: (id) => request('GET', '/api/dossiers/' + enc(id) + '/mailto'),
       exporter: (id) => request('POST', '/api/dossiers/' + enc(id) + '/exporter'),
       couleurs: (id, corps) => request('PUT', '/api/dossiers/' + enc(id) + '/couleurs', corps),
+      profilCv: (id, texte) => request('PUT', '/api/dossiers/' + enc(id) + '/profil-cv', { texte }),
       entretien: (id) => request('GET', '/api/dossiers/' + enc(id) + '/entretien'),
       preparerEntretien: (id) => request('POST', '/api/dossiers/' + enc(id) + '/entretien'),
       statut: (id, statut) => request('POST', '/api/dossiers/' + enc(id) + '/statut', { statut }),

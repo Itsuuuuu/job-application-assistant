@@ -140,3 +140,76 @@ def test_formules_creuses_et_phrases_longues_signalees(profil):
     assert any("plus de 35 mots" in a for a in verifier_lettre(longue, profil))
     propre = "Madame, Monsieur,\n\nJ'ai développé une API en Python et livré le projet en deux semaines.\n\nCamille Test"
     assert not [a for a in verifier_lettre(propre, profil) if "creuse" in a or "35 mots" in a]
+
+
+# --- Motivations : seulement celles que tu as écrites --------------------------------------------------------------
+
+def _avec_motivations(profil, textes, angle="reseaux_cyber"):
+    p = profil.model_copy(deep=True)
+    next(a for a in p.recherche.angles if a.id == angle).motivations = textes
+    return p
+
+
+def test_motivations_envoyees_seulement_pour_l_orientation(profil):
+    from app.dossier import extraits_profil
+
+    p = _avec_motivations(profil, ["Chercher la faille avant les autres."])
+    assert extraits_profil(p, ["reseaux_cyber"])["motivations"] == ["Chercher la faille avant les autres."]
+    assert "motivations" not in extraits_profil(p, ["fullstack"])
+    assert "motivations" not in extraits_profil(profil, ["reseaux_cyber"])
+
+
+def test_motivation_inventee_signalee(profil):
+    from app.dossier import motivation_inventee
+
+    lettre = ("Ce hackathon a confirmé mon intérêt pour la digitalisation. Je code en Python. "
+              "Cela correspond à mon objectif de rapprocher le digital du terrain.")
+    assert len(motivation_inventee(lettre, profil, ["reseaux_cyber"])) == 2
+    assert motivation_inventee("Je code en Python. Je souhaite rejoindre votre équipe.", profil, ["reseaux_cyber"]) == []
+    ecrites = _avec_motivations(profil, ["Chercher et trouver la faille avant les personnes malintentionnées."])
+    assert len(motivation_inventee(lettre, ecrites, ["reseaux_cyber"])) == 2  # écrire une motivation n'autorise pas les autres
+    fidele = "Mon objectif : trouver la faille avant une personne malintentionnée, et chercher à comprendre."
+    assert motivation_inventee(fidele, ecrites, ["reseaux_cyber"]) == []
+    assert motivation_inventee(fidele, ecrites, ["fullstack"])  # écrite pour une autre orientation
+
+
+def test_motivation_inventee_dans_les_avertissements(dossier_pret, profil, contenu, monkeypatch):
+    from app.dossier import fichier, generer_documents
+    from app.securite import ecrire_texte
+
+    monkeypatch.setattr("app.cv_modele.chrome_disponible", lambda: False)
+    ecrire_texte(fichier(dossier_pret, "lettre.md"), "Madame, Monsieur,\n\nVotre offre confirme mon intérêt pour le spatial.\n")
+    avertissements = generer_documents(dossier_pret, profil=profil).avertissements
+    assert any("Motivation que tu n'as pas écrite" in a for a in avertissements)
+
+
+def test_style_imite_mais_jamais_source_de_faits(profil):
+    from app.dossier import extraits_profil
+    from app.profil import textes_du_profil
+
+    p = profil.model_copy(update={"style": ["Phrases simples, comme à l'oral."]})
+    assert extraits_profil(p, ["reseaux_cyber"])["style"] == ["Phrases simples, comme à l'oral."]
+    assert "style" not in extraits_profil(profil, ["reseaux_cyber"])
+    assert "Phrases simples, comme à l'oral." not in textes_du_profil(p)
+
+
+def test_tournures_d_ia_signalees(profil):
+    from app.dossier import verifier_lettre
+
+    texte = "Ce projet m’a confronté aux enjeux au cœur de la sécurité, ce qui illustre ma capacité à apprendre."
+    assert all(f in " ".join(verifier_lettre(texte, profil)) for f in ("m'a confronté", "au cœur de", "illustre ma capacité"))
+
+
+def test_lettre_trop_courte_signalee(profil):
+    from app.dossier import MOTS_MINI_LETTRE, verifier_lettre
+
+    assert any("courte" in a for a in verifier_lettre("Je code en Python.", profil, min_mots=MOTS_MINI_LETTRE))
+    assert not any("courte" in a for a in verifier_lettre("Je code en Python.", profil, nom="mail"))
+
+
+def test_lecon_pretee_signalee():
+    from app.dossier import lecons_pretees
+
+    lettre = "J’ai codé en Python. Cet outil m’a appris à protéger des données dans un système réparti. Je suis disponible."
+    assert len(lecons_pretees(lettre)) == 1 and "système réparti" in lecons_pretees(lettre)[0]
+    assert lecons_pretees("J'ai appris le Python à 42.") == []

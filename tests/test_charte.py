@@ -1,5 +1,6 @@
 """Couleurs de l'entreprise (charte graphique) : lues sur son site, appliquées au CV et à la lettre. Faux site, aucun réseau."""
 
+import json
 from collections import Counter
 
 import pytest
@@ -93,3 +94,94 @@ def test_site_dans_l_offre_lu_une_seule_fois(dossier_pret, monkeypatch):
     generer_documents(dossier_pret)
     assert lus == ["https://acme.fr/"]
     assert couleurs(dossier_pret)[1]["source"] == "site https://acme.fr/"
+
+
+def test_bouton_couleurs_du_site_avec_le_champ_vide(dossier_pret, monkeypatch):
+    from app.securite import ecrire_texte
+
+    monkeypatch.setattr("app.cv_modele.chrome_disponible", lambda: False)
+    monkeypatch.setattr("app.charte.lire_couleurs", lambda url: ("#E30613", None) if "acme" in url else (None, None))
+    ecrire_texte(fichier(dossier_pret, "offre.txt"), "Stage. Postuler : https://taleez.com/apply/stage")
+    with pytest.raises(ValueError, match="colle l'adresse"):  # avant : « Couleur invalide : format #RRGGBB »
+        changer_couleurs(dossier_pret, depuis_site=True)
+    fiche = {"prepare_le": "2026-11-25", "officielles": None, "fiche": {"site_officiel": "https://acme.fr"}}
+    ecrire_texte(fichier(dossier_pret, "entretien.json"), json.dumps(fiche))
+    assert changer_couleurs(dossier_pret, depuis_site=True)["source"] == "site https://acme.fr"
+    ecrire_texte(fichier(dossier_pret, "entretien.json"), "illisible")  # ne bloque pas : site déjà retenu
+    assert changer_couleurs(dossier_pret, depuis_site=True)["source"] == "site https://acme.fr"
+
+
+def test_outil_de_recrutement_pas_le_site_de_l_entreprise():
+    assert charte.site_dans_le_texte("Lien : https://taleez.com/apply/admin-sys") is None
+    assert charte.est_site_valide("https://www.jpee.fr") and not charte.est_site_valide("https://taleez.com")
+
+
+# --- Logo officiel (Wikidata) : faux serveur, aucun réseau ----------------------------------------------------------
+
+class Wikidata:
+    """Faux Wikidata + Commons. `entites` : {id: (nom, site, logo, siren)}, `logos` : {fichier: svg}."""
+    def __init__(self, entites, logos):
+        self.entites, self.logos, self.demandes = entites, logos, []
+
+    def __call__(self, url, params=None, **k):
+        self.demandes.append((url, params))
+        r = Reponse("")
+        if url == charte.WIKIDATA:
+            val = lambda v: [{"mainsnak": {"datavalue": {"value": v}}}] if v else []
+            r.json = lambda: ({"search": [{"id": i} for i in self.entites]} if params["action"] == "wbsearchentities" else
+                              {"entities": {i: {"labels": {"fr": {"value": n}}, "aliases": {}, "claims": {
+                                  "P856": val(s), "P154": val(lo), "P1616": val(si)}}
+                                  for i, (n, s, lo, si) in self.entites.items()}})
+        else:
+            r.text = self.logos.get(url.rsplit("/", 1)[-1], "")
+        return r
+
+
+vraie_lecture_logo = charte.couleurs_du_logo  # avant le blocage du conftest
+
+
+def test_couleurs_du_logo_officiel():
+    w = Wikidata({"Q1": ("Safran", None, None, None),  # la plante : ni site ni SIREN
+                  "Q2": ("Safran", "https://www.safran-group.com", "Safran 2016 logo.svg", "562082909")},
+                 {"Safran_2016_logo.svg": '<svg><path fill="#0056A5"/><path fill="#FFFFFF"/><path fill="#E2001A"/><path fill="#0056A5"/></svg>'})
+    assert vraie_lecture_logo("SAFRAN SA", get=w) == ("#0056A5", "#E2001A")
+    assert all("Safran" in str(p.get("search", "Safran")) or "SAFRAN" in str(p) for _, p in w.demandes if p)  # que le nom
+
+
+def test_logo_noir_reste_gris_sans_teinte_inventee():
+    w = Wikidata({"Q312": ("Apple", "https://apple.com", "Apple.svg", None)}, {"Apple.svg": '<svg><path d="M0 0"/></svg>'})
+    primaire, secondaire = vraie_lecture_logo("Apple", get=w)
+    assert (primaire, secondaire) == (charte.MARQUE_NOIRE, None)
+    r, v, b = (int(charte.palette(primaire)["accent"][i:i + 2], 16) for i in (1, 3, 5))
+    assert max(r, v, b) - min(r, v, b) < 20  # un gris, pas du rouge
+
+
+def test_logo_refuse_dans_le_doute():
+    svg = {"L.svg": '<svg><path fill="#0056A5"/></svg>', "N.svg": '<svg><path fill="red"/></svg>'}
+    assert vraie_lecture_logo("Acme", get=Wikidata({"Q1": ("Acme Records", "https://a.com", "L.svg", None)}, svg)) == (None, None)
+    assert vraie_lecture_logo("Acme", siren="111111111",
+                              get=Wikidata({"Q1": ("Acme", "https://a.com", "L.svg", "222222222")}, svg)) == (None, None)
+    assert vraie_lecture_logo("Acme", get=Wikidata({"Q1": ("Acme", "https://a.com", "N.svg", None)}, svg)) == (None, None)
+    assert vraie_lecture_logo("Acme", get=Wikidata({}, {})) == (None, None)
+
+
+def test_couleur_de_marque_reconnaissable():
+    assert charte.palette("#451DC7")["bandeau"] == "#451DC7"  # le vrai violet de Wavestone, plus assombri en marine
+    assert charte.palette("#E30613")["bandeau"] == "#E30613"
+    jaune = charte.palette("#FFD500")  # trop pâle pour un bandeau : anthracite, accent jaune
+    assert jaune["bandeau"] == charte.COULEURS_MODELE["bandeau"] and charte.contraste(jaune["accent"], jaune["bandeau"]) >= 3
+
+
+def test_logo_puis_ia_puis_site(dossier_pret, monkeypatch):
+    from app import dossier as d
+    from app.cv import Contenu
+
+    monkeypatch.setattr("app.charte.lire_couleurs", lambda url: ("#B24EE1", None))
+    contenu = Contenu.model_validate(yaml.safe_load(d.lire_contenu(dossier_pret)))
+    essai = lambda c, **i: (lambda infos: (d._chercher_couleurs(infos, c, ""), infos)[1])({"entreprise": "Acme"} | i)
+    assert essai(contenu, site="https://acme.fr")["couleurs"]["source"] == "site https://acme.fr"
+    ia = essai(contenu.model_copy(update={"couleur_marque": "#E30613"}), site="https://acme.fr")
+    assert "couleurs" not in ia and charte.couleurs_du_dossier(ia, "#E30613")[1]["source"] == "connue de l'IA"
+    monkeypatch.setattr("app.charte.couleurs_du_logo", lambda nom, siren="": ("#0056A5", None))
+    assert essai(contenu, site="https://acme.fr")["couleurs"] == {"primaire": "#0056A5", "secondaire": None, "source": d.LOGO}
+    assert "couleurs" not in essai(contenu, entreprise=d.A_IDENTIFIER)  # entreprise inconnue : aucune recherche

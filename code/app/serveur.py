@@ -15,7 +15,7 @@ from flask import Flask, abort, jsonify, request, send_file, send_from_directory
 from pydantic import ValidationError
 
 from app import automatique, documents, envoi, projets, securite, suivi
-from app.dossier import (changer_couleurs, consigne_claude, couleurs, exporter_pdf, fichier, enregistrer_lettre, enregistrer_mail_champs,
+from app.dossier import (changer_couleurs, changer_profil, profil_du_cv, consigne_claude, couleurs, exporter_pdf, fichier, enregistrer_lettre, enregistrer_mail_champs,
                          generer_documents, lien_mailto, lire_mail, preparer_offre_manuelle)
 from app.ia import ConfigIA, ErreurIA, charger_ia, enregistrer_cle, enregistrer_ia, etat, tester, verifier_config
 from app import jugement as _jugement
@@ -452,7 +452,14 @@ def dossier_detail(id_):
     return jsonify(statut=resume["statut"], ecarts=resume["ecarts"], fiche_markdown=_fiche_markdown(dossier, infos),
                    lettre=lire_texte(lettre) if lettre.exists() else "", mail=mail,
                    cv_url=url("cv.pdf"), cv_ats_url=url("cv_ats.pdf"), lettre_url=url("lettre.pdf"),
-                   couleurs=choix | {"palette": palette, "site": infos.get("site") or ""})
+                   couleurs=choix | {"palette": palette, "site": infos.get("site") or ""},
+                   profil_cv=profil_du_cv(dossier, infos))
+
+
+@app.put("/api/dossiers/<id_>/profil-cv")
+def dossier_profil_cv(id_):
+    resultat = changer_profil(_dossier(id_), str(corps().get("texte", "")))
+    return jsonify(profil_cv=resultat, message="Texte du profil enregistré : CV refait.")
 
 
 @app.get("/api/dossiers/<id_>/entretien")
@@ -477,7 +484,8 @@ def dossier_entretien_preparer(id_):
 def dossier_couleurs(id_):
     d = corps()
     choix = changer_couleurs(_dossier(id_), primaire=d.get("primaire", ""), secondaire=d.get("secondaire", ""),
-                             site=d.get("site", ""), reinitialiser=bool(d.get("reinitialiser")))
+                             site=d.get("site") or "", reinitialiser=bool(d.get("reinitialiser")),
+                             depuis_site=bool(d.get("depuis_site")))
     return jsonify(couleurs=choix, message="Couleurs appliquées : CV et lettre refaits.")
 
 

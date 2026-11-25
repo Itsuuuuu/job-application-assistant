@@ -23,7 +23,7 @@ def test_couleurs_lisibles(marque):
 
 def test_sans_couleur_on_garde_celles_du_modele():
     assert couleurs_entreprise(None) == COULEURS_MODELE == {
-        "bandeau": "#0A1E46", "accent": "#35D0EA", "frise": "#00B7D4", "fond_gauche": "#EDF5F9"}
+        "bandeau": "#2C3137", "accent": "#C4CBD3", "frise": "#9AA3AD", "fond_gauche": "#F1F2F4"}
 
 
 def test_couleur_marque_validee(contenu):
@@ -38,7 +38,7 @@ def test_textes_viennent_du_profil(profil, contenu):
         assert all(i in autorises for i in c["elements"])
     for p in d["projets"]:
         assert p["sous_titre"] in autorises
-        assert all(i in autorises or i.startswith("Projet en binôme. Ma part :") for i in p["puces"])
+        assert all(i in autorises or i.startswith("Ma part :") for i in p["puces"])
     assert d["prenom"] + " " + d["nom"] == profil.identite.nom
     texte = str(d)
     assert not [m for m in MARQUEURS if m in texte]
@@ -46,11 +46,11 @@ def test_textes_viennent_du_profil(profil, contenu):
 
 def test_paragraphe_et_titre(profil, contenu):
     d = donnees_cv(profil, contenu, INFOS, angle="reseaux_cyber")
-    assert d["titre"] == "Recherche alternance — Admin réseau"
+    assert d["titre"] == "Recherche alternance - Admin réseau"
     assert d["profil"].endswith("Activement à la recherche d'une alternance chez Entreprise Test, disponible dès janvier 2027.")
     assert "forte appétence pour la cybersécurité" in d["profil"]
     stage = donnees_cv(profil, contenu, INFOS | {"contrat": "stage"})
-    assert stage["titre"] == "Recherche stage — Admin réseau (dès janvier 2027)" and stage["rythme"] == ""
+    assert stage["titre"] == "Recherche stage - Admin réseau (dès janvier 2027)" and stage["rythme"] == ""
     spontanee = donnees_cv(profil, contenu, INFOS | {"type": "candidature_spontanee"})
     assert spontanee["titre"] == "Candidature spontanée en alternance"
 
@@ -82,7 +82,7 @@ def test_une_page_et_vraies_polices(tmp_path, profil, contenu):
 
 def test_titre_sans_repetition_du_contrat(profil, contenu):
     d = donnees_cv(profil, contenu, INFOS | {"contrat": "stage", "poste": "Stage développeur full stack", "disponibilite": ""})
-    assert d["titre"] == "Recherche stage — Développeur full stack"
+    assert d["titre"] == "Recherche stage - Développeur full stack"
 
 
 @pytest.mark.parametrize("texte, poste, attendu", [
@@ -95,3 +95,75 @@ def test_contrat_devine(texte, poste, attendu):
     from app.dossier import deviner_contrat
 
     assert deviner_contrat(texte, poste) == attendu
+
+
+# --- Le CV adapté à l'entreprise : titre, phrase de profil, compétences choisies ---------------------------------
+
+@pytest.mark.parametrize("poste, attendu", [
+    ("Stage - Comment sécuriser nos moyens de transports et garantir le maintien de le",
+     "Recherche stage - Comment sécuriser nos moyens de transports et garantir le maintien"),
+    ("Stage Assistant(e) Chef(fe) de Projet Digitalisation F/H", "Recherche stage - Assistant(e) Chef(fe) de Projet Digitalisation"),
+    ("Stage - Cybersécurité des SI industriels : comment maîtriser les risques liés à",
+     "Recherche stage - Cybersécurité des SI industriels : comment maîtriser les risques"),
+    ("Administrateur.rice Systèmes et Réseaux H/F (H/F)", "Recherche stage - Administrateur.rice Systèmes et Réseaux")])
+def test_titre_propre(poste, attendu):
+    from app.cv_modele import titre_vise
+
+    assert titre_vise({"poste": poste, "contrat": "stage"}) == attendu
+
+
+def test_competences_choisies_mot_pour_mot(profil, contenu):
+    lignes = profil.competences["developpement"]
+    choisi = contenu.model_copy(update={"competences_choisies": {"developpement": [lignes[-1], "Cobol inventé"]}})
+    blocs = {b["titre"]: b["elements"] for b in donnees_cv(profil, choisi, INFOS)["competences"]}
+    assert blocs["Développement / Scripting"] == [lignes[-1]]  # la ligne inventée n'apparaît pas
+    vide = contenu.model_copy(update={"competences_choisies": {"developpement": ["Cobol inventé"]}})
+    blocs = {b["titre"]: b["elements"] for b in donnees_cv(profil, vide, INFOS)["competences"]}
+    assert blocs["Développement / Scripting"] == lignes[:4]
+
+
+def test_phrase_de_profil_verifiee(profil, contenu):
+    from app.dossier import verifier_accroche
+
+    def garde(phrase, offre="Offre : administrer des serveurs Linux."):
+        c, av = verifier_accroche(contenu.model_copy(update={"profil_cv": phrase}), profil, offre)
+        return c.profil_cv, av
+
+    bonne = "Mes projets en Python répondent à vos besoins d'outils internes."
+    assert garde(bonne) == (bonne, [])
+    for mauvaise in ("Votre mission confirme mon intérêt pour le spatial.",  # motivation inventée
+                     "J'ai administré 350 serveurs en Python.",  # nombre absent
+                     "J'utilise Kubernetes au quotidien."):  # techno absente
+        gardee, av = garde(mauvaise)
+        assert gardee is None and "non gardée" in av[0], mauvaise
+    assert bonne in donnees_cv(profil, contenu.model_copy(update={"profil_cv": bonne}), INFOS)["profil"]
+    assert donnees_cv(profil, contenu, INFOS | {"profil_cv": "Mon texte."})["profil"] == "Mon texte."  # dernier mot
+
+
+def test_titre_court_seulement_avec_les_mots_de_l_offre(profil, contenu):
+    from app.dossier import verifier_accroche
+
+    offre = "Stage cybersécurité des transports"
+    ok, _ = verifier_accroche(contenu.model_copy(update={"titre_cv": "Cybersécurité des transports"}), profil, offre)
+    non, _ = verifier_accroche(contenu.model_copy(update={"titre_cv": "Directeur cybersécurité"}), profil, offre)
+    assert ok.titre_cv == "Cybersécurité des transports" and non.titre_cv is None
+
+
+def test_colonne_de_gauche_fixe(profil, contenu):
+    a = donnees_cv(profil, contenu, INFOS)
+    b = donnees_cv(profil, contenu.model_copy(update={"experiences": contenu.experiences[::-1]}), INFOS)
+    for champ in ("contact", "formation", "softskills", "experiences", "hobbies"):
+        assert a[champ] == b[champ]
+
+
+def test_changer_le_texte_du_profil(dossier_pret, profil, monkeypatch):
+    from app import dossier as d
+
+    monkeypatch.setattr("app.cv_modele.chrome_disponible", lambda: False)
+    monkeypatch.setattr(d, "charger_profil", lambda *a: profil)
+    auto = d.profil_du_cv(dossier_pret)
+    assert not auto["modifie"] and "Entreprise Test" in auto["texte"]
+    assert d.changer_profil(dossier_pret, "  Mon   texte. ") == {"texte": "Mon texte.", "modifie": True}
+    assert d.changer_profil(dossier_pret, "") == auto
+    with pytest.raises(ValueError, match="trop long"):
+        d.changer_profil(dossier_pret, "x" * 601)

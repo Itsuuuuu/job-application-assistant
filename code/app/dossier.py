@@ -40,7 +40,11 @@ CONSIGNE = "code/app/consigne_redaction.md"
 FORMULES_CREUSES = ["dynamique", "motivé", "motivée", "passionné", "passionnée", "rigoureux", "rigoureuse", "polyvalent",
                     "polyvalente", "je me permets", "n'hésitez pas", "prestigieuse", "leader", "véritable", "challenge",
                     "valeur ajoutée", "force de proposition", "au sein de votre structure", "je suis convaincu",
-                    "je suis convaincue", "fort de", "forte de", "depuis toujours"]
+                    "je suis convaincue", "fort de", "forte de", "depuis toujours",
+                    # tournures d'IA relevées dans de vraies lettres
+                    "illustre ma capacité", "me semble précieuse", "m'a confronté", "m'a confrontée", "au cœur de",
+                    "correspond directement à", "une démarche proche de"]
+MOTS_MINI_LETTRE = 220  # la consigne demande 250 à 350 mots
 MOTS_PAR_PHRASE = 35  # au-delà, la phrase est signalée comme trop longue
 
 # Technos à surveiller dans la lettre. Volontairement court : on l'allonge quand une offre l'exige.
@@ -69,6 +73,11 @@ def detecter_angles(texte_offre: str, profil: Profil) -> list[str]:
         return list(scores)
     meilleur = max(scores.values())
     return [a for a, s in scores.items() if s * 2 >= meilleur]
+
+
+def motivations_des(profil: Profil, angles: list[str]) -> list[str]:
+    """Les motivations écrites par le candidat pour ces orientations (aucune : la lettre n'en prête aucune)."""
+    return [m for a in profil.recherche.angles if a.id in angles for m in a.motivations]
 
 
 def extraits_profil(profil: Profil, angles: list[str], disponibilite: str = "", texte_offre: str = "") -> dict:
@@ -106,8 +115,11 @@ def extraits_profil(profil: Profil, angles: list[str], disponibilite: str = "", 
         projets.append(item)
 
     ident = profil.identite
+    motivations = motivations_des(profil, angles)
     return {
         "angles": angles,
+        **({"motivations": motivations} if motivations else {}),
+        **({"style": profil.style} if profil.style else {}),
         # Pour signer et situer le candidat. Téléphone et mail restent hors des extraits : le CV les ajoute lui-même.
         "candidat": {"nom": ident.nom, "ville": ident.ville, "permis_vehicule": ident.permis_vehicule},
         "recherche": {
@@ -240,7 +252,7 @@ def lire_contenu(dossier: Path) -> str:
     return texte
 
 
-def verifier_lettre(texte: str, profil: Profil, nom: str = "lettre", max_mots: int = 400) -> list[str]:
+def verifier_lettre(texte: str, profil: Profil, nom: str = "lettre", max_mots: int = 400, min_mots: int = 0) -> list[str]:
     """Signale ce qu'il faut relire (lettre ou mail). Ne corrige rien : tu gardes le dernier mot."""
     avertissements = [f"À compléter dans la {nom} : {m}" for m in re.findall(r"\[[^\]]*\]", texte)]
     avertissements += [f"Marqueur « {m} » présent dans la {nom}." for m in MARQUEURS if m in texte]
@@ -265,7 +277,98 @@ def verifier_lettre(texte: str, profil: Profil, nom: str = "lettre", max_mots: i
     mots = len(texte.split())
     if mots > max_mots:
         avertissements.append(f"{nom.capitalize()} longue : {mots} mots (maximum conseillé : {max_mots}).")
+    if mots < min_mots:
+        avertissements.append(f"{nom.capitalize()} courte : {mots} mots (minimum conseillé : {min_mots}). Ajoute des détails concrets.")
     return avertissements
+
+
+MOTIVATIONS = re.compile(r"passion|motiv|ambition|rêve|objectif|souhait|intérêt|enthousias|convaincu|curieu|envie|désir|"
+                         r"aspir|fascin|attir|confirm", re.I)
+
+
+MOTIVATION_PRETEE = re.compile(r"\b(?:mon|mes|ma) (?:intérêt|objectif|ambition|rêve|envie|passion|goût|aspiration)s?\b|passionn|fascin|"
+                               r"enthousias|m'attire|me tient à cœur", re.I)
+
+
+LECON_PRETEE = re.compile(r"\bm'(?:a|ont) (?:appris|permis|donné|préparé|amené|formé|sensibilisé|initié)\b", re.I)
+
+
+def lecons_pretees(texte: str) -> list[str]:
+    """« Ce projet m'a appris à… » : une leçon que le profil ne contient pas toujours. Signalée, tu tranches."""
+    phrases = re.split(r"(?<=[.!?])\s+", " ".join(texte.replace("’", "'").split()))
+    return [f"Est-ce vrai ? L'IA écrit ce qu'une expérience t'a apporté : « {p[:140]} »" for p in phrases if LECON_PRETEE.search(p)]
+
+
+def motivation_inventee(texte: str, profil: Profil, angles: list[str]) -> list[str]:
+    """Règle n°1 : les phrases de la lettre qui prêtent une motivation sans reprendre ce que tu as écrit pour cette
+    orientation (au moins deux mots significatifs en commun)."""
+    from app.offres import normaliser
+
+    mots = lambda t: {m for m in normaliser(MOTIVATION_PRETEE.sub(" ", t)).split() if len(m) > 4}  # noqa: E731
+    ecrites = mots(" ".join(motivations_des(profil, angles)))
+    phrases = re.split(r"(?<=[.!?])\s+", " ".join(texte.replace("’", "'").split()))
+    return [f"Motivation que tu n'as pas écrite dans ton profil, à retirer ou à confirmer : « {p[:120]} »"
+            for p in phrases if MOTIVATION_PRETEE.search(p) and len(mots(p) & ecrites) < 2]
+
+
+def verifier_accroche(contenu: Contenu, profil: Profil, texte_offre: str) -> tuple[Contenu, list[str]]:
+    """Règle n°1 pour les textes du CV proposés par l'IA : la phrase de profil est écartée au moindre doute (techno ou
+    nombre absent du profil, formule creuse, motivation que tu n'as pas écrite) ; le titre court, si un mot n'est pas
+    dans l'offre. Renvoie (contenu nettoyé, avertissements)."""
+    from app.offres import normaliser
+
+    changements, avertissements = {}, []
+    offre = normaliser(texte_offre)
+    if contenu.profil_cv:
+        soucis = verifier_lettre(contenu.profil_cv, profil, nom="phrase de profil", max_mots=40)
+        chiffres = lambda t: {re.sub(r"\D", "", n) for n in re.findall(r"\d[\d .,\u202f\xa0]*", t)}  # noqa: E731
+        inconnus = chiffres(contenu.profil_cv) - chiffres("\n".join(textes_du_profil(profil))) - chiffres(texte_offre)
+        if inconnus:
+            soucis.append(f"nombre absent du profil et de l'offre ({', '.join(sorted(inconnus))})")
+        if m := MOTIVATIONS.search(contenu.profil_cv):
+            soucis.append(f"motivation ou qualité que tu n'as pas écrite (« {m.group(0)}… »)")
+        if soucis:
+            changements["profil_cv"] = None
+            avertissements.append(f"Phrase de profil proposée par l'IA non gardée sur le CV : {soucis[0]}")
+    if contenu.titre_cv:
+        permis = set((offre + " " + normaliser(contenu.fiche.poste or "" if contenu.fiche else "")).split())
+        if any(len(mot) > 3 and mot not in permis for mot in normaliser(contenu.titre_cv).split()):
+            changements["titre_cv"] = None
+    return contenu.model_copy(update=changements), avertissements
+
+
+def _angle(dossier: Path, profil: Profil) -> str:
+    extraits = yaml.safe_load(lire_texte(fichier(dossier, "extraits_profil.yaml"))) or {}
+    return (extraits.get("angles") or [a.id for a in profil.recherche.angles] or [""])[0]
+
+
+def profil_du_cv(dossier: Path, infos: dict | None = None, profil: Profil | None = None) -> dict:
+    """Le paragraphe « Profil » du CV, pour l'onglet CV : {texte, modifie (écrit par toi)}."""
+    from app.cv_modele import paragraphe_profil
+
+    infos = infos or yaml.safe_load(lire_texte(fichier(dossier, "infos.yaml")))
+    if not fichier(dossier, "contenu.yaml").exists():
+        return {"texte": "", "modifie": False}
+    profil = profil or charger_profil()
+    contenu = Contenu.model_validate(yaml.safe_load(lire_contenu(dossier)))
+    contenu, _ = verifier_accroche(contenu, profil, lire_texte(fichier(dossier, "offre.txt")))
+    return {"texte": paragraphe_profil(profil, infos, _angle(dossier, profil), contenu.profil_cv),
+            "modifie": bool(infos.get("profil_cv"))}
+
+
+def changer_profil(dossier: Path, texte: str) -> dict:
+    """Ton texte pour le paragraphe « Profil » (vide : retour au texte automatique). Refait le CV."""
+    chemin = fichier(dossier, "infos.yaml")
+    infos = yaml.safe_load(lire_texte(chemin))
+    texte = " ".join((texte or "").split())
+    if len(texte) > 600:
+        raise ValueError("Texte trop long pour tenir sur une page : 600 caractères au plus.")
+    infos.pop("profil_cv", None)
+    if texte:
+        infos["profil_cv"] = texte
+    _ecrire_yaml(chemin, infos)
+    generer_documents(dossier, elements=["cv"])
+    return profil_du_cv(dossier)
 
 
 def trouver_emails(texte: str) -> list[str]:
@@ -395,6 +498,7 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
 
     texte_offre = lire_texte(fichier(dossier, "offre.txt"))
     _chercher_couleurs(infos, contenu, texte_offre)
+    contenu, avertissements_textes = verifier_accroche(contenu, profil, texte_offre)
     cv = construire_cv(profil, contenu, infos["poste"])  # valide les identifiants même sans PDF demandé
     fichiers = []
     avertissements_cv = []
@@ -419,9 +523,12 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
     fichiers.append(fichier(dossier, "fiche.md"))
 
     avertissements = [f"Écart : {e}" for e in ecarts]
-    avertissements += cv.avertissements + avertissements_cv
+    avertissements += cv.avertissements + avertissements_cv + avertissements_textes
     if lettre.exists():
-        avertissements += verifier_lettre(lire_texte(lettre), profil)
+        avertissements += verifier_lettre(lire_texte(lettre), profil, min_mots=MOTS_MINI_LETTRE)
+        extraits = yaml.safe_load(lire_texte(fichier(dossier, "extraits_profil.yaml"))) or {}
+        avertissements += motivation_inventee(lire_texte(lettre), profil, extraits.get("angles") or [])
+        avertissements += lecons_pretees(lire_texte(lettre))
 
     mail = fichier(dossier, "mail.txt")
     if "mail" in elements and not mail.exists() and contenu.mail:
@@ -443,23 +550,52 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
     return Resultat(fichiers=fichiers, avertissements=avertissements)
 
 
+def _site_connu(dossier: Path, infos: dict) -> str | None:
+    """Le site officiel déjà connu pour ce dossier (0 token, rien n'est deviné) : donné par toi, par l'IA en rédigeant,
+    trouvé dans la fiche Entretien, ou écrit dans l'offre."""
+    from app import charte, entretien
+
+    sites = [infos.get("site")]
+    if fichier(dossier, "contenu.yaml").exists():
+        sites.append(Contenu.model_validate(yaml.safe_load(lire_contenu(dossier))).site_entreprise)
+    try:
+        sites.append(((entretien.lire(dossier) or {}).get("fiche") or {}).get("site_officiel"))
+    except ValueError:  # fiche Entretien illisible : elle ne doit pas empêcher de changer les couleurs
+        pass
+    sites.append(charte.site_dans_le_texte(lire_texte(fichier(dossier, "offre.txt"))))
+    return next((s for s in sites if s and charte.est_site_valide(s)), None)
+
+
 def _chercher_couleurs(infos: dict, contenu: Contenu, texte_offre: str) -> None:
-    """Une seule fois par dossier : les vraies couleurs du site officiel, s'il est connu (lien dans l'offre, site donné
-    par l'IA ou par toi). Gardées dans infos.yaml ; tu peux les changer dans l'onglet CV."""
+    """Une seule fois par dossier, du plus fiable au moins fiable : le logo officiel de l'entreprise, la couleur que l'IA
+    connaît avec certitude, sinon son site officiel (parfois bruité : boutons, bannières). Gardées dans infos.yaml ;
+    tu peux les changer dans l'onglet CV."""
     from app import charte
 
     if infos.get("couleurs") or infos.get("couleurs_essayees"):
         return
     site = next((s for s in (infos.get("site"), contenu.site_entreprise, charte.site_dans_le_texte(texte_offre))
                  if s and charte.est_site_valide(s)), None)
-    if not site:
-        return
-    primaire, secondaire = charte.lire_couleurs(site)
-    infos["site"] = site
+    if site:
+        infos["site"] = site
+    primaire, secondaire, source = *_couleurs_logo(infos), LOGO
+    if not primaire and site and not contenu.couleur_marque:
+        (primaire, secondaire), source = charte.lire_couleurs(site), f"site {site}"
     if primaire:
-        infos["couleurs"] = {"primaire": primaire, "secondaire": secondaire, "source": f"site {site}"}
+        infos["couleurs"] = {"primaire": primaire, "secondaire": secondaire, "source": source}
     else:
-        infos["couleurs_essayees"] = site  # rien de net (ou site injoignable) : on ne réessaie pas à chaque génération
+        infos["couleurs_essayees"] = site or "logo"  # rien de net : on ne réessaie pas à chaque génération
+
+
+LOGO = "logo officiel (Wikidata)"
+
+
+def _couleurs_logo(infos: dict) -> tuple[str | None, str | None]:
+    from app import charte
+
+    if infos.get("entreprise") in (None, "", A_IDENTIFIER):
+        return None, None
+    return charte.couleurs_du_logo(infos["entreprise"], str(infos.get("siren") or ""))
 
 
 def couleurs(dossier: Path, infos: dict | None = None, contenu: Contenu | None = None) -> tuple[dict, dict]:
@@ -473,8 +609,10 @@ def couleurs(dossier: Path, infos: dict | None = None, contenu: Contenu | None =
 
 
 def changer_couleurs(dossier: Path, primaire: str = "", secondaire: str = "", site: str = "",
-                     reinitialiser: bool = False) -> dict:
-    """Tes couleurs (dernier mot), celles d'un site officiel, ou retour au modèle. Refait le CV et la lettre."""
+                     reinitialiser: bool = False, depuis_site: bool = False) -> dict:
+    """Tes couleurs (dernier mot), celles d'un site officiel, ou retour au modèle. Refait le CV et la lettre.
+
+    `depuis_site` sans adresse (bouton « Couleurs de l'entreprise », champ vide) : le logo officiel, sinon le site connu."""
     from app import charte
 
     chemin = fichier(dossier, "infos.yaml")
@@ -483,17 +621,22 @@ def changer_couleurs(dossier: Path, primaire: str = "", secondaire: str = "", si
         for cle in ("couleurs", "couleurs_essayees"):
             infos.pop(cle, None)
         infos["couleurs_essayees"] = infos.get("site") or "aucun"  # ne pas relire le site tout de suite
-    elif site:
+    elif site.strip() or depuis_site:
         site = site.strip()
-        if not site.startswith("http"):
-            site = "https://" + site
-        if not charte.est_site_valide(site):
-            raise ValueError("Donne l'adresse du site officiel de l'entreprise (pas un site d'annonces).")
-        primaire, secondaire = charte.lire_couleurs(site)
+        primaire, secondaire, source = (None, None, "") if site else (*_couleurs_logo(infos), LOGO)
         if not primaire:
-            raise ValueError("Aucune couleur nette trouvée sur ce site (ou site injoignable) : choisis-les toi-même.")
-        infos["site"] = site
-        infos["couleurs"] = {"primaire": primaire, "secondaire": secondaire, "source": f"site {site}"}
+            site = site or _site_connu(dossier, infos)
+            if not site:
+                raise ValueError("Ni logo officiel ni site connu pour cette entreprise : colle l'adresse de son site.")
+            if not site.startswith("http"):
+                site = "https://" + site
+            if not charte.est_site_valide(site):
+                raise ValueError("Donne l'adresse du site officiel de l'entreprise (pas un site d'annonces).")
+            (primaire, secondaire), source = charte.lire_couleurs(site), f"site {site}"
+            if not primaire:
+                raise ValueError("Aucune couleur nette trouvée sur ce site (ou site injoignable) : choisis-les toi-même.")
+            infos["site"] = site
+        infos["couleurs"] = {"primaire": primaire, "secondaire": secondaire, "source": source}
     else:
         couleur = re.compile(r"^#[0-9A-Fa-f]{6}$")
         if not couleur.match(primaire or "") or (secondaire and not couleur.match(secondaire)):
@@ -532,8 +675,7 @@ def _rendre_cv(profil: Profil, contenu: Contenu, infos: dict, cv, dossier: Path)
         with sortie_chiffree(fichier(dossier, "cv.pdf")) as pdf:
             rendre_cv_humain(cv, pdf)
         return ["Aucun navigateur Chrome, Chromium, Edge ou Brave trouvé : CV mis en forme simplifié, pas celui du modèle."]
-    extraits = yaml.safe_load(lire_texte(fichier(dossier, "extraits_profil.yaml"))) or {}
-    angle = (extraits.get("angles") or [a.id for a in profil.recherche.angles] or [""])[0]
+    angle = _angle(dossier, profil)
     palette, _ = couleurs(dossier, infos, contenu)
     with sortie_chiffree(fichier(dossier, "cv.pdf")) as pdf:
         return rendre_cv_modele(profil, contenu, infos, pdf, angle=angle, couleurs=palette)

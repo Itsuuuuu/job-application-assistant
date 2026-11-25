@@ -40,6 +40,7 @@ def parametres_isoles(tmp_path, monkeypatch):
     monkeypatch.setattr("app.dossier.EXPORT", tmp_path / "Telechargements")  # jamais dans ton vrai dossier
     monkeypatch.setattr("app.projets.DOSSIER", tmp_path / "mes_projets")
     monkeypatch.setattr("app.charte.lire_couleurs", lambda url: (None, None))  # jamais de vrai site lu
+    monkeypatch.setattr("app.charte.couleurs_du_logo", lambda *a, **k: (None, None))  # ni Wikidata
     monkeypatch.setattr("app.entretien.donnees_officielles", lambda *a, **k: None)  # ni l'annuaire officiel
     monkeypatch.setattr("app.jugement.DONNEES", tmp_path / "donnees")
     from app import jugement

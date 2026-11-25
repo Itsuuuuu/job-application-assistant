@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>CV {{ prenom }} {{ nom }}</title>
 <style>
-/* Reproduction du CV modèle (Canva, CV_alterance_THALES). Mesures en pixels du modèle rendu à 1032 px de large,
+/* Reproduction du CV modèle (Canva, CV_Alternance_Cybersecurite). Mesures en pixels du modèle rendu à 1032 px de large,
    puis la page entière est ramenée à l'A4 par `zoom`. Seules les 4 couleurs ci-dessous changent d'un CV à l'autre. */
 @font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Regular.otf"); font-weight: 400; font-style: normal; }
 @font-face { font-family: "Glacial"; src: url("{{ polices }}/GlacialIndifference-Bold.otf"); font-weight: 700; font-style: normal; }
@@ -30,23 +30,23 @@ a { color: inherit; }
 .bandeau { position: relative; height: 207px; flex: 0 0 207px; background: var(--bandeau); color: #fff; padding: 50px 96px 0 65px; }
 .nom { font-size: 50px; line-height: 1; letter-spacing: .085em; font-weight: 400; text-transform: uppercase; }
 .nom b { color: var(--accent); font-weight: 700; }
-.titre { margin-top: 8px; font-size: 27px; line-height: 35px; max-width: 800px; }
-.rythme { position: absolute; right: 126px; bottom: 26px; font-size: 19px; }
+.titre { margin-top: 8px; font-family: "Questrial"; font-size: 25.5px; line-height: 35px; max-width: 800px; }
+.rythme { position: absolute; right: 96px; bottom: 26px; font-family: "Questrial"; font-size: 18px; color: var(--accent); }
 .bandeau .filet { position: absolute; left: 65px; right: 96px; bottom: 18px; height: 2px; background: var(--accent); }
 
 /* ---- Corps : deux colonnes ---- */
 .corps { flex: 1; display: flex; }
-.gauche { width: 390px; flex: 0 0 390px; background: var(--fond-gauche); padding: 20px 20px 30px 50px; }
-.droite { flex: 1; position: relative; padding: 20px 75px 30px 67px; }
+.gauche { width: 390px; flex: 0 0 390px; background: var(--fond-gauche); padding: 20px 10px 12px 50px; }
+.droite { flex: 1; position: relative; padding: 20px 75px 12px 67px; }
 .frise { position: absolute; left: 22px; top: 32px; bottom: 0; width: 2px; background: var(--frise); }
 
 h2 { font-family: "Questrial"; font-weight: 400; font-size: 25px; letter-spacing: .4em; text-transform: uppercase;
-     color: var(--bandeau); padding-bottom: 8px; border-bottom: 2px solid var(--accent); }
-.gauche h2 { display: inline-block; padding-right: 4px; margin-bottom: 22px; }
+     color: var(--texte); padding-bottom: 8px; border-bottom: 2px solid var(--frise); }
+.gauche h2 { display: inline-block; padding-right: 4px; margin-bottom: 14px; }
 .gauche section + section { margin-top: 20px; }
-.droite h2 { margin-bottom: 18px; }
+.droite h2 { margin-bottom: 12px; }
 .droite section { position: relative; }
-.droite section + section { margin-top: 26px; }
+.droite section + section { margin-top: 18px; }
 
 /* Pastille de section sur la frise, et petits ronds devant chaque sous-titre */
 .pastille { position: absolute; left: -60px; top: -4px; width: 32px; height: 32px; border-radius: 50%;
@@ -57,25 +57,27 @@ h2 { font-family: "Questrial"; font-weight: 400; font-size: 25px; letter-spacing
 
 /* ---- Colonne gauche ---- */
 .contact { list-style: none; }
-.contact li { display: flex; align-items: center; gap: 15px; font-size: 17.5px; line-height: 24px; margin: 0 0 19px 16px; }
-.contact svg { width: 19px; height: 19px; flex: 0 0 19px; fill: var(--bandeau); }
+.contact li { display: flex; align-items: center; gap: 15px; font-size: 17.5px; line-height: 24px; margin: 0 0 14px 16px; }
+.contact svg { width: 21px; height: 21px; flex: 0 0 21px; fill: var(--texte); }
 .contact a { text-decoration: underline; text-underline-offset: 3px; }
 
 ul.puces { list-style: none; }
 ul.puces li { position: relative; padding-left: 28px; font-size: 17.5px; line-height: 23.5px; }
 ul.puces li::before { content: ""; position: absolute; left: 10px; top: 9.5px; width: 5px; height: 5px; border-radius: 50%; background: var(--texte); }
 .gauche ul.puces { margin-left: 0; }
-.hobby small { display: block; font-size: 16px; line-height: 21px; }
+.hobby small { display: block; font-size: 15px; line-height: 20px; }
 
 /* ---- Colonne droite ---- */
+.avec-rond { position: relative; }
+.avec-rond .rond { top: 5px; }
 .profil { font-style: italic; font-size: 16.5px; line-height: 21px; text-align: justify; }
-.bloc { position: relative; margin-top: 16px; }
+.bloc { position: relative; margin-top: 12px; }
 .bloc .rond { top: 6px; }
 .bloc h3 { font-size: 17px; line-height: 22px; font-weight: 700; }
 .bloc ul.puces { margin-top: 3px; }
-.bloc ul.puces li { font-size: 17px; line-height: 23px; }
-.projet .soustitre { font-style: italic; font-size: 17px; line-height: 23px; margin-bottom: 8px; }
-.projet ul.puces li { font-size: 12.8px; line-height: 19.5px; padding-left: 24px; }
+.bloc ul.puces li { font-size: 17px; line-height: 22px; }
+.projet .soustitre { font-style: italic; font-size: 17px; line-height: 22px; margin-bottom: 5px; }
+.projet ul.puces li { font-size: 14px; line-height: 19px; padding-left: 24px; }
 .projet ul.puces li::before { left: 9px; top: 8px; width: 4px; height: 4px; }
 
 /* ---- Variante « épuré » : même mise en page, fond blanc, la couleur seulement en accent ---- */
@@ -85,6 +87,7 @@ ul.puces li::before { content: ""; position: absolute; left: 10px; top: 9.5px; w
 .epure .bandeau .filet { display: none; }
 .epure .gauche { background: #fff; border-right: 1.5px solid var(--fond-gauche); }
 .epure h2 { border-bottom-color: var(--bandeau); }
+.epure .rythme { color: var(--texte); }
 </style>
 </head>
 <body>
@@ -129,7 +132,7 @@ ul.puces li::before { content: ""; position: absolute; left: 10px; top: 9.5px; w
       <section>
         <div class="pastille">{{ icones.profil | safe }}</div>
         <h2>Profil</h2>
-        <p class="profil">{{ profil }}</p>
+        <div class="avec-rond"><span class="rond"></span><p class="profil">{{ profil }}</p></div>
       </section>
       <section>
         <div class="pastille">{{ icones.diplome | safe }}</div>

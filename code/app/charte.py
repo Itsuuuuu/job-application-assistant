@@ -8,12 +8,13 @@ que l'IA connaît avec certitude, puis celles du modèle. La palette respecte le
 import colorsys
 import json
 import re
+import time
 from collections import Counter
-from urllib.parse import urljoin, urlparse
+from urllib.parse import quote, urljoin, urlparse
 
 import requests
 
-COULEURS_MODELE = {"bandeau": "#0A1E46", "accent": "#35D0EA", "frise": "#00B7D4", "fond_gauche": "#EDF5F9"}
+COULEURS_MODELE = {"bandeau": "#2C3137", "accent": "#C4CBD3", "frise": "#9AA3AD", "fond_gauche": "#F1F2F4"}
 ENTETES = {"User-Agent": "Mozilla/5.0 (assistant de candidature local ; lecture des couleurs du site)"}
 MAX_FEUILLES = 4  # feuilles de style lues au plus
 MAX_OCTETS = 800_000
@@ -21,7 +22,10 @@ MAX_OCTETS = 800_000
 ANNONCES = ("indeed.", "linkedin.", "welcometothejungle.", "hellowork.", "apec.", "francetravail.", "pole-emploi.",
             "labonnealternance.", "jobteaser.", "greenhouse.io", "lever.co", "ashbyhq.", "recruitee.", "personio.",
             "adzuna.", "himalayas.", "remotive.", "smartrecruiters.", "workday", "teamtailor.", "meteojob.",
-            "cadremploi.", "choisirleservicepublic.", "monster.", "glassdoor.", "jobs.", "data.gouv.", "gouv.fr/etablissement")
+            "cadremploi.", "choisirleservicepublic.", "monster.", "glassdoor.", "jobs.", "data.gouv.", "gouv.fr/etablissement",
+            # outils de recrutement utilisés par les entreprises pour recevoir les candidatures
+            "taleez.", "flatchr.", "recruitmentplatform.", "digitalrecruiters.", "talentsoft.", "workable.", "jobaffinity.",
+            "softy.pro", "beetween.", "breezy.", "pinpointhq.")
 
 
 # --- Couleurs et contraste ------------------------------------------------------------------------
@@ -47,21 +51,25 @@ def contraste(a: str, b: str) -> float:
 
 def _vive(h: float, s: float, fond: str, l_depart: float = 0.58) -> str:
     """Une couleur de teinte h, vive et lisible sur `fond` (contraste ≥ 3)."""
-    l, couleur = l_depart, _hexa(colorsys.hls_to_rgb(h, l_depart, max(s, 0.7)))
-    while contraste(couleur, fond) < 3 and l < 0.9:
+    s = max(s, 0.7) if s >= 0.1 else s  # une marque noire ou grise (Apple) garde un accent gris, pas une teinte inventée
+    l, couleur = l_depart, _hexa(colorsys.hls_to_rgb(h, l_depart, s))
+    while contraste(couleur, fond) < 3 and l < 0.96:
         l += 0.03
-        couleur = _hexa(colorsys.hls_to_rgb(h, l, max(s, 0.7)))
+        couleur = _hexa(colorsys.hls_to_rgb(h, l, s))
     return couleur
 
 
 def palette(primaire: str | None, secondaire: str | None = None) -> dict:
-    """Les 4 variables du gabarit. Primaire : bandeau foncé (texte blanc lisible, contraste ≥ 4,5) et fond teinté.
-    Secondaire : la couleur vive des filets et puces ; sans elle, une version vive de la primaire."""
+    """Les 4 variables du gabarit. Primaire : le bandeau, dans la vraie couleur de la marque (assombrie seulement si le
+    texte blanc n'y serait pas lisible, contraste ≥ 4,5), et le fond teinté. Secondaire : la couleur vive du nom ; sans
+    elle, une version claire de la primaire. Couleur trop pâle pour un bandeau (jaune) : elle devient l'accent."""
     if not primaire:
         return dict(COULEURS_MODELE)
+    if contraste(primaire, "#FFFFFF") < 2.5:
+        foncee = secondaire if secondaire and contraste(secondaire, "#FFFFFF") >= 4.5 else COULEURS_MODELE["bandeau"]
+        primaire, secondaire = foncee, primaire
     h, l, s = colorsys.rgb_to_hls(*_rvb(primaire))
-    l = min(l, 0.2)
-    bandeau = _hexa(colorsys.hls_to_rgb(h, l, s))  # assombrie comme #0A1E46
+    bandeau = primaire.upper()
     while contraste(bandeau, "#FFFFFF") < 4.5:
         l -= 0.02
         bandeau = _hexa(colorsys.hls_to_rgb(h, l, s))
@@ -72,7 +80,10 @@ def palette(primaire: str | None, secondaire: str | None = None) -> dict:
         h2, s2 = h, s
         accent = _vive(h, s, bandeau)
     h3, l3, s3 = colorsys.rgb_to_hls(*_rvb(accent))
-    frise = _hexa(colorsys.hls_to_rgb(h3, max(l3 - 0.1, 0.25), s3))
+    frise = accent  # traits de section, sur fond blanc : même teinte, assez foncée pour être vue
+    while contraste(frise, "#FFFFFF") < 2.4:
+        l3 -= 0.03
+        frise = _hexa(colorsys.hls_to_rgb(h3, l3, s3))
     fond = _hexa(tuple(0.07 * c + 0.93 for c in _rvb(bandeau)))  # bandeau mélangé à 7 % dans du blanc
     return {"bandeau": bandeau, "accent": accent, "frise": frise, "fond_gauche": fond}
 
@@ -101,9 +112,9 @@ PAR_DEFAUT = {"#B94A48", "#D9534F", "#5CB85C", "#F0AD4E", "#5BC0DE", "#337AB7", 
               "#DC3232", "#FFB900", "#2271B1", "#3B82F6", "#EF4444", "#10B981", "#F59E0B", "#6366F1", "#0000EE", "#551A8B"}
 
 
-def _marquee(hexa: str) -> bool:
-    """Une vraie couleur de marque : ni blanc, ni noir, ni gris, ni couleur par défaut d'un cadriciel."""
-    if hexa.upper() in PAR_DEFAUT:
+def _marquee(hexa: str, logo: bool = False) -> bool:
+    """Une vraie couleur de marque : ni blanc, ni noir, ni gris, ni (sur un site) couleur par défaut d'un cadriciel."""
+    if not logo and hexa.upper() in PAR_DEFAUT:
         return False
     h, l, s = colorsys.rgb_to_hls(*_rvb(hexa))
     return s >= 0.28 and 0.1 <= l <= 0.88
@@ -114,11 +125,11 @@ def _ecart_teinte(a: str, b: str) -> float:
     return min(abs(ha - hb), 1 - abs(ha - hb)) * 360
 
 
-def choisir(scores: Counter) -> tuple[str | None, str | None]:
+def choisir(scores: Counter, logo: bool = False) -> tuple[str | None, str | None]:
     """Couleur la plus présente, puis la suivante d'une autre teinte (≥ 25°). Les nuances proches sont regroupées."""
     groupes: list[list] = []  # [représentant, score]
     for couleur, n in scores.most_common():
-        if not _marquee(couleur):
+        if not _marquee(couleur, logo):
             continue
         proche = next((g for g in groupes if sum(abs(x - y) for x, y in zip(_rvb(g[0]), _rvb(couleur))) < 0.25), None)
         if proche:
@@ -178,6 +189,72 @@ def lire_couleurs(url: str) -> tuple[str | None, str | None]:
         return couleurs_du_site(url)
     except (requests.RequestException, ValueError):
         return None, None
+
+
+# --- Couleurs du logo officiel (Wikidata et Wikimedia Commons : API libres, sans clé, 0 token) ------------
+
+WIKIDATA = "https://www.wikidata.org/w/api.php"
+LOGOS = "https://commons.wikimedia.org/wiki/Special:FilePath/"
+MARQUE_NOIRE = "#1D1D1F"  # logo noir (Apple) : anthracite, plus doux que le noir pur à l'impression
+
+
+def _wikidata(get, **params) -> dict:
+    """Une question à Wikidata. S'il demande d'attendre (429), on attend le temps demandé (20 s au plus), une seule fois."""
+    for essai in range(2):
+        reponse = get(WIKIDATA, params=params | {"format": "json"}, timeout=15, headers=ENTETES)
+        if reponse.status_code != 429 or essai:
+            break
+        time.sleep(min(int(reponse.headers.get("Retry-After") or 5) + 1, 20))
+    return reponse.json()
+
+
+def _valeurs(entite: dict, propriete: str) -> list:
+    return [c["mainsnak"]["datavalue"]["value"] for c in (entite.get("claims") or {}).get(propriete, [])
+            if c.get("mainsnak", {}).get("datavalue") and c.get("rank") != "deprecated"]
+
+
+def _logo_officiel(entreprise: str, siren: str, get) -> str | None:
+    """Le fichier du logo (SVG) de l'entreprise. Même SIREN, ou exactement le même nom ET une organisation
+    (site officiel ou SIREN renseigné) : jamais un à-peu-près (« Safran » n'est pas l'épice)."""
+    from app.offres import nom_entreprise
+
+    nom = nom_entreprise(entreprise)
+    trouvees = _wikidata(get, action="wbsearchentities", search=entreprise, language="fr", limit=6).get("search") or []
+    if not nom or not trouvees:
+        return None
+    ids = [x["id"] for x in trouvees]
+    entites = _wikidata(get, action="wbgetentities", ids="|".join(ids), props="claims|labels|aliases",
+                        languages="fr|en")["entities"]
+    for id_ in ids:
+        e = entites.get(id_) or {}
+        sirens = _valeurs(e, "P1616")
+        noms = [x["value"] for x in (e.get("labels") or {}).values()]
+        noms += [a["value"] for liste in (e.get("aliases") or {}).values() for a in liste]
+        meme = siren in sirens if siren and sirens else nom in {nom_entreprise(n) for n in noms}
+        logo = next((n for n in _valeurs(e, "P154") if n.lower().endswith(".svg")), None)
+        if meme and logo and (sirens or _valeurs(e, "P856")):
+            return logo
+    return None
+
+
+def couleurs_du_logo(entreprise: str, siren: str = "", get=requests.get) -> tuple[str | None, str | None]:
+    """(primaire, secondaire) du logo officiel, ou (None, None). Ne lève jamais d'erreur. Seul le nom de l'entreprise
+    part sur Internet."""
+    try:
+        logo = _logo_officiel(entreprise, re.sub(r"\D", "", siren or "")[:9], get)
+        svg = _lire(LOGOS + quote(logo.replace(" ", "_")), get) if logo else ""
+    except (requests.RequestException, ValueError, KeyError, AttributeError, TypeError):
+        return None, None
+    if "<svg" not in svg:
+        return None, None
+    scores = Counter(c for v in HEXA.findall(svg) if (c := _normaliser("#" + v)))
+    scores.update(c for m in RGB.findall(svg) if (c := _normaliser(f"rgb({','.join(m)})")))
+    primaire, secondaire = choisir(scores, logo=True)
+    nommee = re.search(r"(?:fill|stroke)\s*[:=]\s*[\"']?\s*(?!none|black|white|currentcolor|inherit|url|transparent|#|rgb)[a-z]{3,}",
+                       svg, re.I)
+    if primaire or nommee:  # une couleur écrite en toutes lettres (« fill="red" ») n'est pas devinée
+        return primaire, secondaire
+    return MARQUE_NOIRE, None  # aucune couleur : logo noir
 
 
 # --- Le site officiel d'une offre -------------------------------------------------------------------

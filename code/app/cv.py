@@ -39,7 +39,7 @@ LIBELLES_COMPETENCES = {
     "web_contenu": "Web et contenu",
     "en_apprentissage": "En cours d'apprentissage",
 }
-MA_PART = "Projet en binôme. Ma part :"
+MA_PART = "Ma part :"
 PERMIS = "Permis et véhicule"
 LIBELLES_FIXES = {
     FORMATION, EXPERIENCES, PROJETS, COMPETENCES, LANGUES, QUALITES, INTERETS, MA_PART, PERMIS,
@@ -78,6 +78,10 @@ class Contenu(BaseModel):
     # Couleur principale de la marque de l'entreprise (#RRGGBB), seulement si Claude la connaît avec certitude.
     couleur_marque: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
     site_entreprise: str | None = Field(default=None, pattern=r"^https?://\S+$")  # le code y lit les vraies couleurs
+    # CV adapté à l'entreprise (facultatifs ; le code écarte ce qui ne vient pas du profil ou de l'offre)
+    titre_cv: str | None = Field(default=None, max_length=80)  # intitulé court du poste, avec les mots de l'offre
+    profil_cv: str | None = Field(default=None, max_length=320)  # une phrase du paragraphe « Profil »
+    competences_choisies: dict[str, list[str]] = {}  # par catégorie, les lignes du profil les plus utiles, mot pour mot
 
 
 @dataclass

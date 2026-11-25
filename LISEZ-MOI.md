@@ -77,8 +77,10 @@ Tout est détaillé dans `SECURITE.md`.
 
 - **Projets** : tous tes projets vont dans `mes_projets/` (ou « Mon profil » > Projets). Pour chaque offre,
   l'assistant prend les plus proches de l'offre (les technos comptent double) et l'IA garde les meilleurs pour le CV.
-- **Couleurs** : le CV et la lettre prennent les couleurs de l'entreprise, lues sur son site officiel. Dans l'onglet
+- **Couleurs** : le CV et la lettre prennent les couleurs de l'entreprise (logo officiel, sinon site). Dans l'onglet
   **CV** d'une candidature, tu vois l'aperçu et tu peux choisir tes propres couleurs ou revenir à celles du modèle.
+- **CV adapté à l'entreprise** : couleurs de son logo officiel, titre, texte du profil, compétences et projets choisis
+  pour l'offre. Le reste ne change pas. Tu peux réécrire le texte du profil et changer les couleurs (onglet **CV**).
 - **Modèles** : choisis la mise en page (neutre, bandeau, épurée) dans Réglages > Configuration ; les gabarits sont
   dans `modeles_cv_lettre/`.
 - **Entretien** : l'onglet **Entretien** d'une candidature prépare une fiche sur l'entreprise : sa carte d'identité

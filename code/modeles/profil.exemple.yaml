@@ -24,6 +24,7 @@ recherche:
       libelle: "Intitulé du poste que tu vises"
       mots_cles: ["mot-clé 1", "mot-clé 2", "mot-clé 3"]
       interet: "ton domaine"          # le CV dira : « avec une forte appétence pour ton domaine »
+      motivations: []                 # ce qui t'attire vraiment, avec tes mots : la lettre n'en invente jamais d'autre
 
 formation:                            # de la plus récente à la plus ancienne
   - ecole: "Nom de l'école"
@@ -65,3 +66,5 @@ softskills: ["Autonomie", "Travail d'équipe"]
 
 hobbies:
   - "Loisir : un détail, un autre détail"
+
+style: []                             # ta façon d'écrire (ton, mots) : imitée dans la lettre et le mail, jamais des faits

@@ -3,12 +3,13 @@
 Règle d'or (Consigne_generation_CV.md) : le modèle ne change pas. Seuls changent
 1. les couleurs (quatre variables, aux couleurs de l'entreprise visée : voir app/charte.py),
 2. certains textes : titre visé, rythme, paragraphe de profil, compétences et projets choisis pour l'offre.
-Règle n°1 : chaque texte vient du profil, de l'offre (entreprise, poste) ou de la recherche (disponibilité).
-Le paragraphe de profil est assemblé par le code, pas écrit par Claude.
+Règle n°1 : chaque texte vient du profil, de l'offre (entreprise, poste) ou de la recherche (disponibilité). Claude choisit
+compétences et projets (mot pour mot dans le profil) et propose une phrase du profil, vérifiée par le code ou écartée.
 La version ATS (cv_ats.pdf) ne change pas : voir app/cv.py.
 """
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -41,7 +42,7 @@ PERMIS = "Permis et véhiculé"
 
 ICONES = {  # SVG simples, colorés par le CSS (blanc sur pastille, ou couleur du bandeau)
     "telephone": '<svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 006.6 6.6l2.2-2.2a1 1 0 011-.25 11.4 11.4 0 003.6.57 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.45.57 3.57a1 1 0 01-.25 1z"/></svg>',
-    "mail": '<svg viewBox="0 0 24 24"><path d="M2 5.5A1.5 1.5 0 013.5 4h17A1.5 1.5 0 0122 5.5v13a1.5 1.5 0 01-1.5 1.5h-17A1.5 1.5 0 012 18.5zm2 .9v.2l8 5.3 8-5.3v-.2zm16 2.6l-8 5.2-8-5.2V18h16z"/></svg>',
+    "mail": '<svg viewBox="0 0 24 24"><path d="M3.5 4h17A1.5 1.5 0 0122 5.5v.6l-10 6.3L2 6.1v-.6A1.5 1.5 0 013.5 4z"/><path d="M2 8.4l10 6.3 10-6.3v10.1a1.5 1.5 0 01-1.5 1.5h-17A1.5 1.5 0 012 18.5z"/></svg>',
     "linkedin": '<svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zm4.2 7.4V17h2.1v-6.6zm1-3.3a1.2 1.2 0 100 2.4 1.2 1.2 0 000-2.4zm3.2 3.3V17h2.1v-3.4c0-.9.2-1.8 1.3-1.8s1.1 1 1.1 1.9V17H18v-3.8c0-1.9-.4-3-2.5-3-1 0-1.7.5-2 1v-.8z"/></svg>',
     "github": '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 00-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.4-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.6.3-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5a3.9 3.9 0 011-2.7 3.6 3.6 0 01.1-2.7s.8-.3 2.8 1a9.6 9.6 0 015 0c1.9-1.3 2.8-1 2.8-1 .4 1 .2 2 .1 2.7a3.9 3.9 0 011 2.7c0 3.9-2.3 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0012 2z"/></svg>',
     "voiture": '<svg viewBox="0 0 24 24"><path d="M5.5 5.5A2 2 0 017.4 4h9.2a2 2 0 011.9 1.5L20 10h.5a1.5 1.5 0 011.5 1.5V17a1 1 0 01-1 1h-1v1.5a1.5 1.5 0 01-3 0V18H7v1.5a1.5 1.5 0 01-3 0V18H3a1 1 0 01-1-1v-5.5A1.5 1.5 0 013.5 10H4zM7.5 6l-1.2 4h11.4l-1.2-4zM6 12.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zm12 0a1.5 1.5 0 100 3 1.5 1.5 0 000-3z"/></svg>',
@@ -73,14 +74,12 @@ def _formation(f) -> dict:
 
 
 def _experience(e) -> dict:
-    gras = (e.model_extra or {}).get("cv_gras") or e.titre.split(" - ")[0]
+    extra = e.model_extra or {}
+    gras = extra.get("cv_gras") or e.titre.split(" - ")[0]
+    if extra.get("cv_reste"):  # forme exacte du CV modèle, écrite dans le profil
+        return {"gras": gras, "reste": " " + _tiret(extra["cv_reste"])}
     reste = e.titre[len(gras):] if e.titre.startswith(gras) else " – " + e.titre
     return {"gras": gras, "reste": _tiret(f"{reste} ({e.periode})")}
-
-
-def _paire(qualites: list[str]) -> list[str]:
-    """« Autonomie, travail d'équipe » : la seconde qualité de la ligne commence par une minuscule, comme le modèle."""
-    return qualites[:1] + [q[0].lower() + q[1:] if q[1:2].islower() else q for q in qualites[1:]]
 
 
 def _hobby(texte: str) -> dict:
@@ -88,22 +87,27 @@ def _hobby(texte: str) -> dict:
     return {"titre": titre, "details": [d.strip() for d in details.split(", ") if d.strip()]}
 
 
-def titre_vise(infos: dict) -> str:
+def titre_vise(infos: dict, titre_court: str | None = None) -> str:
     if infos.get("type") == "candidature_spontanee":
         return "Candidature spontanée en alternance"
     contrat = infos.get("contrat", "alternance")
-    poste = infos["poste"]
-    if poste.lower().startswith(contrat + " "):  # « Stage développeur » -> « Recherche stage — Développeur »
-        poste = poste[len(contrat) + 1:]
-        poste = poste[:1].upper() + poste[1:]
-    titre = f"Recherche {'CDI' if contrat == 'cdi' else contrat} — {poste}"
+    poste = titre_court or infos["poste"]
+    # « Stage - Développeur H/F » -> « Développeur » ; un intitulé coupé par la source ne finit pas sur « de le »
+    poste = re.sub(rf"^{contrat}\b[\s:–—-]*", "", poste, flags=re.I)
+    poste = re.sub(r"\s*[(\[]?\b[HF]\s?/\s?[HF]\b[)\]]?", "", poste, flags=re.I).strip(" -–—:,")
+    poste = re.sub(r"(?:\s+(?:de|du|des|le|la|les|un|une|et|à|au|aux|en|sur|pour|avec|dans|par|liés|l'|d'))+$", "", poste, flags=re.I)
+    poste = poste[:1].upper() + poste[1:]
+    titre = f"Recherche {'CDI' if contrat == 'cdi' else contrat} - {poste}"
     if contrat == "stage" and infos.get("disponibilite"):
         titre += f" ({infos['disponibilite']})"
     return titre
 
 
-def paragraphe_profil(profil: Profil, infos: dict, angle: str) -> str:
-    """Assemblé par le code : phrase du profil + intérêt selon l'angle + entreprise et disponibilité."""
+def paragraphe_profil(profil: Profil, infos: dict, angle: str, accroche: str | None = None) -> str:
+    """Ton texte s'il existe (dernier mot). Sinon, assemblé par le code : phrase du profil + intérêt selon l'angle
+    + `accroche` (phrase adaptée à l'entreprise, vérifiée par dossier.verifier_accroche) + entreprise et disponibilité."""
+    if infos.get("profil_cv"):
+        return infos["profil_cv"]
     debut = (profil.formation[0].model_extra or {}).get("cv_profil") or \
         f"Étudiant à {profil.formation[0].ecole}, je prépare : {profil.formation[0].diplome}"
     # Ce qui attire le candidat, selon l'orientation de l'offre : profil -> recherche.angles[].interet
@@ -115,7 +119,18 @@ def paragraphe_profil(profil: Profil, infos: dict, angle: str) -> str:
         recherche += f" chez {infos['entreprise']}"
     if infos.get("disponibilite"):
         recherche += f", disponible {infos['disponibilite']}"
-    return " ".join(phrases + [recherche + "."])
+    return " ".join(phrases + ([accroche.strip()] if accroche else []) + [recherche + "."])
+
+
+MAX_LIGNES = 4  # compétences par catégorie et lignes de qualités : comme le CV modèle
+MAX_QUALITES = 5
+
+
+def lignes_competences(profil: Profil, categorie: str, choisies: list[str] | None) -> list[str]:
+    """Les lignes d'une catégorie : celles choisies pour l'offre (mot pour mot dans le profil, sinon ignorées),
+    sinon les premières du profil."""
+    lignes = profil.competences[categorie]
+    return ([c for c in dict.fromkeys(choisies or []) if c in lignes] or lignes)[:MAX_LIGNES]
 
 
 def donnees_cv(profil: Profil, contenu: Contenu, infos: dict, angle: str = "",
@@ -134,9 +149,7 @@ def donnees_cv(profil: Profil, contenu: Contenu, infos: dict, angle: str = "",
         contact.append({"icone": "voiture", "texte": PERMIS, "lien": ""})
     contact.append({"icone": "lieu", "texte": ident.ville, "lien": ""})
 
-    experiences = {e.id: e for e in profil.experiences}
-    ordre = [i for i in contenu.experiences if i in experiences] or [e.id for e in profil.experiences]
-    ordre += [e.id for e in profil.experiences if e.id not in ordre]  # le modèle les liste toutes
+    # La colonne de gauche ne change pas d'un CV à l'autre (CV modèle) : toutes les expériences, dans l'ordre du profil.
     categories = [c for c in contenu.competences if c in profil.competences and profil.competences[c]][:max_categories]
     projets = {p.id: p for p in profil.projets}
 
@@ -148,16 +161,16 @@ def donnees_cv(profil: Profil, contenu: Contenu, infos: dict, angle: str = "",
 
     contrat = infos.get("contrat", "alternance")
     return {
-        "prenom": prenom, "nom": nom, "titre": titre_vise(infos),
+        "prenom": prenom, "nom": nom, "titre": titre_vise(infos, contenu.titre_cv),
         "rythme": profil.recherche.rythme_alternance if contrat == "alternance" or infos.get("type") == "candidature_spontanee" else "",
         "contact": contact,
         "formation": [_formation(f) for f in profil.formation],
-        # Deux qualités par ligne, comme le modèle (« Autonomie, travail d'équipe »)
-        "softskills": [", ".join(_paire(profil.softskills[i:i + 2])) for i in range(0, len(profil.softskills), 2)],
-        "experiences": [_experience(experiences[i]) for i in ordre if experiences[i].dans_cv],
+        "softskills": profil.softskills[:MAX_QUALITES],  # une ligne chacune, comme le modèle
+        "experiences": [_experience(e) for e in profil.experiences if e.dans_cv],
         "hobbies": [_hobby(h) for h in profil.hobbies],
-        "profil": paragraphe_profil(profil, infos, angle),
-        "competences": [{"titre": TITRES_COMPETENCES.get(c, c), "elements": profil.competences[c]} for c in categories],
+        "profil": paragraphe_profil(profil, infos, angle, contenu.profil_cv),
+        "competences": [{"titre": TITRES_COMPETENCES.get(c, c),
+                         "elements": lignes_competences(profil, c, contenu.competences_choisies.get(c))} for c in categories],
         "projets": liste_projets,
         "couleurs": couleurs or palette(contenu.couleur_marque),
     }

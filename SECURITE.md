@@ -168,7 +168,7 @@ du serveur local (`default-src 'self'`).
 - Les données restent sur l'ordinateur : pas de serveur distant de l'application, pas de compte.
 - **Ce qui sort, en plus de l'IA** (aucune donnée personnelle) : le nom de l'entreprise visée vers l'annuaire officiel
   des entreprises (data.gouv.fr, pour l'onglet Entretien) et la lecture de la page d'accueil publique de son site
-  (pour ses couleurs). Un site protégé contre les robots est respecté : on choisit alors les couleurs soi-même.
+  (pour ses couleurs) et vers Wikidata (son logo officiel). Un site protégé contre les robots est respecté : on choisit alors les couleurs soi-même.
 - **Liens affichés** : seuls les liens `http(s)://` venant de l'IA sont gardés (fiche entretien), jamais
   `javascript:` qui pourrait s'exécuter dans l'interface.
 - **Projets** : `mes_projets/` est chiffré comme le reste ; seuls son mode d'emploi et un exemple fictif sont en clair.

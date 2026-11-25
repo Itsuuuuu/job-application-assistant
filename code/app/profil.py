@@ -47,6 +47,7 @@ class Angle(Souple):
     libelle: str = ""
     mots_cles: list[str] = []  # mots qui, dans une offre, désignent cette orientation (détection sans token)
     interet: str = ""  # fin de la phrase du CV : « avec une forte appétence pour <interet> »
+    motivations: list[str] = []  # ce qui t'attire vraiment, avec tes mots : la seule source des motivations d'une lettre
 
     @property
     def mots(self) -> list[str]:
@@ -125,6 +126,7 @@ class Profil(Souple):
     langues: list[Langue]
     softskills: list[str] = []
     hobbies: list[str] = []
+    style: list[str] = []  # ta façon d'écrire (ton, mots, longueur) : imitée dans la lettre et le mail, jamais une source de faits
 
 
 def preparer_profil_vierge() -> bool:
@@ -182,5 +184,5 @@ def textes_du_profil(profil: Profil) -> set[str]:
             for v in valeur:
                 parcourir(v)
 
-    parcourir(profil.model_dump())
+    parcourir(profil.model_dump(exclude={"style"}))
     return textes
