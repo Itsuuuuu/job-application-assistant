@@ -13,6 +13,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, ValidationError
 
 from app.memoire import Memoire
+from app.offres import palier_du_dessous, residence_hors_france, stage_pre_embauche
 from app.profil import DONNEES, DOSSIER_PROFIL
 from app.masque import demasquer, masquer
 from app.securite import ecrire_texte, lire_texte
@@ -41,7 +42,13 @@ def preparer_jugement(memoire: Memoire | None = None, reglages: Reglages | None 
     reglages = reglages or charger_reglages()
     dossier = Path(dossier or DONNEES)
     restant = max(0, reglages.max_jugees_par_jour - memoire.compte_du_jour("jugees"))
-    offres = list(memoire.offres("a_juger"))[:restant]
+    offres = []
+    for o in memoire.offres("a_juger"):  # résidence exigée hors de France : écartée par le code, jamais envoyée à l'IA
+        if pays := residence_hors_france(f"{o['titre']} {o['description'] or ''}"):
+            memoire.modifier("offre", o["id"], statut="ecartee", raison=f"Résidence exigée hors de France ({pays}), "
+                             "détecté par le code", juge_le=datetime.now().isoformat(timespec="seconds"))
+        elif len(offres) < restant:
+            offres.append(o)
     lot, correspondance = dossier / CHEMIN_LOT.name, dossier / CHEMIN_CORRESPONDANCE.name
     if not offres:
         return lot, 0
@@ -210,6 +217,9 @@ def importer_jugement(memoire: Memoire | None = None, reglages: Reglages | None 
         if ligne is None or ligne["statut"] != "a_juger":
             continue  # déjà jugée : jamais deux fois
         vus.add(str(j.n))
+        if stage_pre_embauche(f"{ligne['titre']} {ligne['description'] or ''}") and j.score > palier_du_dessous(j.score):
+            j.score = palier_du_dessous(j.score)  # demande de l'utilisateur : une catégorie plus bas
+            j.raison = f"Stage de fin d'études en pré-embauche, note baissée. {j.raison}"[:150]
         statut = "retenue" if j.score >= reglages.seuil else "ecartee"
         memoire.modifier("offre", id_, statut=statut, score=j.score, raison=j.raison, niveau_requis=j.niveau_requis,
                          juge_le=maintenant)

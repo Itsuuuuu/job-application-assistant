@@ -155,6 +155,9 @@ sans « H/F », même contrat) n'est gardée qu'une fois, depuis la première so
   Welcome to the Jungle, HelloWork, APEC, JobTeaser, LinkedIn, Indeed (pas d'API publique pour un candidat), envoi de
   candidature La Bonne Alternance (refusé aux usages individuels). Le reste s'ajoute à la main (lien ou fichier).
 - Pré-filtre évident en plus (0 token) : intitulé « senior / lead / directeur… » écarté avec sa raison.
+- Deux règles de l'utilisateur, par le code (0 token, `offres.py`) : offre qui exige de résider ou d'avoir le droit de
+  travailler hors de France (France, Europe ou monde acceptés) écartée avant le jugement, avec sa raison, jamais envoyée
+  à l'IA ; stage de fin d'études en pré-embauche : note baissée d'une catégorie après le jugement (16 -> 13,5 ; 12 -> 9,5).
 
 ## Adresses des candidatures spontanées (`code/app/adresses.py`)
 Les sources n'en donnent pas. Code d'abord (pages contact / mentions légales du site connu, 0 token), sinon Claude (Haiku)

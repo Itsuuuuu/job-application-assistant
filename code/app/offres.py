@@ -98,6 +98,56 @@ SEXE = re.compile(r"\b(h f|f h|hf|fh|h f x|f h x|h f n|m f|f m|m w d)\b")
 SENIOR = re.compile(r"\b(senior|sr|lead|principal|staff|head of|directeur|directrice|director|chief|vp|cto|cio)\b")
 
 
+# --- Deux règles de l'utilisateur, appliquées par le code (0 token) -------------------------------------------
+
+# Résidence exigée : une offre qui demande de vivre (ou d'avoir le droit de travailler) dans un autre pays est écartée.
+EXIGENCE_LIEU = re.compile(
+    r"\b(?:reside|residing|resident (?:of|in)|residents? of|based (?:in|out of)|located (?:in|within)|living in|live in|"
+    r"eligible to work in|authori[sz]ed to work in|right to work in|work (?:permit|authori[sz]ation) (?:in|for)|"
+    r"(?:open|available|restricted) (?:only )?to (?:candidates|applicants|residents)(?: (?:in|from|of))?|"
+    r"candidates? (?:from|in|based in|located in)|"
+    r"resid(?:ant|er|ence) (?:en|au|aux|a|dans)|domicilie (?:en|au|aux)|autorisation de travail (?:en|au|aux|pour)|"
+    r"pays de residence)\b((?: \w+){1,6})")
+LIEUX_OK = re.compile(r"\b(?:france|french|francais|europe|european|europeenne|eu|eea|emea|ue|worldwide|anywhere|monde)\b")
+PAYS_ETRANGERS = re.compile(r"\b(?:united states|usa|u s|us|america|north america|canada|united kingdom|uk|england|great britain|"
+                            r"ireland|germany|spain|portugal|italy|netherlands|belgium|switzerland|luxembourg|poland|romania|"
+                            r"india|brazil|mexico|argentina|colombia|latam|latin america|philippines|australia|new zealand|"
+                            r"singapore|japan|china|israel|south africa|nigeria|kenya|uae|dubai|morocco|tunisia|apac|asia|"
+                            r"africa|americas|etats unis|amerique|royaume uni|angleterre|irlande|allemagne|espagne|italie|"
+                            r"pays bas|belgique|suisse|pologne|roumanie|inde|bresil|mexique|australie|japon|chine|maroc|"
+                            r"tunisie|algerie|quebec)\b")
+
+
+def residence_hors_france(texte: str) -> str:
+    """Le pays exigé hors de France (« you must reside in the United States »), ou "" (France, Europe ou rien de tel)."""
+    for m in EXIGENCE_LIEU.finditer(normaliser(texte)):
+        suite = m.group(1)
+        if (pays := PAYS_ETRANGERS.search(suite)) and not LIEUX_OK.search(suite):
+            return pays.group(0)
+    return ""
+
+
+# Stage de fin d'études en pré-embauche : l'entreprise vise un CDI à la sortie, pas un étudiant qui poursuit son cursus.
+PRE_EMBAUCHE = re.compile(r"\b(?:pre embauche|pre recrutement|en vue d une embauche|perspective d embauche|embauche a l issue|"
+                          r"cdi a l issue|debouch\w* sur (?:un|une) (?:cdi|embauche)|with a view to hiring|pre hire|"
+                          r"leading to a permanent)\b")
+FIN_D_ETUDES = re.compile(r"\b(?:fin d etudes|end of studies|final year|graduation internship)\b")
+PALIERS = (14, 10)  # catégories des « Offres trouvées » : vraiment pertinentes, pertinentes, peu pertinentes
+
+
+def stage_pre_embauche(texte: str) -> bool:
+    t = normaliser(texte)
+    return bool(FIN_D_ETUDES.search(t) and PRE_EMBAUCHE.search(t))
+
+
+def palier_du_dessous(score: float) -> float:
+    """La note juste sous la catégorie de l'offre (16 -> 13,5 ; 12 -> 9,5) ; déjà en bas : inchangée."""
+    for palier in PALIERS:
+        if score >= palier:
+            return palier - 0.5
+    return score
+
+
 def nom_entreprise(nom: str) -> str:
     """« JP Énergie Environnement SAS » et « jp energie environnement » -> la même chose."""
     return " ".join(FORMES_JURIDIQUES.sub(" ", normaliser(nom)).split())

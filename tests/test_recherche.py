@@ -299,3 +299,60 @@ def test_ancienne_cle_en_clair_passe_au_trousseau(tmp_path):
     assert cle_facultative("LBA_API_KEY") == "ma-vraie-cle-123"
     assert keyring.get_password("assistant-candidature-cles", "LBA_API_KEY") == "ma-vraie-cle-123"
     assert not (tmp_path / ".env").exists()
+
+
+# --- Règles de l'utilisateur : résidence hors de France, stage de fin d'études en pré-embauche ----------------------
+
+@pytest.mark.parametrize("texte, attendu", [
+    ("You must reside in the United States for the whole internship.", "united states"),
+    ("Candidates located within the US only.", "us"),
+    ("Only open to candidates based in Canada or Mexico.", "canada"),
+    ("Être résidant au Royaume-Uni et autorisation de travail au Royaume-Uni.", "royaume uni"),
+    ("Pays de résidence : Belgique.", "belgique"),
+    ("Remote, open to candidates located in Europe or the United States.", ""),  # l'Europe est acceptée
+    ("Must be based in France, in our Paris office.", ""),
+    ("Vous serez basé au Havre, au sein de notre équipe.", ""),
+    ("Accompagner les résidents de l'établissement.", ""),  # un EHPAD, pas une exigence de lieu
+    ("Join us! We are based in a friendly team.", ""),
+])
+def test_residence_hors_france(texte, attendu):
+    from app.offres import residence_hors_france
+
+    assert residence_hors_france(texte) == attendu
+
+
+def test_stage_pre_embauche_et_palier():
+    from app.offres import palier_du_dessous, stage_pre_embauche
+
+    assert stage_pre_embauche("Tous nos stages de fin d'études s'inscrivent dans une logique de pré-embauche.")
+    assert stage_pre_embauche("Final year internship, with a view to hiring.")
+    assert not stage_pre_embauche("Stage de fin d'études de 6 mois.") and not stage_pre_embauche("Pré-embauche possible.")
+    assert [palier_du_dessous(n) for n in (17, 14, 13.5, 10, 8)] == [13.5, 13.5, 9.5, 9.5, 8]
+
+
+def test_jugement_applique_les_deux_regles(tmp_path):
+    import json
+
+    from app.jugement import importer_jugement, preparer_jugement
+    from app.reglages import Reglages
+    from app.securite import ecrire_texte, lire_texte
+
+    resume = tmp_path / "resume.md"
+    resume.write_text("- Profil de test.", encoding="utf-8")
+    usa = offre(id_="usa", titre="Stage cyber", description="You must reside in the United States.")
+    pre = offre(id_="pre", titre="Stage réseau", description="Tous nos stages de fin d'études s'inscrivent dans une "
+                "logique de pré-embauche.")
+    ok = offre(id_="ok", titre="Stage admin", description="Stage au Havre.")
+    with Memoire(tmp_path / "o.db") as m:
+        for o in (usa, pre, ok):
+            m.enregistrer(o, "a_juger")
+        _, n = preparer_jugement(m, Reglages(), chemin_resume=resume, dossier=tmp_path)
+        assert n == 2 and m.ligne("offre", usa.id)["statut"] == "ecartee"
+        assert "united states" in m.ligne("offre", usa.id)["raison"]
+        assert "reside" not in lire_texte(tmp_path / "lot_a_juger.md")  # jamais envoyée à l'IA
+        lot = json.loads(lire_texte(tmp_path / "lot_correspondance.json"))
+        ecrire_texte(tmp_path / "jugement.json", json.dumps(
+            [{"n": int(k), "score": 16, "raison": "Bon profil", "niveau_requis": "junior"} for k in lot]))
+        importer_jugement(m, Reglages(), dossier=tmp_path, verifier=lambda ligne: None)
+        a, b = m.ligne("offre", pre.id), m.ligne("offre", ok.id)
+        assert (a["score"], b["score"]) == (13.5, 16) and a["raison"].startswith("Stage de fin d'études en pré-embauche")
