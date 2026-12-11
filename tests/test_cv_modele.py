@@ -4,8 +4,8 @@ import pytest
 from pypdf import PdfReader
 
 
-from app.cv_modele import (COULEURS_MODELE, chrome_disponible, contraste, couleurs_entreprise, donnees_cv,
-                           rendre_cv_modele)
+from app.charte import COULEURS_MODELE, contraste, palette
+from app.cv_modele import chrome_disponible, donnees_cv, rendre_cv_modele
 from app.profil import MARQUEURS, textes_du_profil
 
 INFOS = {"entreprise": "Entreprise Test", "poste": "Admin réseau", "contrat": "alternance",
@@ -14,7 +14,7 @@ INFOS = {"entreprise": "Entreprise Test", "poste": "Admin réseau", "contrat": "
 
 @pytest.mark.parametrize("marque", [None, "#E2001A", "#FFD100", "#1B2A6B", "#00A651", "#FFFFFF", "#000000"])
 def test_couleurs_lisibles(marque):
-    c = couleurs_entreprise(marque)
+    c = palette(marque)
     assert set(c) == {"bandeau", "accent", "frise", "fond_gauche"}
     assert contraste("#FFFFFF", c["bandeau"]) >= 4.5  # texte blanc sur le bandeau
     if marque:
@@ -22,7 +22,7 @@ def test_couleurs_lisibles(marque):
 
 
 def test_sans_couleur_on_garde_celles_du_modele():
-    assert couleurs_entreprise(None) == COULEURS_MODELE == {
+    assert palette(None) == COULEURS_MODELE == {
         "bandeau": "#2C3137", "accent": "#C4CBD3", "frise": "#9AA3AD", "fond_gauche": "#F1F2F4"}
 
 

@@ -15,7 +15,6 @@ import yaml
 from app.profil import RACINE
 
 DOSSIER = RACINE / "mes_projets"
-LISEZ_MOI = "LISEZ-MOI.md"
 MAX_PERTINENTS = 6  # projets envoyés à l'IA pour une offre : elle en garde 2 à 4
 MOTS_VIDES = {"avec", "pour", "dans", "des", "les", "une", "sur", "par", "aux", "est", "son", "ses", "qui", "que",
               "the", "and", "for", "with", "projet", "projets", "mise", "place", "plus", "tout", "tous", "cette"}

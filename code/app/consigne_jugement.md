@@ -1,7 +1,7 @@
 # Consigne : juger un lot d'offres (Mode A)
 
-Lis **uniquement** `code/donnees/lot_a_juger.md`. Écris `code/donnees/jugement.json`, puis arrête-toi.
-Le fichier contient une liste JSON, un objet par offre du lot, et rien d'autre :
+Le lot d'offres est recopié à la suite de cette consigne (le fichier `lot_a_juger.md` est chiffré : ne le cherche pas).
+Réponds par une liste JSON (en copier-coller, écris-la dans `code/donnees/jugement.json`, puis arrête-toi). Elle contient un objet par offre du lot, et rien d'autre :
 
 ```json
 [{"n": 1, "score": 14.5, "raison": "Une ligne, 100 caractères max", "niveau_requis": "junior"}]

@@ -30,6 +30,11 @@ if ! code/.venv/bin/python -c "import flask, reportlab, pypdf, yaml, pydantic, r
   "$PY" -m venv code/.venv && code/.venv/bin/python -m pip install -q -r code/requirements.txt || {
     echo "Installation impossible : vérifie ta connexion internet, puis relance."; read -r; exit 1; }
 fi
+# Versions changées (mise à jour de sécurité dans requirements.txt) : on les installe, une fois.
+if ! code/.venv/bin/python -c 'import os, sys; e = "code/.venv/.dependances"; sys.exit(not (os.path.exists(e) and os.path.getmtime(e) >= os.path.getmtime("code/requirements.txt")))'; then
+  echo "Mise à jour des bibliothèques…"
+  code/.venv/bin/python -m pip install -q -r code/requirements.txt && touch code/.venv/.dependances || echo "Mise à jour impossible (connexion ?) : l'assistant démarre quand même."
+fi
 
 echo "Assistant de candidature : $ADRESSE"
 echo "Ferme cette fenêtre pour l'arrêter."

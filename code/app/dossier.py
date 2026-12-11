@@ -15,6 +15,7 @@ import yaml
 
 from app.cv import Contenu, construire_cv, rendre_cv_ats, rendre_cv_humain, rendre_lettre
 from app.memoire import Memoire
+from app.offres import lien_web
 from app.profil import MARQUEURS, RACINE, Profil, charger_profil, textes_du_profil
 from app.recherche import ParametresRecherche, charger_parametres
 from app.securite import ecrire_texte, lire_octets, lire_texte, sortie_chiffree
@@ -172,7 +173,7 @@ def preparer_dossier(texte_offre: str, entreprise: str, poste: str, lien: str = 
         raise FileExistsError(f"Ce dossier existe déjà : {dossier.name}")
     (dossier / TRAVAIL).mkdir(parents=True)
     ecrire_texte(fichier(dossier, "offre.txt"), texte_offre.strip() + "\n")
-    infos = {"entreprise": entreprise, "poste": poste, "lien": lien.strip(), "disponibilite": disponibilite,
+    infos = {"entreprise": entreprise, "poste": poste, "lien": lien_web(lien), "disponibilite": disponibilite,
              "contrat": deviner_contrat(texte_offre, poste), "date": date.today().isoformat()}
     _ecrire_yaml(fichier(dossier, "infos.yaml"), infos)
     _ecrire_yaml(fichier(dossier, "extraits_profil.yaml"), extraits_profil(profil, detecter_angles(texte_offre, profil), disponibilite,

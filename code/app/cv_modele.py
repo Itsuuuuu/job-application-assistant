@@ -18,7 +18,7 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from pypdf import PdfReader
 
-from app.charte import COULEURS_MODELE, contraste, luminance, palette  # noqa: F401 (réexportés)
+from app.charte import palette
 from app.cv import LIBELLES_COMPETENCES, MA_PART, Contenu, sans_tiret_long, typographie
 from app.profil import Profil
 
@@ -51,13 +51,6 @@ ICONES = {  # SVG simples, colorés par le CSS (blanc sur pastille, ou couleur d
     "diplome": '<svg viewBox="0 0 24 24"><path d="M12 3L1 9l11 6 9-4.9V17h2V9zM5 13.2v4L12 21l7-3.8v-4L12 17z"/></svg>',
     "mallette": '<svg viewBox="0 0 24 24"><path d="M9 3h6a2 2 0 012 2v1h3a2 2 0 012 2v11a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2h3V5a2 2 0 012-2zm0 3h6V5H9zm-5 6v7h16v-7h-6v2h-4v-2z"/></svg>',
 }
-
-
-# --- Couleurs (app/charte.py) ------------------------------------------------------------------
-
-def couleurs_entreprise(marque: str | None) -> dict:
-    """Ancien nom : palette tirée d'une seule couleur (celle que l'IA connaît)."""
-    return palette(marque)
 
 
 # --- Textes -----------------------------------------------------------------------------

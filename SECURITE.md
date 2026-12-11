@@ -175,7 +175,7 @@ du serveur local (`default-src 'self'`).
 
 ## 4. Vérification : les tests
 
-`code/.venv/bin/python -m pytest` (319 tests, sans réseau, sans IA, sans mail, faux trousseau).
+`code/.venv/bin/python -m pytest` (plus de 370 tests, sans réseau, sans IA, sans mail, faux trousseau).
 Garde-fou : à la fin de chaque série, un contrôle échoue si un seul de tes vrais fichiers a été modifié, créé
 ou supprimé (ajouté après qu'un test a chiffré par erreur trois fichiers de travail, restaurés depuis la sauvegarde).
 `tests/test_securite.py` vérifie notamment :

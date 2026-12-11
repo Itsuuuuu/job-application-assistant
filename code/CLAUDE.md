@@ -156,7 +156,8 @@ sans « H/F », même contrat) n'est gardée qu'une fois, depuis la première so
   candidature La Bonne Alternance (refusé aux usages individuels). Le reste s'ajoute à la main (lien ou fichier).
 - Pré-filtre évident en plus (0 token) : intitulé « senior / lead / directeur… » écarté avec sa raison.
 - Deux règles de l'utilisateur, par le code (0 token, `offres.py`) : offre qui exige de résider ou d'avoir le droit de
-  travailler hors de France (France, Europe ou monde acceptés) écartée avant le jugement, avec sa raison, jamais envoyée
+  travailler hors de France (France, Europe ou monde acceptés) écartée avant le jugement (texte de l'offre, et
+  champ `locationRestrictions` de Himalayas : `country=France` ne suffit pas), avec sa raison, jamais envoyée
   à l'IA ; stage de fin d'études en pré-embauche : note baissée d'une catégorie après le jugement (16 -> 13,5 ; 12 -> 9,5).
 
 ## Adresses des candidatures spontanées (`code/app/adresses.py`)
@@ -169,19 +170,17 @@ doit y être écrite et la page doit citer l'entreprise (nom ou SIREN), sinon re
 Archive LinkedIn (.zip téléchargé à la main, pas de scraping) et dépôts publics GitHub (API officielle) -> brouillon
 du profil, relu avant d'être enregistré. Rien d'inventé (« A_COMPLETER »), rien de dupliqué, 0 token.
 
-## Stack proposée
-Python 3.11+, `pydantic` (validation du profil et des sorties JSON), SQLite, `requests`, génération PDF (WeasyPrint ou ReportLab),
-interface locale simple (Streamlit ou Flask), notification système (ex. `plyer`) ou mail à moi-même.
+## Stack
+Python 3.10+, `pydantic` (profil et sorties JSON de l'IA), SQLite chiffré (SQLCipher), `requests`, `cryptography`,
+`keyring` ; serveur Flask local (127.0.0.1) et interface React servie par lui (`code/interface/`) ; PDF : CV et lettre
+par Chrome / Chromium / Edge / Brave à partir des gabarits HTML Jinja (`modeles_cv_lettre/`), CV ATS et versions de
+secours par ReportLab ; lecture des PDF par pypdf. Versions figées dans `code/requirements.txt` ; les lanceurs
+installent tout changement de version (mises à jour de sécurité) au lancement suivant.
 Pas de planification : c'est moi qui lance l'application et la recherche quand je veux (décision du 2026-10-18).
 
 ## Méthode de travail
-Procéder par étapes, chacune utilisable seule :
-1. Schéma du profil + `resume_court.md`
-2. Une offre collée à la main -> CV + lettre (Mode A)
-3. Mail + fiche entreprise
-4. Recherche via API + niveau 0 (nettoyage, pré-filtre, mémoire)
-5. Jugement en lot (niveau 1) + tri + interface de validation
-6. ~~Planification~~ abandonnée (je lance moi-même) ; Mode B (`claude -p`) fait
+Les étapes d'origine sont faites (profil, offre à la main, mail et fiche, recherche et niveau 0, jugement et tri,
+mode automatique ; la planification a été abandonnée : je lance moi-même). Chaque nouveauté reste utilisable seule.
 Avant chaque étape : annoncer le plan et ce qui sera testé. Écrire des tests (dossier `tests/` à la racine) pour la règle n°1
 (le CV généré ne contient aucun fait absent du profil), pour le nettoyage/pré-filtre et pour le cache.
 Niveau de l'utilisateur : débutant en code. Expliquer brièvement chaque choix technique.

@@ -11,6 +11,13 @@ from datetime import date
 LONGUEUR_JUGEMENT = 600  # caractères de description envoyés à Claude au niveau 1
 
 
+def lien_web(lien: str | None) -> str:
+    """Le lien s'il est une adresse web (http, https), sinon "" : un « javascript: » venu d'une source serait exécuté
+    dans l'assistant au clic (l'interface l'affiche dans « Voir l'offre », « Site web »…)."""
+    lien = (lien or "").strip()
+    return lien if re.match(r"https?://", lien, re.I) else ""
+
+
 @dataclass
 class Offre:
     """Une offre au format commun, quelle que soit sa source."""
@@ -30,6 +37,9 @@ class Offre:
     ouverte: bool = True
     distance_km: float | None = None
     ecart: str = ""  # raison d'écarter déjà connue de la source (ex. lieu hors de France) : appliquée au pré-filtre
+
+    def __post_init__(self):
+        self.url = lien_web(self.url)
 
     @property
     def description_courte(self) -> str:
@@ -71,6 +81,9 @@ class Entreprise:
     lat: float | None = None
     lon: float | None = None
     distance_km: float | None = None
+
+    def __post_init__(self):
+        self.url, self.site = lien_web(self.url), lien_web(self.site)
 
 
 def nettoyer(texte: str) -> str:

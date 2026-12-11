@@ -54,6 +54,7 @@ BILAN = ("jugees", "retenues", "ecartees_claude", "gardees", "dossiers_crees", "
 
 app = Flask(__name__)
 app.json.sort_keys = False  # garde l'ordre du profil : le formulaire de l'interface le suit
+app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024  # 20 Mo : une offre, un CV ou un diplôme ; au-delà, refusé
 
 
 # --- Sécurité, CORS et erreurs --------------------------------------------------
@@ -92,6 +93,8 @@ def erreur(e):
         return jsonify(erreur=f"Champ « {champ} » invalide : {e.errors()[0]['msg']}"), 400
     if isinstance(e, (ValueError, KeyError, ErreurLecture, ErreurIA, FileExistsError)):
         return jsonify(erreur=str(e).strip("'\"")), 400
+    if getattr(e, "code", None) == 413:
+        return jsonify(erreur="Fichier trop lourd (20 Mo au plus) : enregistre-le en PDF plus léger."), 413
     if hasattr(e, "code"):  # erreurs HTTP de Flask (404, 403…)
         return jsonify(erreur=f"{e.code} : {getattr(e, 'description', '')}"), e.code
     app.logger.exception(e)  # le détail reste dans le terminal, pas dans la réponse

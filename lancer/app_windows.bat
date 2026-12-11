@@ -16,6 +16,12 @@ if errorlevel 1 (
   %PY% -m venv code\.venv || goto erreur
   code\.venv\Scripts\python -m pip install -q -r code\requirements.txt || goto erreur
 )
+rem Versions changees (mise a jour de securite dans requirements.txt) : on les installe, une fois.
+code\.venv\Scripts\python -c "import os, sys; e = 'code/.venv/.dependances'; sys.exit(not (os.path.exists(e) and os.path.getmtime(e) >= os.path.getmtime('code/requirements.txt')))"
+if errorlevel 1 (
+  echo Mise a jour des bibliotheques...
+  code\.venv\Scripts\python -m pip install -q -r code\requirements.txt && type nul > code\.venv\.dependances
+)
 
 echo Assistant de candidature : %ADRESSE%
 echo Ferme cette fenetre pour l'arreter.

@@ -27,7 +27,20 @@
     let data = null;
     try { data = await res.json(); } catch (e) { /* réponse vide */ }
     if (!res.ok) throw new Error((data && data.erreur) || 'Erreur ' + res.status);
-    return data;
+    return liensSurs(data);
+  }
+
+  /* Un lien venu d'une offre n'est gardé que s'il est une adresse web (ou une page de l'assistant) : un
+     « javascript: » serait exécuté au clic. Le serveur filtre déjà ; ceci protège aussi les données d'avant. */
+  const LIENS = new Set(['lien', 'url', 'site', 'source_lien', 'site_officiel', 'source', 'inscription']);
+  function liensSurs(v, cle) {
+    if (typeof v === 'string') {
+      const t = v.trim();
+      return LIENS.has(cle) && /^[a-z][a-z0-9+.-]*:/i.test(t) && !/^https?:\/\//i.test(t) ? '' : v;
+    }
+    if (Array.isArray(v)) return v.map((x) => liensSurs(x, cle));
+    if (v && typeof v === 'object') { const o = {}; Object.keys(v).forEach((k) => { o[k] = liensSurs(v[k], k); }); return o; }
+    return v;
   }
 
   /* ---------- Mode démo ---------- */

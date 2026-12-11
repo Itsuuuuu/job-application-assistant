@@ -356,3 +356,13 @@ def test_jugement_applique_les_deux_regles(tmp_path):
         importer_jugement(m, Reglages(), dossier=tmp_path, verifier=lambda ligne: None)
         a, b = m.ligne("offre", pre.id), m.ligne("offre", ok.id)
         assert (a["score"], b["score"]) == (13.5, 16) and a["raison"].startswith("Stage de fin d'études en pré-embauche")
+
+
+def test_liens_dangereux_jamais_gardes():
+    from app.offres import Entreprise, Offre, lien_web
+
+    assert lien_web("javascript:alert(1)") == "" and lien_web(" JavaScript:x") == "" and lien_web("data:text/html,x") == ""
+    assert lien_web("https://exemple.fr/offre") == "https://exemple.fr/offre"
+    o = Offre(id="x:1", source="x", titre="T", entreprise="E", ville="", contrat="stage", url="javascript:alert(1)", description="")
+    e = Entreprise(id="s:1", source="x", nom="E", adresse="", url="javascript:x", site="vbscript:y")
+    assert o.url == "" and (e.url, e.site) == ("", "")

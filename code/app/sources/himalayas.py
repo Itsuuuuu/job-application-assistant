@@ -23,6 +23,16 @@ TYPES = {"stage": "Intern", "cdi": "Full Time"}
 SENIORITES_EXCLUES = {"Senior", "Lead", "Manager", "Director", "Executive"}
 
 
+def lieu_refuse(annonce: dict) -> str:
+    """Raison d'écarter une offre réservée aux résidents d'autres pays (champ `locationRestrictions` de l'API ; vide :
+    ouverte à tous). Le paramètre `country=France` de la recherche ne suffit pas : des offres réservées aux États-Unis
+    reviennent quand même."""
+    pays = annonce.get("locationRestrictions") or []
+    if not pays or "France" in pays:
+        return ""
+    return f"réservée aux résidents de : {', '.join(pays[:4])}{'…' if len(pays) > 4 else ''}"
+
+
 def configuree() -> bool:
     return True
 
@@ -43,7 +53,7 @@ def convertir(annonce: dict, contrat: str) -> Offre:
         url=annonce.get("applicationLink") or annonce.get("guid") or "",  # conditions : postuler par ce lien
         description=nettoyer(annonce.get("description") or annonce.get("excerpt") or ""),
         date_publication=date,
-        ecart="poste senior ou de direction" if seniorite & SENIORITES_EXCLUES else "",
+        ecart=lieu_refuse(annonce) or ("poste senior ou de direction" if seniorite & SENIORITES_EXCLUES else ""),
     )
 
 

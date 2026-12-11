@@ -130,7 +130,9 @@ def test_lecture_seule_des_14_derniers_jours(boite):
 
 
 def test_recherche_complete_puis_doublons(boite, tmp_path):
-    parametres = ParametresRecherche(ville="Le Havre", types_contrat=["alternance"], disponibilite="maintenant", rayon_km=30)
+    # Mails de test datés d'octobre 2026 : âge maximal large pour que le test ne dépende pas du jour où il tourne.
+    parametres = ParametresRecherche(ville="Le Havre", types_contrat=["alternance"], disponibilite="maintenant", rayon_km=30,
+                                     age_max_jours=3650)
     with Memoire(tmp_path / "offres.db") as memoire:
         premiere = lancer_recherche(parametres, sources=[alertes_mail], geocoder=lambda v: LE_HAVRE, memoire=memoire)
         assert sorted(o.titre for o in premiere.nouvelles) == [

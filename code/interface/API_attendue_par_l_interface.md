@@ -338,3 +338,21 @@ L'interface affiche une carte de consommation en bas de la barre latérale, et l
   un rafraîchissement automatique n'écrase jamais une lettre ou un mail en cours de modification.
 - Serveur injoignable : message « L'assistant ne répond plus : relance-le… » au lieu de « Failed to fetch ».
 
+
+## Ajouts de novembre et décembre 2026
+
+| Route | Rôle |
+|---|---|
+| `POST /api/offre-avis` | Offre donnée (fichier ou lien, comme `/api/offre-manuelle`) jugée comme celles de la recherche, puis envoyée au tri. Réponse : `{id, titre, entreprise, statut, score, raison, automatique, consigne, deja_vue}` (`consigne` : la demande à copier en mode copier-coller). |
+| `POST /api/ecartees/<id>/explication` | « Pourquoi cette note ? ». Réponse : `{explication: {correspond, manque, relecture, conclusion}, consigne}` ; gardée, jamais redemandée. `GET /api/ecartees` renvoie aussi `score`, `seuil`, `niveau_requis`, `contrat`, `explication`. |
+| `PUT /api/dossiers/<id>/couleurs` | Corps : `{primaire, secondaire}` (tes couleurs), `{site}` ou `{depuis_site: true}` (logo officiel, sinon site connu), ou `{reinitialiser: true}`. Refait le CV et la lettre. Réponse : `{couleurs, message}`. |
+| `PUT /api/dossiers/<id>/profil-cv` | Corps : `{texte}` (vide : texte automatique). Refait le CV. Réponse : `{profil_cv: {texte, modifie}, message}`. `GET /api/dossiers/<id>` renvoie aussi `profil_cv` et `couleurs`. |
+| `GET /api/dossiers/<id>/entretien` | La fiche entretien enregistrée (`{entretien, automatique}`), ou `entretien: null`. |
+| `POST /api/dossiers/<id>/entretien` | Prépare la fiche : en automatique `{entretien}` (1 à 3 minutes), sinon `{consigne}` à copier. |
+| `POST /api/dossiers/<id>/exporter` | Copie en clair des PDF dans Téléchargements, pour les joindre soi-même. |
+| `GET /api/securite` | Bilan : disque, chiffrement, nuage, droits, secrets, sauvegarde (voyant par point). |
+| `POST /api/securite/sauvegarde` | Crée une sauvegarde chiffrée. Réponse : `{message, bilan}`. |
+| `POST /api/securite/cle-de-secours` | Renvoie la clé de secours (affichée sur demande seulement, jamais gardée à l'écran). |
+
+Tous les liens renvoyés (`lien`, `url`, `site`, `source`…) sont des adresses `http(s)` ; `api.js` écarte les autres par
+sécurité (un `javascript:` serait exécuté au clic). Un fichier envoyé de plus de 20 Mo est refusé (413).

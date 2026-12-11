@@ -385,3 +385,9 @@ def test_usage_et_estimations(client, dossier_id, monkeypatch):
     monkeypatch.setattr("app.ia.lancer_claude", fausse_question)
     _ok(client.put("/api/ia", json={"fournisseur": "claude_code", "mode": "api"}))
     assert _ok(client.post("/api/usage/actualiser"))["session_pct"] == 41
+
+
+def test_fichier_trop_lourd_refuse(client):
+    gros = io.BytesIO(b"x" * (20 * 1024 * 1024 + 1))
+    r = client.post("/api/offre-manuelle", content_type="multipart/form-data", data={"fichier": (gros, "offre.txt")})
+    assert r.status_code == 413 and "20 Mo" in r.get_json()["erreur"]

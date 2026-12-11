@@ -348,3 +348,13 @@ def test_remotive_une_lecture_toutes_les_6_heures_et_lieu(reseau, parametres):
     assert len([a for a in reseau.appels if "remotive" in a[1]]) == 1  # gardé 6 heures
     assert [(o.id, o.contrat, o.ecart) for o in offres] == [("remotive:1", "cdi", ""),
                                                              ("remotive:2", "stage", "télétravail réservé à : USA Only")]
+
+
+def test_himalayas_offre_reservee_a_un_autre_pays():
+    from app.sources import himalayas
+
+    base = {"title": "DevSecOps Engineer Internship", "companyName": "Metasys", "guid": "g1", "description": "Remote."}
+    assert himalayas.convertir(base | {"locationRestrictions": ["United States"]}, "stage").ecart.startswith("réservée aux résidents de : United States")
+    assert himalayas.convertir(base | {"locationRestrictions": ["France"]}, "stage").ecart == ""
+    assert himalayas.convertir(base | {"locationRestrictions": ["Spain", "France", "Italy"]}, "stage").ecart == ""
+    assert himalayas.convertir(base | {"locationRestrictions": []}, "stage").ecart == ""  # ouverte à tous
