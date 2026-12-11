@@ -1,7 +1,10 @@
 """Outils partagés par les sources : clés (trousseau du système), erreurs, réponses HTTP, géocodage."""
 
+import gzip
+import json
 import os
 import re
+import time
 from functools import lru_cache
 
 import keyring
@@ -9,7 +12,7 @@ import requests
 from keyring.errors import KeyringError
 
 from app.offres import normaliser
-from app.profil import CODE
+from app.profil import CODE, DONNEES
 
 
 class ErreurSource(Exception):
@@ -160,12 +163,49 @@ def geocoder(ville: str) -> tuple[float, float]:
     return lat, lon
 
 
+COMMUNES = DONNEES / "communes.json.gz"  # données publiques (pas personnelles) : non chiffré, comme fonction_publique
+DUREE_COMMUNES = 30 * 24 * 3600
+
+
+@lru_cache(maxsize=1)
+def _table() -> tuple[dict, dict] | None:
+    """Toutes les communes en un seul téléchargement (geo.api.gouv.fr, ~4 Mo, gardé 30 jours).
+
+    Situer des centaines d'offres (Fonction publique, pages carrières) sans une requête chacune : avant, 300 codes
+    postaux = 300 requêtes, plusieurs minutes. Renvoie (code postal -> coordonnées, nom -> coordonnées), la commune
+    la plus peuplée d'abord. None si le réseau manque : on revient aux requêtes une par une.
+    """
+    try:
+        if COMMUNES.exists() and time.time() - COMMUNES.stat().st_mtime < DUREE_COMMUNES:
+            communes = json.loads(gzip.decompress(COMMUNES.read_bytes()))
+        else:
+            reponse = requests.get("https://geo.api.gouv.fr/communes",
+                                   params={"fields": "nom,codesPostaux,centre,population"}, timeout=60)
+            reponse.raise_for_status()
+            communes = reponse.json()
+            COMMUNES.parent.mkdir(parents=True, exist_ok=True)
+            COMMUNES.write_bytes(gzip.compress(json.dumps(communes, ensure_ascii=False).encode()))
+    except (requests.RequestException, ValueError, OSError):
+        return None
+    par_code, par_nom = {}, {}
+    for commune in sorted(communes, key=lambda c: -(c.get("population") or 0)):
+        if not commune.get("centre"):
+            continue
+        lon, lat = commune["centre"]["coordinates"]
+        for code in commune.get("codesPostaux") or []:
+            par_code.setdefault(code, (lat, lon))
+        par_nom.setdefault(normaliser(commune["nom"]), (lat, lon))
+    return par_code, par_nom
+
+
 @lru_cache(maxsize=512)
 def commune_exacte(nom: str) -> tuple[float, float] | None:
     """Coordonnées d'une commune française dont le nom correspond exactement (« London » ne donne rien).
 
     Sert aux offres des pages carrières, qui ne donnent qu'un lieu en texte. None si inconnu ou réseau absent.
     """
+    if table := _table():
+        return table[1].get(normaliser(nom))
     try:
         reponse = requests.get("https://geo.api.gouv.fr/communes",
                                params={"nom": nom, "fields": "nom,centre", "boost": "population", "limit": 5}, timeout=15)
@@ -181,7 +221,9 @@ def commune_exacte(nom: str) -> tuple[float, float] | None:
 
 @lru_cache(maxsize=4096)
 def commune_par_code_postal(code_postal: str) -> tuple[float, float] | None:
-    """Coordonnées de la première commune d'un code postal (geo.api.gouv.fr, officiel, sans clé). None si inconnu."""
+    """Coordonnées de la commune principale d'un code postal (geo.api.gouv.fr, officiel, sans clé). None si inconnu."""
+    if table := _table():
+        return table[0].get(code_postal)
     try:
         reponse = requests.get("https://geo.api.gouv.fr/communes",
                                params={"codePostal": code_postal, "fields": "centre", "limit": 1}, timeout=15)

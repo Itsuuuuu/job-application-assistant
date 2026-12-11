@@ -358,3 +358,21 @@ def test_himalayas_offre_reservee_a_un_autre_pays():
     assert himalayas.convertir(base | {"locationRestrictions": ["France"]}, "stage").ecart == ""
     assert himalayas.convertir(base | {"locationRestrictions": ["Spain", "France", "Italy"]}, "stage").ecart == ""
     assert himalayas.convertir(base | {"locationRestrictions": []}, "stage").ecart == ""  # ouverte à tous
+
+
+def test_communes_en_un_seul_telechargement(monkeypatch, tmp_path):
+    """300 codes postaux ne font plus 300 requêtes : une seule liste, gardée sur le disque 30 jours."""
+    from functools import lru_cache
+
+    from app.sources import commun
+
+    appels = []
+    liste = [{"nom": "Montivilliers", "codesPostaux": ["76290"], "centre": {"coordinates": [0.19, 49.54]}, "population": 15000},
+             {"nom": "Le Havre", "codesPostaux": ["76600", "76610"], "centre": {"coordinates": [0.11, 49.49]}, "population": 166000},
+             {"nom": "Fontaine-la-Mallet", "codesPostaux": ["76290"], "centre": {"coordinates": [0.14, 49.53]}, "population": 2700}]
+    monkeypatch.setattr(commun, "COMMUNES", tmp_path / "communes.json.gz")
+    monkeypatch.setattr(commun.requests, "get", lambda url, **o: appels.append(url) or Reponse(liste))
+    monkeypatch.setattr(commun, "_table", lru_cache(maxsize=1)(commun._table.vraie))  # la vraie (conftest la coupe)
+    assert commun._table()[0]["76290"] == (49.54, 0.19)  # la plus peuplée du code postal
+    par_code, par_nom = commun._table()
+    assert par_code["76610"] == (49.49, 0.11) and par_nom["le havre"] == (49.49, 0.11) and len(appels) == 1

@@ -74,6 +74,11 @@ def parametres_isoles(tmp_path, monkeypatch):
 
     commun.commune_exacte.cache_clear()
     commun.commune_par_code_postal.cache_clear()
+    def sans_table():  # pas de liste des communes : une requête (simulée) par lieu
+        return None
+
+    sans_table.vraie = commun._table.__wrapped__
+    monkeypatch.setattr(commun, "_table", sans_table)
     # Jamais de vrai appel à Claude pendant les tests (ce serait lent et ça consommerait ton abonnement) :
     # le mode automatique est coupé, et un appel oublié échoue tout de suite.
     monkeypatch.setattr("app.automatique.mode_automatique", lambda: False)
