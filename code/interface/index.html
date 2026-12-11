@@ -1840,9 +1840,6 @@ input[type=range]{accent-color:var(--btn)}
               </sc-for>
             </div>
             </sc-if>
-            <sc-if value="{{listeVide}}" hint-placeholder-val="{{ false }}">
-              <div class="card sub" style="text-align:center">Aucun dossier dans cette liste.</div>
-            </sc-if>
           </div>
 
           <div class="detcol">
@@ -3821,7 +3818,8 @@ class Component extends DCLogic {
     }));
     const dt = s.det;
     const ent = s.sel ? s.dossiers.find((x) => x.id === s.sel) : null;
-    const det = dt ? Object.assign({}, dt, {
+    // Le détail ne s'affiche que pour un dossier de la liste visible : liste vide (ex. le dernier refusé), rien à droite
+    const det = dt && liste.some((x) => x.id === s.sel) ? Object.assign({}, dt, {
       entreprise: ent ? ent.entreprise : '', poste: ent ? ent.poste : '', lien: ent ? ent.lien : '#',
       statutLabel: LABELS[dt.statut] || dt.statut, pillCls: PILLS[dt.statut] || 'p-grey', hasEcarts: !!(dt.ecarts && dt.ecarts.length),
       noValider: ['valide', 'envoye', 'supprime'].includes(dt.statut) || dt.statut === 'attente_claude',
@@ -3964,7 +3962,7 @@ class Component extends DCLogic {
       triRemaining: list.length + (list.length > 1 ? ' restantes' : ' restante'),
       decide, busy: s.busy, annuler: () => this.annuler(), rejeterEntreprises: () => this.rejeterEntreprises(), rejeterLabel: 'Écarter toutes les candidatures spontanées (' + s.entreprises.length + ')', onKey: (e) => this.onKey(e),
       /* dossiers */
-      filtres, liD: liste.length <= 4 ? 'd1' : (liste.length <= 7 ? 'd2' : 'd3'), listeDossiers: liste, listeHas: liste.length > 0, listeVide: liste.length === 0,
+      filtres, liD: liste.length <= 4 ? 'd1' : (liste.length <= 7 ? 'd2' : 'd3'), listeDossiers: liste, listeHas: liste.length > 0,
       consigneD: s.consigneD || {}, consigneTexte: nAttente + (nAttente > 1 ? ' candidatures à faire rédiger' : ' candidature à faire rédiger') + ' par ' + this.iaInfo(s).court,
       lancerRedaction: () => this.rediger(), redigeLabel: s.redige ? 'Rédaction en cours…' : 'Lancer la rédaction', copierConsigneD: () => s.consigneD && this.copy(s.consigneD.consigne, 'Copié'),
       det, noDet: !dt, tabs, tabFiche: s.tab === 'fiche', tabCv: s.tab === 'cv' || s.tab === 'cvats', tabLettre: s.tab === 'lettre', tabMail: s.tab === 'mail', tabEntretien: s.tab === 'entretien', ent: entretienVue,
