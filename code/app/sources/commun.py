@@ -167,8 +167,27 @@ COMMUNES = DONNEES / "communes.json.gz"  # données publiques (pas personnelles)
 DUREE_COMMUNES = 30 * 24 * 3600
 
 
-@lru_cache(maxsize=1)
+_TABLE: dict = {}  # la liste chargée, ou l'heure du dernier échec (on ne retente pas à chaque offre)
+
+
 def _table() -> tuple[dict, dict] | None:
+    """La liste des communes, chargée une fois ; après un échec réseau, retentée 5 minutes plus tard (pas jamais)."""
+    if "liste" in _TABLE:
+        return _TABLE["liste"]
+    if time.time() - _TABLE.get("echec", 0) < 300:
+        return None
+    for essai in range(2):  # une panne passagère du site de l'État ne doit pas ralentir toute la recherche
+        liste = _charger_table()
+        if liste:
+            _TABLE.clear()
+            _TABLE["liste"] = liste
+            return liste
+        time.sleep(1 + essai)
+    _TABLE["echec"] = time.time()
+    return None
+
+
+def _charger_table() -> tuple[dict, dict] | None:
     """Toutes les communes en un seul téléchargement (geo.api.gouv.fr, ~4 Mo, gardé 30 jours).
 
     Situer des centaines d'offres (Fonction publique, pages carrières) sans une requête chacune : avant, 300 codes

@@ -77,7 +77,7 @@ def parametres_isoles(tmp_path, monkeypatch):
     def sans_table():  # pas de liste des communes : une requête (simulée) par lieu
         return None
 
-    sans_table.vraie = commun._table.__wrapped__
+    sans_table.vraie, sans_table.vraie_table = commun._charger_table, commun._table
     monkeypatch.setattr(commun, "_table", sans_table)
     # Jamais de vrai appel à Claude pendant les tests (ce serait lent et ça consommerait ton abonnement) :
     # le mode automatique est coupé, et un appel oublié échoue tout de suite.

@@ -376,3 +376,23 @@ def test_communes_en_un_seul_telechargement(monkeypatch, tmp_path):
     assert commun._table()[0]["76290"] == (49.54, 0.19)  # la plus peuplée du code postal
     par_code, par_nom = commun._table()
     assert par_code["76610"] == (49.49, 0.11) and par_nom["le havre"] == (49.49, 0.11) and len(appels) == 1
+
+
+def test_communes_un_echec_reseau_n_est_pas_garde(monkeypatch):
+    """Panne passagère : un second essai ; panne longue : requêtes une par une, et nouvel essai 5 minutes plus tard."""
+    from app.sources import commun
+
+    reponses = [None, ({"76600": (49.49, 0.11)}, {})]
+    monkeypatch.setattr(commun, "_table", commun._table.vraie_table)
+    monkeypatch.setattr(commun, "_TABLE", {})
+    monkeypatch.setattr(commun.time, "sleep", lambda s: None)
+    monkeypatch.setattr(commun, "_charger_table", lambda: reponses.pop(0))
+    assert commun._table()[0]["76600"] == (49.49, 0.11)  # réussi au second essai
+
+    monkeypatch.setattr(commun, "_TABLE", {})
+    monkeypatch.setattr(commun, "_charger_table", lambda: None)
+    assert commun._table() is None and "echec" in commun._TABLE
+    monkeypatch.setattr(commun, "_charger_table", lambda: ({"76600": (1, 2)}, {}))
+    assert commun._table() is None  # pas de nouvel essai à chaque offre
+    commun._TABLE["echec"] -= 301
+    assert commun._table()[0]["76600"] == (1, 2)  # retenté 5 minutes plus tard
