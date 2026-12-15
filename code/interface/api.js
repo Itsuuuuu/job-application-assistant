@@ -223,6 +223,11 @@
         raison, resume: '', lien: body.lien || '', statut: 'retenue', source: 'manuelle' });
       return { id, titre, entreprise: 'À identifier', statut: 'retenue', score: 14, raison, automatique: true, consigne: null, deja_vue: false };
     }
+    if (path === '/api/offres/importer') {
+      return { recues: 3, nouvelles: 2, deja_vues: 1, doublons: 0, ecartees: 0, automatique: true, consigne: null,
+        offres: [{ id: 'navigateur:indeed:demo', titre: 'Alternance administrateur réseaux (démo)', entreprise: 'Seine Télécom',
+                   statut: 'retenue', raison: 'Démo', source: 'navigateur:indeed', score: 14 }] };
+    }
     if (path === '/api/offre-manuelle') {
       let ent = 'Entreprise à identifier', poste = 'Offre à analyser';
       if (body.fichier && body.fichier.nom) {
@@ -677,7 +682,7 @@
     reprendre: (id) => request('POST', '/api/ecartees/' + enc(id) + '/reprendre'),
     expliquerEcartee: (id) => request('POST', '/api/ecartees/' + enc(id) + '/explication'),
     offreAvis: (o) => envoyerOffre('/api/offre-avis', o),
-    offreAvis: (o) => envoyerOffre('/api/offre-avis', o),
+    offresImporter: (o) => envoyerOffre('/api/offres/importer', o),
     offreManuelle: (o) => envoyerOffre('/api/offre-manuelle', o),
     jugement: {
       preparer: () => request('POST', '/api/jugement/preparer'),

@@ -149,6 +149,12 @@ sans « H/F », même contrat) n'est gardée qu'une fois, depuis la première so
   l'assistant lit ces mails dans SA boîte, en LECTURE SEULE (IMAP `readonly`, `BODY.PEEK`), offres extraites par le code
   (0 token), catégorie à part « Alertes emploi (mail) » dans Offres trouvées. Seule voie légale pour ces sites sans API
   (ex. Safran : site propre derrière Cloudflare, conditions exigeant une autorisation écrite).
+- **Import navigateur** (`app/import_offres.py`, format `docs/IMPORT_OFFRES.md`) : des offres consultées dans un
+  navigateur (par l'utilisateur ou son agent personnel, sur Indeed, Welcome to the Jungle…) et copiées dans un
+  fichier JSON entrent dans le circuit normal : validation entière avant écriture, dédoublonnage (lien canonique
+  sans paramètres de suivi, empreinte, même entreprise + intitulé + contrat), évidences écartées avec leur raison
+  (senior, fermée, résidence hors de France), puis jugement en lot et tri. Source `navigateur:<site>`, affichée
+  « Indeed (trouvée dans le navigateur) ». Ce n'est pas du scraping : le logiciel ne lit pas ces sites.
 - Mention « via <source> » avec lien sur chaque offre affichée (obligatoire pour Adzuna, Himalayas, Remotive).
 - Écartées : API France Travail « Offres d'emploi » (retirée du public), Careerjet (compte éditeur de site + IP du visiteur),
   Jooble (500 requêtes à vie), SmartRecruiters, Workable, Breezy, Teamtailor (clé de l'entreprise), Pinpoint (doc floue),

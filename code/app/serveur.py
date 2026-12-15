@@ -20,6 +20,7 @@ from app.dossier import (changer_couleurs, changer_profil, profil_du_cv, consign
 from app.ia import ConfigIA, ErreurIA, charger_ia, enregistrer_cle, enregistrer_ia, etat, tester, verifier_config
 from app import jugement as _jugement
 from app.jugement import importer_jugement, preparer_jugement
+from app.import_offres import importer_offres, libelle_source
 from app.lecture import ErreurLecture, lire_fichier, lire_lien
 from app.memoire import Memoire
 from app.profil import CODE
@@ -237,6 +238,37 @@ def offre_avis():
                                "Plafond d'offres jugées aujourd'hui atteint : elle sera jugée demain."})
 
 
+@app.post("/api/offres/importer")
+def offres_importer():
+    """Offres trouvées dans un navigateur (Indeed, Welcome to the Jungle…) et copiées dans un fichier JSON
+    (docs/IMPORT_OFFRES.md) : dédoublonnées, puis jugées en lot comme celles de la recherche. Le logiciel ne
+    lit pas ces sites lui-même et rien n'est envoyé : les retenues passent par ton tri."""
+    fichier_envoye = request.files.get("fichier")
+    if fichier_envoye and fichier_envoye.filename:
+        contenu = fichier_envoye.read()
+    elif request.is_json:
+        contenu = request.get_json(silent=True)
+        if contenu is None:
+            raise ValueError("Donne le fichier JSON des offres trouvées (format : docs/IMPORT_OFFRES.md).")
+    else:
+        raise ValueError("Donne le fichier JSON des offres trouvées (format : docs/IMPORT_OFFRES.md).")
+    with Memoire() as m:
+        bilan = importer_offres(contenu, m)
+        if not bilan["nouvelles"]:
+            return jsonify(bilan | {"automatique": automatique.mode_automatique(), "consigne": None})
+        if automatique.mode_automatique():
+            automatique.juger_automatiquement(m)
+            for o in bilan["offres"]:  # l'état après jugement, pour dire ce qui attend dans le tri
+                ligne = m.ligne("offre", o["id"])
+                if ligne is not None:
+                    o |= {"statut": ligne["statut"], "raison": ligne["raison"] or o["raison"], "score": ligne["score"]}
+            return jsonify(bilan | {"automatique": True, "consigne": None})
+    _, nombre = preparer_jugement()
+    return jsonify(bilan | {"automatique": False,
+                            "consigne": _jugement.consigne_copier_coller() if nombre else
+                            "Plafond d'offres jugées aujourd'hui atteint : elles seront jugées demain."})
+
+
 @app.post("/api/offre-manuelle")
 def offre_manuelle():
     titre, texte, lien = _offre_envoyee()
@@ -284,7 +316,8 @@ def tri_offres():
     offres = a_trier()
     for o in offres:  # d'où vient l'offre ; Adzuna, Himalayas et Remotive exigent leur mention, avec un lien
         source = SOURCES.get(o["source"])
-        o["source_libelle"] = source.LIBELLE if source else ("offre donnée par toi" if o["source"] == "manuelle" else o["source"])
+        o["source_libelle"] = source.LIBELLE if source else ("offre donnée par toi" if o["source"] == "manuelle"
+                                                                 else libelle_source(o["source"]))
         o["source_lien"] = getattr(source, "SITE", None)
         if o["source"] == alertes_mail.NOM:  # « via Indeed (alerte mail) »
             o["source_libelle"] = f"{alertes_mail.site_de(o['id'])} (alerte mail)"

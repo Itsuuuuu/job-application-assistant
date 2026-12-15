@@ -2400,13 +2400,13 @@ input[type=range]{accent-color:var(--btn)}
   <div class="scrim">
     <div class="sheet offsheet" role="dialog" aria-label="Ajouter une offre" style="width:min(660px,94vw);max-height:92vh;overflow:auto">
       <h2>Ajouter une offre</h2>
-      <div class="sub" style="font-size:14px;margin-top:-6px">Donne-moi le fichier ou le lien. « Avoir l'avis de Claude » : il la note sur 20 avec une raison, puis elle passe par ton tri. « Créer la candidature » : le dossier est préparé tout de suite.</div>
+      <div class="sub" style="font-size:14px;margin-top:-6px">Donne-moi le fichier ou le lien. « Avoir l'avis de Claude » : il la note sur 20 avec une raison, puis elle passe par ton tri. Un fichier JSON d'offres trouvées dans un navigateur (Indeed, Welcome to the Jungle…) importe toutes ses offres d'un coup, dans le même circuit. « Créer la candidature » : le dossier est préparé tout de suite.</div>
       <label class="dropz {{m.dropCls}}" onDragOver="{{m.dragOver}}" onDragLeave="{{m.dragLeave}}" onDrop="{{m.drop}}">
-        <input class="vh" type="file" accept=".pdf,.doc,.docx,.odt,.rtf,.txt,.md,.html" onChange="{{m.pick}}">
+        <input class="vh" type="file" accept=".pdf,.doc,.docx,.odt,.rtf,.txt,.md,.html,.json" onChange="{{m.pick}}">
         <sc-if value="{{m.noFichier}}" hint-placeholder-val="{{ true }}">
           <span class="dz-ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="M7.5 8.5L12 4l4.5 4.5"/><path d="M5 14v4.5A1.5 1.5 0 006.5 20h11a1.5 1.5 0 001.5-1.5V14"/></svg></span>
           <span class="dz-t">Importer un fichier</span>
-          <span class="dz-s">Glisse le PDF de l'offre ici, ou clique pour le choisir</span>
+          <span class="dz-s">Glisse le PDF de l'offre ici, ou un fichier JSON de plusieurs offres, ou clique pour le choisir</span>
         </sc-if>
         <sc-if value="{{m.hasFichier}}" hint-placeholder-val="{{ false }}">
           <span class="dz-file"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v11.5A1.5 1.5 0 0117.5 21h-10A1.5 1.5 0 016 19.5v-15A1.5 1.5 0 017.5 3z"/><path d="M14 3v5h5"/></svg><b>{{m.fichierNom}}</b><span>{{m.fichierTaille}}</span></span>
@@ -2434,7 +2434,7 @@ input[type=range]{accent-color:var(--btn)}
         <div class="row" style="gap:8px;flex-wrap:wrap">
           <button class="btn btn-rose" onClick="{{closeManual}}">{{m.fermerLabel}}</button>
           <button class="btn" onClick="{{m.demanderAvis}}" disabled="{{m.noSend}}" title="Claude la note sur 20 comme les offres de la recherche (modèle léger, peu de tokens), puis elle va au tri">Avoir l'avis de Claude</button>
-          <button class="btn btn-green" onClick="{{sendManual}}" disabled="{{m.noSend}}">Créer la candidature</button>
+          <button class="btn btn-green" onClick="{{sendManual}}" disabled="{{m.noCreer}}" title="Pour un fichier JSON de plusieurs offres, utilise « Avoir l'avis de Claude » : elles passeront par ton tri">Créer la candidature</button>
         </div>
       </div>
     </div>
@@ -3226,7 +3226,8 @@ class Component extends DCLogic {
   async demanderAvis() {
     if (this.state.busy) return;
     this.setState({ busy: true, m: Object.assign({}, this.state.m, { avis: { attente: true } }) });
-    const r = await this.safe(() => API.offreAvis(this.state.m));
+    const f = this.state.m.fichier;
+    const r = await this.safe(() => (f && /\.json$/i.test(f.name) ? API.offresImporter(this.state.m) : API.offreAvis(this.state.m)));
     this.setState({ busy: false, m: Object.assign({}, this.state.m, { avis: r || null }) });
   }
   avisView(a) {
@@ -3234,6 +3235,20 @@ class Component extends DCLogic {
     if (!a) return vide;
     if (a.attente) return Object.assign(vide, { hasAvis: true, avisTitre: "Claude lit l'offre et la note sur 20…",
       avisRaison: "En général 10 à 30 secondes (plus s'il y a d'autres offres à juger). Ne ferme pas cette fenêtre : la note s'affichera ici." });
+    if (Array.isArray(a.offres)) {  // import d'un fichier JSON : le bilan, pas une seule note
+      const retenues = a.offres.filter((o) => o.statut === 'retenue').length;
+      const bouts = [a.nouvelles + ' nouvelle(s) à juger', a.deja_vues + ' déjà vue(s)', a.doublons + ' doublon(s)',
+                     a.ecartees + ' écartée(s) d\'emblée'].filter((x) => !x.startsWith('0 '));
+      return Object.assign(vide, {
+        hasAvis: true,
+        avisTitre: a.recues + ' offre(s) importée(s)' + (retenues ? ' · ' + retenues + ' retenue(s) dans ton tri' : ''),
+        avisRaison: (bouts.join(' · ') || 'Rien de nouveau') + '. Les retenues passeront par ton tri : un dossier (CV, lettre) n\'est préparé que pour celles que tu gardes.',
+        avisConsigne: a.consigne || '', avisTri: true, avisGarder: false,
+        allerTriLabel: a.consigne ? 'Aller à Offres trouvées' : 'Voir dans le tri', fermerLabel: 'Fermer',
+        copierAvis: () => this.copy(a.consigne, 'Demande copiée'),
+        allerTri: () => { this.fermerManuel(); if (a.consigne) { this.goTo('offres'); this.setState({ jug: { nombre: a.nouvelles, consigne: a.consigne } }); } else { this.goTo('tri'); this.refreshTri(); } },
+      });
+    }
     const note = a.score != null ? String(a.score).replace('.', ',') + '/20' : '';
     const qui = [a.titre, a.entreprise && a.entreprise !== 'À identifier' ? a.entreprise : ''].filter(Boolean).join(' · ');
     const etats = {
@@ -3262,6 +3277,19 @@ class Component extends DCLogic {
       },
     });
   }
+  /* Fichier JSON d'offres trouvées dans un navigateur, glissé sur « Mes candidatures » : import en lot,
+     puis jugement et tri comme pour la recherche. */
+  async importerOffres(f) {
+    if (this.state.busy) return;
+    this.setState({ busy: true });
+    this.say("Import des offres…");
+    const r = await this.safe(() => API.offresImporter({ fichier: f, lien: '' }));
+    this.setState({ busy: false });
+    if (!r) return;
+    this.say(r.recues + ' offre(s) importée(s) · ' + r.nouvelles + ' nouvelle(s), ' + r.deja_vues + ' déjà vue(s), ' + r.doublons + ' doublon(s)');
+    if (r.consigne) { this.goTo('offres'); this.setState({ jug: { nombre: r.nouvelles, consigne: r.consigne } }); }
+    else { this.goTo('tri'); this.refreshTri(); }
+  }
   fermerManuel() { this.setState({ manual: false, m: { lien: '', fichier: null, drag: false, avis: null } }); }
   candDropView() {
     const s = this.state;
@@ -3277,7 +3305,8 @@ class Component extends DCLogic {
         const dt = e.dataTransfer;
         const f = dt.files && dt.files[0];
         const lien = (dt.getData('text/uri-list') || '').split(/\r?\n/).find((l) => /^https?:\/\//i.test(l)) || '';
-        if (f) this.ajouterOffre({ fichier: f, lien: '' });
+        if (f && /\.json$/i.test(f.name)) this.importerOffres(f);
+        else if (f) this.ajouterOffre({ fichier: f, lien: '' });
         else if (lien) this.ajouterOffre({ fichier: null, lien });
       },
     };
@@ -3882,6 +3911,7 @@ class Component extends DCLogic {
       hasFichier: !!mm.fichier, noFichier: !mm.fichier, clearVis: mm.fichier ? 'visible' : 'hidden',
       dropCls: (mm.drag ? 'drag ' : '') + (mm.fichier ? 'has' : ''),
       noSend: s.busy || !(mm.fichier || lienOk),
+      noCreer: s.busy || !(mm.fichier || lienOk) || !!(mm.fichier && /\.json$/i.test(mm.fichier.name)),
       pick: (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; setFile(f); },
       dragOver: (e) => { e.preventDefault(); if (!this.state.m.drag) this.setState({ m: Object.assign({}, this.state.m, { drag: true }) }); },
       dragLeave: () => this.setState({ m: Object.assign({}, this.state.m, { drag: false }) }),
