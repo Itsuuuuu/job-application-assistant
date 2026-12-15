@@ -241,7 +241,7 @@ def offre_avis():
 @app.post("/api/offres/importer")
 def offres_importer():
     """Offres trouvées dans un navigateur (Indeed, Welcome to the Jungle…) et copiées dans un fichier JSON
-    (docs/IMPORT_OFFRES.md) : dédoublonnées, puis jugées en lot comme celles de la recherche. Le logiciel ne
+    (format : app/import_offres.py) : dédoublonnées, puis jugées en lot comme celles de la recherche. Le logiciel ne
     lit pas ces sites lui-même et rien n'est envoyé : les retenues passent par ton tri."""
     fichier_envoye = request.files.get("fichier")
     if fichier_envoye and fichier_envoye.filename:
@@ -249,9 +249,9 @@ def offres_importer():
     elif request.is_json:
         contenu = request.get_json(silent=True)
         if contenu is None:
-            raise ValueError("Donne le fichier JSON des offres trouvées (format : docs/IMPORT_OFFRES.md).")
+            raise ValueError("Donne le fichier JSON des offres trouvées.")
     else:
-        raise ValueError("Donne le fichier JSON des offres trouvées (format : docs/IMPORT_OFFRES.md).")
+        raise ValueError("Donne le fichier JSON des offres trouvées.")
     with Memoire() as m:
         bilan = importer_offres(contenu, m)
         if not bilan["nouvelles"]:

@@ -53,10 +53,9 @@ dossier, l'ouvre, puis le fait rédiger (mode automatique) ou te donne la demand
 Pas sûr qu'elle vaille le coup ? Dans la même fenêtre, **Avoir l'avis de Claude** la note sur 20 avec une raison
 (le même jugement que pour la recherche, modèle léger, peu de tokens) : au-dessus de ton seuil elle arrive dans le
 **Tri**, sinon dans les écartées avec sa raison. Une offre déjà vue n'est jamais jugée deux fois.
-Plusieurs offres d'un coup ? Un fichier JSON d'offres trouvées dans un navigateur (par toi ou ton agent
-personnel, sur Indeed, Welcome to the Jungle…) s'importe dans la même fenêtre, ou en le glissant sur
-« Mes candidatures » : dédoublonnage, jugement en lot, puis ton tri, comme pour la recherche. Le format est
-décrit dans `docs/IMPORT_OFFRES.md`. Le logiciel ne lit toujours pas ces sites lui-même.
+Plusieurs offres d'un coup ? Un fichier JSON d'offres trouvées dans un navigateur (Indeed, Welcome to the
+Jungle…) s'importe dans la même fenêtre, ou en le glissant sur « Mes candidatures » : dédoublonnage, distance,
+jugement en lot, puis ton tri, comme pour la recherche. Le logiciel ne lit toujours pas ces sites lui-même.
 
 ## Tes données sont protégées
 

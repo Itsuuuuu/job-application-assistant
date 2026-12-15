@@ -28,6 +28,3 @@ venv/
 
 # Système
 .DS_Store
-
-# Fichiers échangés avec Muse IA (mes critères de recherche, offres trouvées)
-pour_muse_ia/

@@ -149,8 +149,8 @@ sans « H/F », même contrat) n'est gardée qu'une fois, depuis la première so
   l'assistant lit ces mails dans SA boîte, en LECTURE SEULE (IMAP `readonly`, `BODY.PEEK`), offres extraites par le code
   (0 token), catégorie à part « Alertes emploi (mail) » dans Offres trouvées. Seule voie légale pour ces sites sans API
   (ex. Safran : site propre derrière Cloudflare, conditions exigeant une autorisation écrite).
-- **Import navigateur** (`app/import_offres.py`, format `docs/IMPORT_OFFRES.md`) : des offres consultées dans un
-  navigateur (par l'utilisateur ou son agent personnel, sur Indeed, Welcome to the Jungle…) et copiées dans un
+- **Import navigateur** (`app/import_offres.py`, qui définit le format) : des offres consultées dans un
+  navigateur (sur Indeed, Welcome to the Jungle…) et copiées dans un
   fichier JSON entrent dans le circuit normal : validation entière avant écriture, dédoublonnage (lien canonique
   sans paramètres de suivi, empreinte, même entreprise + intitulé + contrat), évidences écartées avec leur raison
   (senior, fermée, résidence hors de France, hors du rayon de la recherche : ville située par la liste officielle

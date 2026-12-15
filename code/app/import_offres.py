@@ -1,13 +1,18 @@
-"""Import d'offres trouvées dans un navigateur, par un fichier JSON préparé à la main ou par un agent.
+"""Import d'offres trouvées dans un navigateur, par un fichier JSON.
 
-Le logiciel ne lit toujours pas Indeed, Welcome to the Jungle ou LinkedIn lui-même : quelqu'un (toi, ou ton
-agent personnel dans son navigateur) consulte ces sites, copie les offres qui comptent dans le format décrit
-dans `docs/IMPORT_OFFRES.md`, puis ce module les fait entrer dans le circuit normal. Elles sont dédoublonnées,
+Le logiciel ne lit toujours pas Indeed, Welcome to the Jungle ou LinkedIn lui-même : les offres consultées dans
+un navigateur sont copiées dans un fichier JSON, puis ce module les fait entrer dans le circuit normal. Elles sont dédoublonnées,
 puis jugées en lot comme celles de la recherche, triées par toi, et seulement ensuite un dossier de candidature
 (CV, lettre, mail, fiche) est préparé pour celles que tu gardes. Rien n'est envoyé.
 
 Le fichier est une donnée, jamais du code : il est validé champ par champ, en entier, avant la première
 écriture. Une offre invalide refuse tout le fichier, sans import partiel.
+
+Format (version 1) : {"version": 1, "source": "Indeed", "offres": [ {...}, ... ]}, ou une simple liste d'offres,
+ou une offre seule ; 100 offres au plus. Par offre : `titre` (2 à 200 caractères), `description` (texte complet,
+50 caractères au moins) et `url` (https) obligatoires ; `entreprise`, `ville`, `contrat` (alternance,
+apprentissage, stage, cdi, cdd…), `source`, `id_externe`, `date_publication` (AAAA-MM-JJ), `debut` et
+`ouverte` (false si close) facultatifs. Les modèles pydantic ci-dessous font foi.
 """
 
 import hashlib
@@ -185,8 +190,8 @@ def lire_fichier_offres(contenu: str | bytes | dict | list) -> FichierOffres:
         try:
             contenu = json.loads(contenu)
         except (ValueError, UnicodeDecodeError):
-            raise ErreurImport("Ce fichier n'est pas un JSON lisible. Le format attendu est décrit "
-                               "dans docs/IMPORT_OFFRES.md.") from None
+            raise ErreurImport("Ce fichier n'est pas un JSON lisible : vérifie les guillemets et les virgules, "
+                               "ou redemande-le.") from None
     try:
         return FichierOffres.model_validate(contenu)
     except ValidationError as e:
