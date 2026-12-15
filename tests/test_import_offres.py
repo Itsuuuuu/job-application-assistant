@@ -135,3 +135,34 @@ def test_route_import_puis_jugement_en_lot(tmp_path, monkeypatch):
     assert (encore["nouvelles"], encore["deja_vues"], encore["consigne"]) == (0, 1, None)
     refuse = client.post("/api/offres/importer", json={"offres": [offre(url="pas un lien")]})
     assert refuse.status_code == 400 and "rien n'a été importé" in refuse.get_json()["erreur"]
+
+
+def test_distance_et_rayon_comme_la_recherche(tmp_path, monkeypatch):
+    """Même rayon que « Rechercher des offres » : au-delà, écartée avec sa raison ; ville inconnue, gardée sans distance."""
+    lieux = {"Le Havre": (49.4944, 0.1079), "Montivilliers": (49.5453, 0.1880), "Caen": (49.1829, -0.3707)}
+    monkeypatch.setattr("app.import_offres.situer", lambda ville: lieux.get(ville))
+    zone = ((49.4944, 0.1079), 30)
+    with Memoire(tmp_path / "offres.db") as m:
+        bilan = importer_offres(fichier(
+            offre(ville="Montivilliers", url="https://fr.indeed.com/viewjob?jk=1", entreprise="A"),
+            offre(ville="Caen", url="https://fr.indeed.com/viewjob?jk=2", entreprise="B"),
+            offre(ville="Télétravail", url="https://fr.indeed.com/viewjob?jk=3", entreprise="C")), m, zone=zone)
+        etats = {o["entreprise"]: (o["statut"], o["raison"], o["distance_km"]) for o in bilan["offres"]}
+        assert etats["A"][0] == "a_juger" and 5 < etats["A"][2] < 10
+        assert etats["B"][0] == "ecartee_prefiltre" and etats["B"][1].startswith("hors rayon (")
+        assert etats["C"] == ("a_juger", "", None)
+        assert (bilan["nouvelles"], bilan["ecartees"]) == (2, 1)
+        assert m.connexion.execute("SELECT distance_km FROM offres WHERE entreprise = 'A'").fetchone()[0] == etats["A"][2]
+
+
+def test_situer_les_ecritures_de_ville(monkeypatch):
+    import app.import_offres as io
+    from app.sources import commun
+
+    situer = io.situer.vraie  # la vraie (conftest la coupe)
+    monkeypatch.setattr(commun, "commune_par_code_postal", lambda cp: (1.0, 2.0) if cp == "76600" else None)
+    monkeypatch.setattr(commun, "commune_exacte", lambda nom: (3.0, 4.0) if nom == "Le Havre" else None)
+    assert situer("76600 Le Havre") == (1.0, 2.0)
+    assert situer("Le Havre (76)") == situer("Le Havre, France") == situer("Le Havre - Port") == (3.0, 4.0)
+    assert situer("Le Havre Cedex 9") == (3.0, 4.0)
+    assert situer("Télétravail") is None and situer("") is None

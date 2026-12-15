@@ -46,7 +46,7 @@ de suivi des liens (`utm_…`, `fbclid`…) sont retirés avant de comparer.
 | `description` | oui | Le texte de l'offre, aussi complet que possible (50 caractères au moins). C'est lui qui est jugé, puis qui sert à adapter le CV et la lettre. |
 | `url` | oui | Le lien de l'offre d'origine, en `https://`. Il sert à la retrouver et à reconnaître les doublons. |
 | `entreprise` | non | Le nom exact. Sans lui, l'offre entre « À identifier » et l'IA le cherchera en rédigeant. |
-| `ville` | non | Ville du poste, telle qu'écrite dans l'offre. |
+| `ville` | non | Ville du poste, telle qu'écrite dans l'offre (« 76600 Le Havre », « Rouen (76) »…). Elle sert à calculer la distance : au-delà du rayon réglé dans « Rechercher des offres », l'offre est écartée avec sa raison. Introuvable (télétravail…) : gardée sans distance. |
 | `contrat` | non | `alternance` (ou `apprentissage`), `stage`, `cdi`, `cdd`. Inconnu ou absent : Claude en juge. |
 | `source` | non | Le site d'origine, pour tout le fichier ou par offre : `Indeed`, `Welcome to the Jungle`, `HelloWork`… |
 | `id_externe` | non | L'identifiant de l'offre chez le site, s'il est connu : il stabilise la reconnaissance des doublons. |

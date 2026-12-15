@@ -19,7 +19,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from app.memoire import Memoire
-from app.offres import SENIOR, Offre, lien_web, nettoyer, normaliser, residence_hors_france
+from app.offres import SENIOR, Offre, distance_km, lien_web, nettoyer, normaliser, residence_hors_france
 
 MAX_OFFRES = 100
 PREFIXE_SOURCE = "navigateur:"
@@ -199,7 +199,36 @@ def lire_fichier_offres(contenu: str | bytes | dict | list) -> FichierOffres:
         raise ErreurImport(f"Fichier refusé, rien n'a été importé : {endroit} : {premiere['msg']}.") from None
 
 
-def _raison_ecart(offre: Offre) -> str:
+def situer(ville: str) -> tuple[float, float] | None:
+    """Coordonnées d'une ville écrite dans une offre (« 76600 Le Havre », « Le Havre (76) », « Rouen, France »).
+
+    Liste officielle des communes (geo.api.gouv.fr, 0 token). None si introuvable (télétravail, ville étrangère…) :
+    l'offre est gardée sans distance, Claude en juge.
+    """
+    from app.sources.commun import commune_exacte, commune_par_code_postal
+
+    ville = (ville or "").strip()
+    if not ville:
+        return None
+    if (code := re.search(r"\b(\d{2}) ?(\d{3})\b", ville)) and (lieu := commune_par_code_postal("".join(code.groups()))):
+        return lieu
+    nom = re.sub(r"\(.*?\)|\b\d{2} ?\d{3}\b", " ", ville).split(",")[0].split(" - ")[0]
+    nom = re.sub(r"\bcedex\b.*", "", " ".join(nom.split()), flags=re.I).strip()
+    return commune_exacte(nom) if nom and len(nom) < 40 else None
+
+
+def zone_de_recherche() -> tuple[tuple[float, float], int] | None:
+    """(centre, rayon en km) réglés dans « Rechercher des offres » : les offres importées suivent le même rayon."""
+    from app.recherche import charger_parametres
+
+    parametres = charger_parametres()
+    if parametres is None:  # aucune recherche lancée : pas de rayon connu, distance non calculée
+        return None
+    centre = situer(parametres.ville)
+    return (centre, parametres.rayon_km) if centre else None
+
+
+def _raison_ecart(offre: Offre, rayon_km: int | None = None) -> str:
     """Les évidences écartées avant le jugement, comme dans la recherche (0 token), toujours avec leur raison."""
     if not offre.ouverte:
         return "offre fermée"
@@ -207,16 +236,22 @@ def _raison_ecart(offre: Offre) -> str:
         return "poste senior ou de direction"
     if pays := residence_hors_france(f"{offre.titre} {offre.description}"):
         return f"résidence exigée hors de France ({pays})"
+    if rayon_km is not None and offre.distance_km is not None and offre.distance_km > rayon_km:
+        return f"hors rayon ({offre.distance_km} km)"
     return ""
 
 
-def importer_offres(contenu: str | bytes | dict | list, memoire: Memoire | None = None) -> dict:
+_ZONE_REGLEE = object()
+
+
+def importer_offres(contenu: str | bytes | dict | list, memoire: Memoire | None = None, zone=_ZONE_REGLEE) -> dict:
     """Fait entrer les offres du fichier dans le circuit : « à juger », sauf doublons et évidences écartées.
 
     Renvoie le bilan et l'état de chaque offre, pour que l'interface dise exactement ce qui s'est passé.
     """
     fichier = lire_fichier_offres(contenu)
     memoire = memoire or Memoire()
+    zone = zone_de_recherche() if zone is _ZONE_REGLEE else zone  # ((lat, lon), rayon) ou None : distance inconnue
     bilan = {"recues": len(fichier.offres), "nouvelles": 0, "deja_vues": 0, "doublons": 0, "ecartees": 0}
     resultats, vues_du_fichier = [], set()
     for importee in fichier.offres:
@@ -241,10 +276,13 @@ def importer_offres(contenu: str | bytes | dict | list, memoire: Memoire | None 
                               "statut": "doublon", "raison": f"même offre déjà vue via {libelle_source(autre)}",
                               "source": offre.source})
             continue
-        raison = _raison_ecart(offre)
+        if zone and (lieu := situer(offre.ville)):
+            offre.lat, offre.lon = lieu
+            offre.distance_km = round(distance_km(*zone[0], *lieu), 1)
+        raison = _raison_ecart(offre, zone[1] if zone else None)
         statut = "ecartee_prefiltre" if raison else "a_juger"
         memoire.enregistrer(offre, statut, raison)
         bilan["ecartees" if raison else "nouvelles"] += 1
         resultats.append({"id": offre.id, "titre": offre.titre, "entreprise": offre.entreprise,
-                          "statut": statut, "raison": raison, "source": offre.source})
+                          "statut": statut, "raison": raison, "source": offre.source, "distance_km": offre.distance_km})
     return bilan | {"offres": resultats}

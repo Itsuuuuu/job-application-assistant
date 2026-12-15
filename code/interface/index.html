@@ -3230,6 +3230,12 @@ class Component extends DCLogic {
     const r = await this.safe(() => (f && /\.json$/i.test(f.name) ? API.offresImporter(this.state.m) : API.offreAvis(this.state.m)));
     this.setState({ busy: false, m: Object.assign({}, this.state.m, { avis: r || null }) });
   }
+  /* « 3 offre(s) importée(s) · 2 nouvelle(s) à juger · 1 écartée(s) d'emblée (hors rayon…) » : les zéros sont omis. */
+  bilanImport(a) {
+    const bouts = [a.nouvelles + ' nouvelle(s) à juger', a.deja_vues + ' déjà vue(s)', a.doublons + ' doublon(s)',
+                   a.ecartees + ' écartée(s) d\'emblée'].filter((x) => !x.startsWith('0 '));
+    return a.recues + ' offre(s) importée(s) · ' + (bouts.join(' · ') || 'rien de nouveau');
+  }
   avisView(a) {
     const vide = { hasAvis: false, avisTitre: '', avisRaison: '', avisConsigne: '', avisTri: false, avisGarder: false, allerTriLabel: '', fermerLabel: 'Annuler', demanderAvis: () => this.demanderAvis() };
     if (!a) return vide;
@@ -3237,12 +3243,10 @@ class Component extends DCLogic {
       avisRaison: "En général 10 à 30 secondes (plus s'il y a d'autres offres à juger). Ne ferme pas cette fenêtre : la note s'affichera ici." });
     if (Array.isArray(a.offres)) {  // import d'un fichier JSON : le bilan, pas une seule note
       const retenues = a.offres.filter((o) => o.statut === 'retenue').length;
-      const bouts = [a.nouvelles + ' nouvelle(s) à juger', a.deja_vues + ' déjà vue(s)', a.doublons + ' doublon(s)',
-                     a.ecartees + ' écartée(s) d\'emblée'].filter((x) => !x.startsWith('0 '));
       return Object.assign(vide, {
         hasAvis: true,
         avisTitre: a.recues + ' offre(s) importée(s)' + (retenues ? ' · ' + retenues + ' retenue(s) dans ton tri' : ''),
-        avisRaison: (bouts.join(' · ') || 'Rien de nouveau') + '. Les retenues passeront par ton tri : un dossier (CV, lettre) n\'est préparé que pour celles que tu gardes.',
+        avisRaison: this.bilanImport(a).split(' · ').slice(1).join(' · ').replace(/^r/, 'R') + '. Les retenues passeront par ton tri : un dossier (CV, lettre) n\'est préparé que pour celles que tu gardes.',
         avisConsigne: a.consigne || '', avisTri: true, avisGarder: false,
         allerTriLabel: a.consigne ? 'Aller à Offres trouvées' : 'Voir dans le tri', fermerLabel: 'Fermer',
         copierAvis: () => this.copy(a.consigne, 'Demande copiée'),
@@ -3286,7 +3290,7 @@ class Component extends DCLogic {
     const r = await this.safe(() => API.offresImporter({ fichier: f, lien: '' }));
     this.setState({ busy: false });
     if (!r) return;
-    this.say(r.recues + ' offre(s) importée(s) · ' + r.nouvelles + ' nouvelle(s), ' + r.deja_vues + ' déjà vue(s), ' + r.doublons + ' doublon(s)');
+    this.say(this.bilanImport(r));
     if (r.consigne) { this.goTo('offres'); this.setState({ jug: { nombre: r.nouvelles, consigne: r.consigne } }); }
     else { this.goTo('tri'); this.refreshTri(); }
   }

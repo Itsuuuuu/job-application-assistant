@@ -78,6 +78,13 @@ def parametres_isoles(tmp_path, monkeypatch):
         return None
 
     sans_table.vraie, sans_table.vraie_table = commun._charger_table, commun._table
+    from app import import_offres
+
+    def sans_lieu(ville):  # offres importées : pas de géocodage réel
+        return None
+
+    sans_lieu.vraie = import_offres.situer
+    monkeypatch.setattr(import_offres, "situer", sans_lieu)
     monkeypatch.setattr(commun, "_table", sans_table)
     # Jamais de vrai appel à Claude pendant les tests (ce serait lent et ça consommerait ton abonnement) :
     # le mode automatique est coupé, et un appel oublié échoue tout de suite.
