@@ -66,14 +66,15 @@ def _slug(texte: str) -> str:
 def detecter_angles(texte_offre: str, profil: Profil) -> list[str]:
     """Orientations du profil (recherche.angles) dont les mots-clés reviennent le plus dans l'offre. 0 token.
 
-    Garde celles qui atteignent au moins la moitié du meilleur score ; aucun mot trouvé : toutes.
+    Garde celles qui atteignent au moins la moitié du meilleur score, la plus présente d'abord (elle donne l'intérêt
+    écrit dans le CV) ; aucun mot trouvé : toutes, dans l'ordre du profil (la première est l'orientation par défaut).
     """
     texte = texte_offre.lower()
     scores = {a.id: sum(_compter(m, texte) for m in a.mots) for a in profil.recherche.angles}
     if not scores or max(scores.values()) == 0:
         return list(scores)
     meilleur = max(scores.values())
-    return [a for a, s in scores.items() if s * 2 >= meilleur]
+    return sorted((a for a, s in scores.items() if s * 2 >= meilleur), key=lambda a: -scores[a])
 
 
 def motivations_des(profil: Profil, angles: list[str]) -> list[str]:

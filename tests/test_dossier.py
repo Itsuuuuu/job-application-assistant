@@ -79,6 +79,8 @@ def test_extraits_ciblent_l_angle_et_cachent_le_confidentiel(tmp_path, profil):
     ("Administrateur réseaux et sécurité, Linux, pare-feu", ["reseaux_cyber"]),
     ("Développeur Python, LLM et agents IA", ["dev_ia"]),
     ("Poste de boulanger", ["reseaux_cyber", "fullstack", "dev_ia"]),  # rien trouvé : toutes, ordre du profil
+    # IA 3 mots, full stack 2 : les deux gardées, la plus présente d'abord (avant : ordre du profil, full stack d'abord)
+    ("Développeur Python avec LLM et RAG, exposés par une API web", ["dev_ia", "fullstack"]),
 ])
 def test_detecter_angles(offre, attendu, profil):
     assert detecter_angles(offre, profil) == attendu

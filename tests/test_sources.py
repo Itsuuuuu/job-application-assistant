@@ -396,3 +396,17 @@ def test_communes_un_echec_reseau_n_est_pas_garde(monkeypatch):
     assert commun._table() is None  # pas de nouvel essai à chaque offre
     commun._TABLE["echec"] -= 301
     assert commun._table()[0]["76600"] == (1, 2)  # retenté 5 minutes plus tard
+
+
+def test_domaines_a_plusieurs_mots_cherches_par_leurs_mots():
+    """« Systèmes et Linux » n'est jamais écrit tel quel dans une offre : on cherche « linux », « système »…"""
+    from types import SimpleNamespace
+
+    from app.sources.commun import correspond_au_sujet, domaines_en_mots, liste_du_sujet
+
+    p = SimpleNamespace(mots_cles="", domaines=["Systèmes et Linux", "Cybersécurité", "Support et infrastructure"])
+    mots = liste_du_sujet(p)
+    assert "linux" in mots and "Cybersécurité" in mots and "support informatique" in mots
+    assert correspond_au_sujet("Administrateur Linux H/F", mots)
+    assert not correspond_au_sujet("Agent d'accueil", mots)
+    assert domaines_en_mots(["Mon domaine à moi"]) == ["Mon domaine à moi"]  # inconnu : gardé tel quel

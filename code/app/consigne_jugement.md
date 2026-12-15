@@ -15,5 +15,7 @@ Réponds par une liste JSON (en copier-coller, écris-la dans `code/donnees/juge
   Un stage ou une alternance s'adresse à un étudiant : `junior`, même si l'intitulé dit « Ingénieur » ou
   « Développeur » (c'est le diplôme ou le métier préparé, pas une exigence d'expérience).
 
-Juge d'après le profil du lot : ses lignes « Bon signe » et « Mauvais signe » priment.
+Juge d'après le profil du lot : ses lignes « Bon signe » et « Mauvais signe » priment. Toutes ses cibles comptent
+comme cœur de cible : une offre junior dans l'une d'elles peut avoir 14 ou plus. Un domaine présenté comme centre
+d'intérêt ou bonus ajoute des points quand l'offre le touche, mais son absence n'en retire pas.
 Pas de texte autour du JSON.

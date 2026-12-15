@@ -104,7 +104,7 @@ def contrat_du_texte(titre: str, par_defaut: str) -> str:
 
 def mots_du_sujet(parametres) -> str:
     """Les mots cherchés : mots-clés et domaines saisis, sinon les orientations du profil."""
-    mots = [m.strip() for m in parametres.mots_cles.split(",") if m.strip()] + list(parametres.domaines)
+    mots = [m.strip() for m in parametres.mots_cles.split(",") if m.strip()] + domaines_en_mots(parametres.domaines)
     if not mots:
         try:
             from app.profil import charger_profil
@@ -115,9 +115,28 @@ def mots_du_sujet(parametres) -> str:
     return " ".join(dict.fromkeys(mots))
 
 
+# Domaines proposés par l'écran de recherche dont le libellé n'est jamais écrit tel quel dans une offre
+# (« Systèmes et Linux » : 0 offre de la fonction publique sur 17 000) : remplacés par les mots qu'on y trouve.
+MOTS_DES_DOMAINES = {
+    "systemes et linux": ["systèmes", "système", "linux", "administrateur systèmes"],
+    "cloud et devops": ["cloud", "devops", "docker", "kubernetes"],
+    "support et infrastructure": ["support informatique", "technicien informatique", "infrastructure", "helpdesk"],
+    "developpement logiciel": ["développeur", "développement logiciel", "logiciel"],
+    "developpement web": ["développeur web", "développement web"],
+    "donnees et ia": ["données", "data", "intelligence artificielle", "IA"],
+    "bases de donnees": ["base de données", "bases de données", "SQL"],
+    "systemes embarques": ["embarqué", "systèmes embarqués"],
+}
+
+
+def domaines_en_mots(domaines: list[str]) -> list[str]:
+    """« Systèmes et Linux » -> ["systèmes", "système", "linux", …] ; un domaine inconnu est gardé tel quel."""
+    return list(dict.fromkeys(m for d in domaines for m in MOTS_DES_DOMAINES.get(normaliser(d), [d])))
+
+
 def liste_du_sujet(parametres) -> list[str]:
     """Les mots du sujet, un par élément (mots-clés et domaines gardent leurs espaces : « cybersécurité », « réseaux »)."""
-    mots = [m.strip() for m in parametres.mots_cles.split(",") if m.strip()] + list(parametres.domaines)
+    mots = [m.strip() for m in parametres.mots_cles.split(",") if m.strip()] + domaines_en_mots(parametres.domaines)
     return mots or mots_du_sujet(parametres).split()
 
 
