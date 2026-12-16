@@ -81,10 +81,6 @@ def contrats_spontanee(profil: Profil) -> list[str]:
     return [c for c in profil.recherche.types_contrat if c in ("alternance", "stage")] or ["alternance"]
 
 
-def _un(contrat: str) -> str:
-    return f"{'un' if contrat in ('stage', 'cdi') else 'une'} {'CDI' if contrat == 'cdi' else contrat}"
-
-
 def titre_vise(infos: dict, titre_court: str | None = None, contrats: list[str] | None = None) -> str:
     if infos.get("type") == "candidature_spontanee":
         return "Candidature spontanée en " + " ou en ".join(contrats or ["alternance"])
@@ -112,16 +108,17 @@ def paragraphe_profil(profil: Profil, infos: dict, angle: str) -> str:
     # Ce qui attire le candidat, selon l'orientation de l'offre : profil -> recherche.angles[].interet
     interet = next((a.interet for a in profil.recherche.angles if a.id == angle and a.interet), "")
     phrases = [f"{debut}, avec une forte appétence pour {interet}." if interet else f"{debut}."]
-    # Candidature spontanée : le contrat préféré d'abord, l'autre « à défaut » (ordre de recherche.types_contrat)
-    contrats = contrats_spontanee(profil) if infos.get("type") == "candidature_spontanee" else [infos.get("contrat", "alternance")]
-    recherche = f"Activement à la recherche d'{_un(contrats[0])}"
-    if infos.get("entreprise") and infos["entreprise"] != "À identifier":
-        recherche += f" chez {infos['entreprise']}"
-    if len(contrats) > 1:
-        recherche += f", ou à défaut d'{_un(contrats[1])}"
+    # Phrase choisie par l'utilisateur (2026-12-16) : l'intérêt pour cette expérience dans l'entreprise, plutôt que
+    # « Activement à la recherche de… ». Spontanée : le contrat préféré d'abord, l'autre « à défaut ».
+    chez = f" chez {infos['entreprise']}" if infos.get("entreprise") and infos["entreprise"] != "À identifier" else ""
+    if infos.get("type") == "candidature_spontanee":
+        interesse = f"Très intéressé par une expérience professionnelle{chez}, en {' ou à défaut en '.join(contrats_spontanee(profil))}"
+    else:
+        contrat = infos.get("contrat", "alternance")
+        interesse = f"Très intéressé par cette expérience professionnelle en {'CDI' if contrat == 'cdi' else contrat}{chez}"
     if infos.get("disponibilite"):
-        recherche += f", disponible {infos['disponibilite']}"
-    return " ".join(phrases + [recherche + "."])
+        interesse += f", je suis disponible {infos['disponibilite']}"
+    return " ".join(phrases + [interesse + "."])
 
 
 MAX_LIGNES = 4  # compétences par catégorie et lignes de qualités : comme le CV modèle

@@ -47,7 +47,8 @@ def test_textes_viennent_du_profil(profil, contenu):
 def test_paragraphe_et_titre(profil, contenu):
     d = donnees_cv(profil, contenu, INFOS, angle="reseaux_cyber")
     assert d["titre"] == "Recherche alternance - Admin réseau"
-    assert d["profil"].endswith("Activement à la recherche d'une alternance chez Entreprise Test, disponible dès janvier 2027.")
+    assert d["profil"].endswith("Très intéressé par cette expérience professionnelle en alternance chez Entreprise Test, "
+                                "je suis disponible dès janvier 2027.")
     assert "forte appétence pour la cybersécurité" in d["profil"]
     stage = donnees_cv(profil, contenu, INFOS | {"contrat": "stage"})
     assert stage["titre"] == "Recherche stage - Admin réseau (dès janvier 2027)" and stage["rythme"] == ""
@@ -58,8 +59,8 @@ def test_spontanee_alternance_en_priorite_puis_stage(profil, contenu):
     profil.recherche.types_contrat = ["alternance", "stage"]
     d = donnees_cv(profil, contenu, INFOS | {"type": "candidature_spontanee"})
     assert d["titre"] == "Candidature spontanée en alternance ou en stage"
-    assert d["profil"].endswith("Activement à la recherche d'une alternance chez Entreprise Test, "
-                                "ou à défaut d'un stage, disponible dès janvier 2027.")
+    assert d["profil"].endswith("Très intéressé par une expérience professionnelle chez Entreprise Test, "
+                                "en alternance ou à défaut en stage, je suis disponible dès janvier 2027.")
     profil.recherche.types_contrat = ["alternance", "cdi"]  # le CDI ne se propose pas en spontanée
     d = donnees_cv(profil, contenu, INFOS | {"type": "candidature_spontanee"})
     assert d["titre"] == "Candidature spontanée en alternance" and "à défaut" not in d["profil"]
@@ -203,7 +204,7 @@ def test_apostrophe_simple_partout(profil, contenu):
     propre = Contenu.model_validate(brut)
     assert (propre.lettre.split("\n")[0], propre.mail.objet, propre.mail.corps) == ("J'ai l'envie.", "Offre d'alternance", "J'écris.")
     cv, lettre = donnees_cv(p, propre, INFOS), donnees_lettre("J’ai l’envie.\n\nCamille Test", p, INFOS, "Offre d’alternance", {})
-    assert cv["softskills"] == ["Travail d'équipe"] and "d'une alternance" in cv["profil"]
+    assert cv["softskills"] == ["Travail d'équipe"]
     assert lettre["paragraphes"][0] == "J'ai l'envie." and "’" not in str(cv) + str(lettre)
 
 
