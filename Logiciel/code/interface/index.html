@@ -2036,7 +2036,7 @@ input[type=range]{accent-color:var(--btn)}
                     <div class="frow"><label class="fl" style="flex-basis:90px;color:var(--ink2)" for="m-obj">Objet</label><div class="fc"><input id="m-obj" class="inline left" type="text" value="{{mail.objet}}" onInput="{{setMail.objet}}"></div></div>
                     <div class="frow" style="padding:0;align-items:stretch"><label for="m-corps" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Message</label><textarea id="m-corps" class="bare" rows="10" value="{{mail.corps}}" onInput="{{setMail.corps}}"></textarea></div>
                   </div>
-                  <div class="row" style="gap:10px;justify-content:space-between"><span class="sub">Tes PDF sont chiffrés : exporte-les, ou réunis CV et lettre en un seul PDF (le CV ATS reste à part).</span><div class="row" style="gap:8px"><button class="btn" onClick="{{exporterPdf}}">Exporter les PDF</button><button class="btn" onClick="{{fusionnerPdf}}">CV + lettre en un PDF</button></div></div>
+                  <div class="row" style="gap:10px;justify-content:space-between"><span class="sub">Tes PDF sont chiffrés. Pour un formulaire en ligne, télécharge ce que reçoit le recruteur : le CV et la lettre en un seul PDF, et le CV ATS à part.</span><div class="row" style="gap:8px"><button class="btn" onClick="{{exporterPdf}}">Exporter les PDF</button><button class="btn" onClick="{{fusionnerPdf}}">Télécharger CV + lettre et CV ATS</button></div></div>
                   <div class="row" style="gap:8px;justify-content:flex-end">
                     <button class="btn" onClick="{{saveMail}}">Enregistrer</button>
                     <button class="btn" onClick="{{copierMail}}">Copier le mail</button>
@@ -2930,7 +2930,7 @@ class Component extends DCLogic {
         return {
           show: n > 0 || a.bloquees.length > 0 || !!p || !!(s.adr && s.adr.sans_adresse),
           aide: !e.pret ? "Pour les envoyer d'un coup, configure d'abord ta boîte mail (Réglages > Configuration). Les candidatures à une offre, tu les envoies toi-même."
-            : 'Prêtes : ' + n + '. Elles partent depuis ' + e.adresse + ' avec le CV et la lettre, une copie pour toi, une pause entre deux mails (' + a.reste_aujourd_hui + ' encore possible(s) aujourd\'hui). Les candidatures à une offre, tu les envoies toi-même.',
+            : 'Prêtes : ' + n + '. Elles partent depuis ' + e.adresse + ' avec deux pièces jointes (le CV et la lettre en un seul PDF, et le CV ATS), une copie pour toi, une pause entre deux mails (' + a.reste_aujourd_hui + ' encore possible(s) aujourd\'hui). Les candidatures à une offre, tu les envoies toi-même.',
           demande: !!s.envAsk && n > 0, pasDemande: !(s.envAsk && n > 0),
           question: 'Envoyer maintenant ces ' + n + ' candidature(s) spontanée(s) ?',
           pretes: a.pretes.map((x) => ({ t: x.entreprise + ' → ' + x.destinataire })),

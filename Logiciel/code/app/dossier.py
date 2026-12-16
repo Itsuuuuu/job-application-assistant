@@ -714,6 +714,19 @@ def exporter_fusion(dossier: Path, profil: Profil | None = None) -> tuple[Path, 
     return destination, [nom for nom, _ in pieces]
 
 
+def montrer(chemin: Path) -> None:
+    """Ouvre le dossier dans le Finder (l'Explorateur sous Windows, le gestionnaire de fichiers sous Linux), pour voir
+    tout de suite les fichiers téléchargés. Sans effet si le système ne sait pas l'ouvrir."""
+    import subprocess
+    import sys
+
+    commande = {"darwin": "open", "win32": "explorer"}.get(sys.platform, "xdg-open")
+    try:
+        subprocess.Popen([commande, str(chemin)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        pass
+
+
 def lien_mailto(dossier: Path) -> str:
     """Ouvre la messagerie avec le mail pré-rempli. Rien n'est envoyé : c'est toi qui cliques sur Envoyer.
 

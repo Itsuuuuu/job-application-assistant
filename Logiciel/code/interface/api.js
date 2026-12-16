@@ -519,7 +519,7 @@
     }
     if ((m = path.match(/^\/api\/dossiers\/([^/]+)\/fusionner$/))) {
       return { dossier: '~/Downloads/' + decodeURIComponent(m[1]), fichiers: ['Prenom_Nom_CV_et_lettre.pdf', 'Prenom_Nom_CV_ATS.pdf'],
-        message: 'CV et lettre réunis en un seul PDF et le CV ATS à part, dans Downloads/' + decodeURIComponent(m[1]) + '. (démo)' };
+        message: 'CV et lettre en un seul PDF, et le CV ATS à part, dans Downloads/' + decodeURIComponent(m[1]) + ' : le dossier s\'ouvre dans le Finder. (démo)' };
     }
     if ((m = path.match(/^\/api\/dossiers\/([^/]+)\/mailto$/))) {
       const d = trouveDossier(decodeURIComponent(m[1]));

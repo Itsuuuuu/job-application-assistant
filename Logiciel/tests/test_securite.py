@@ -384,3 +384,18 @@ def test_copier_coller_masque_puis_remis_en_clair(dossier_pret, profil, monkeypa
     generer_documents(dossier_pret)
     assert "Camille Test" in securite.lire_texte(fichier(dossier_pret, "lettre.md"))
     assert securite.est_chiffre(contenu)  # rechiffré dès qu'il a été lu
+
+
+def test_telecharger_cv_lettre_et_ats_ouvre_le_dossier(client, tmp_path, monkeypatch):
+    import app.dossier
+    import app.serveur
+
+    ouverts, lances = [], []
+    monkeypatch.setattr(app.serveur, "_dossier", lambda id_: tmp_path)
+    monkeypatch.setattr(app.serveur, "exporter_fusion", lambda d: (tmp_path / "x", ["a_CV_et_lettre.pdf", "a_CV_ATS.pdf"]))
+    monkeypatch.setattr(app.serveur, "montrer", ouverts.append)
+    r = client.post("/api/dossiers/x/fusionner", json={}, headers={"Origin": "http://127.0.0.1:8000"})
+    assert r.status_code == 200 and ouverts == [tmp_path / "x"] and "le dossier s'ouvre" in r.get_json()["message"]
+    monkeypatch.setattr("subprocess.Popen", lambda commande, **o: lances.append(commande))
+    app.dossier.montrer(tmp_path)
+    assert lances and lances[0][-1] == str(tmp_path)  # jamais de shell : la commande et le chemin, séparés
