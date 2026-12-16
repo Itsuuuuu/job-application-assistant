@@ -80,7 +80,9 @@ def _ouvrir(config, mot_de_passe) -> imaplib.IMAP4_SSL:
     if not hote:
         raise ErreurSource("Alertes emploi : indique le serveur de lecture (IMAP) de ta messagerie dans « Ma boîte mail ».")
     try:
-        boite = imaplib.IMAP4_SSL(hote, 993, timeout=30)
+        from app.envoi import contexte_tls
+
+        boite = imaplib.IMAP4_SSL(hote, 993, ssl_context=contexte_tls(), timeout=30)
         boite.login(config.adresse, mot_de_passe)
     except imaplib.IMAP4.error as e:
         raise ErreurSource("Alertes emploi : connexion refusée par ta messagerie (mot de passe d'application, et accès "

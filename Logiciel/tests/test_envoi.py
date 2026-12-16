@@ -208,3 +208,13 @@ def test_routes_envoi(boite, monkeypatch):
     vide = client.post("/api/envoi", json={})
     assert vide.status_code == 400 and "Aucune candidature spontanée prête" in vide.get_json()["erreur"]
     assert client.get("/api/envoi/apercu").get_json() == {"pretes": [], "bloquees": [], "reste_aujourd_hui": 10}
+
+
+def test_certificats_verifies_avec_certifi():
+    """Le Python de python.org sur Mac n'a pas les autorités du système : sans certifi, iCloud est refusé."""
+    import ssl
+
+    from app.envoi import contexte_tls
+
+    c = contexte_tls()
+    assert c.verify_mode == ssl.CERT_REQUIRED and c.check_hostname and c.cert_store_stats()["x509_ca"] > 100

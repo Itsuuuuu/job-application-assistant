@@ -128,8 +128,16 @@ def etat() -> dict:
     }
 
 
+def contexte_tls() -> ssl.SSLContext:
+    """Vérification stricte des certificats, avec la liste d'autorités de certifi : le Python de python.org sur Mac
+    n'utilise pas celle du système (« CERTIFICATE_VERIFY_FAILED » avec iCloud, Gmail…)."""
+    import certifi
+
+    return ssl.create_default_context(cafile=certifi.where())
+
+
 def _connexion(config: ConfigEnvoi, mot_de_passe: str) -> smtplib.SMTP:
-    contexte = ssl.create_default_context()
+    contexte = contexte_tls()
     try:
         if config.port == 465:
             smtp = smtplib.SMTP_SSL(config.serveur, config.port, context=contexte, timeout=30)
