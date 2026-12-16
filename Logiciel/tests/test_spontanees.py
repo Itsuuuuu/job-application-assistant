@@ -172,3 +172,19 @@ def test_entreprises_de_moins_de_100_salaries_ecartees_avec_leur_raison(memoire)
     assert {e.id for e in bilan.entreprises} == {"siret:33333333300033", "siret:44444444400044"}
     ecartee = memoire.ligne("entreprise", "siret:11111111100011")
     assert ecartee["statut"] == "ecartee_prefiltre" and ecartee["raison"] == "moins de 100 salariés (10-19)"
+
+
+def test_lettre_spontanee_qui_oublie_le_stage_signalee(profil):
+    from app.dossier import contrat_oublie
+
+    profil.recherche.types_contrat = ["alternance", "stage"]
+    spontanee = {"type": "candidature_spontanee"}
+    assert contrat_oublie("Je cherche une alternance chez vous, ou un stage.", profil, spontanee) == []
+    assert contrat_oublie("Je cherche une alternance, ou une période de stagiaire.", profil, spontanee) == []
+    avertissement = contrat_oublie("Je cherche une alternance chez vous.", profil, spontanee, "mail")
+    assert avertissement == ["Le mail ne parle pas de : stage. Ta candidature spontanée vise alternance en priorité, sinon stage."]
+    assert contrat_oublie("Je cherche une alternance chez vous.", profil, {"type": "offre"}) == []  # offre : son contrat
+    # un stage passé, cité plus haut, ne compte pas : la conclusion doit le proposer
+    lettre = "Pendant mon stage à la DIRM, j'ai sécurisé des postes. " + "Phrase. " * 6 + "Je cherche une alternance."
+    assert contrat_oublie(lettre, profil, spontanee) == [
+        "La lettre ne parle pas de : stage. Ta candidature spontanée vise alternance en priorité, sinon stage."]

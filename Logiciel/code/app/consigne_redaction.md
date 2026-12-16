@@ -9,6 +9,7 @@ projets: [id, ...]            # 2 à 4 projets
 competences: [categorie, ...] # catégories de `competences`, de la plus utile à la moins utile
 ecarts:
   - "Une ligne par exigence de l'offre absente ou partielle dans les extraits"
+a_apprendre: ["..."]          # 0 à 2 : exigences importantes de l'offre absentes des extraits (règle 8)
 lettre: |
   Madame, Monsieur,
   ...
@@ -39,12 +40,24 @@ Règles :
 7. Une donnée utile à la lettre vaut `A_COMPLETER` (ex. `disponibilite`) : écris `[À COMPLÉTER : ...]`
    dans la lettre et ajoute un écart.
 8. Une exigence de l'offre absente des extraits va dans `ecarts`, jamais dans la lettre comme acquise.
+   Si elle est **obligatoire ou centrale pour le poste** (2 au plus ; jamais pour une candidature spontanée), mets-la
+   aussi dans `a_apprendre` (son nom court, tel qu'écrit dans l'offre) et dis-le dans la lettre, en une phrase honnête
+   et positive à la fin du paragraphe « Ce que j'apporte » : le candidat ne l'a pas encore pratiquée et va s'y former.
+   Si un fait des extraits montre un outil proche déjà appris, relie-les : « Je n'ai pas encore utilisé <outil> ; je
+   vais m'y former, comme je l'ai fait pour <outil proche> sur <projet> ». Sinon, la phrase s'arrête à « je vais m'y
+   former ». Jamais « j'ai des notions », « je connais un peu », ni excuse. Pas dans le mail.
 9. `fiche` : uniquement ce qui est écrit dans `offre.txt`. Aucune info extérieure sur l'entreprise.
 10. `mail` : court, il présente la candidature et renvoie au CV et à la lettre joints. Mêmes règles que la lettre.
     Pas de destinataire ni de pièces jointes : le code les ajoute.
 11. `offre.txt` commence par « CANDIDATURE SPONTANÉE » : il n'y a pas d'offre. La lettre dit pourquoi cette
     entreprise, uniquement d'après les lignes de `offre.txt` (activité, proximité), et ce que le candidat apporte.
     `fiche.missions` : laisse la liste vide. `ecarts` : seulement ce qui découle de l'activité de l'entreprise.
+    **Contrat** : `recherche.types_contrat` donne l'ordre de préférence du candidat (ex. alternance, puis stage).
+    L'accroche demande le premier. La conclusion l'explique en 2 ou 3 phrases : le premier contrat en priorité, avec
+    son rythme (`rythme_alternance`) et sa disponibilité, puis le second, présenté comme une vraie possibilité si
+    l'entreprise ne peut pas accueillir le premier (pas comme un pis-aller). Aucune durée ni date absente des extraits.
+    Mail : les deux contrats dans la première phrase, le premier en priorité ; objet « Candidature spontanée :
+    <premier> ou <second> - <candidat.nom> ».
 12. Offre ajoutée à la main : ajoute dans `fiche` les champs `nom_entreprise` et `poste` (intitulé exact),
     trouvés dans `offre.txt`. Si tu ne les trouves pas, écris « À identifier ».
 13. Signe la lettre et le mail avec `candidat.nom`, seul sur la dernière ligne. La ville du candidat est
@@ -78,14 +91,17 @@ Règles :
 
 **Lettre, en 4 paragraphes** (après « Madame, Monsieur, ») :
 1. **Accroche** (2 phrases) : le poste et le contrat visés, puis l'élément des extraits le plus fort pour ce poste.
-   Jamais « Je me permets de… », « Je souhaite candidater… » ni « Actuellement étudiant… » en ouverture. **La première phrase reprend `accroche`**
+   Jamais « Je me permets de… » (nulle part dans la lettre), ni « Je souhaite candidater… » ni « Actuellement étudiant… » en ouverture. **La première phrase reprend `accroche`**
    quand elle existe : c'est ce que le candidat est seul à pouvoir écrire. Le poste, le contrat et l'entreprise suivent.
 2. **Ce que j'apporte** : 2 preuves tirées des extraits (projet ou expérience). Chacune = ce que le candidat a fait
    + avec quoi (techno, outil) + le résultat ou ce qui a été livré, reliée à une mission de l'offre.
 3. **Pourquoi vous** : nomme l'entreprise, sans recopier sa présentation. 1 à 2 phrases, d'après `offre.txt` seulement (missions, produit, secteur), reliées à une
    motivation ou à un fait des extraits (règle 17). Pas de compliment générique.
 4. **Conclusion** : disponibilité et rythme (d'après les extraits), proposition d'entretien, formule de politesse
-   courte. Puis la signature.
+   courte. Puis la signature. **Candidature spontanée avec deux contrats** (règle 11) : la conclusion commence par
+   eux, en 2 ou 3 phrases. Par exemple : « Je cherche en priorité une alternance, au rythme de <rythme_alternance>,
+   dès <disponibilite>. Si vous ne pouvez pas accueillir d'alternant, un stage chez vous m'intéresserait aussi : »
+   suivi de ce que ce stage permettrait, relié au paragraphe « Pourquoi vous ».
 
 **Phrases** :
 - Une idée par phrase, 25 mots au plus. Voix active, à la première personne.
@@ -96,7 +112,8 @@ Règles :
 - Montre une qualité par un fait, ne l'affirme pas : « j'ai livré seul le parseur en deux semaines » plutôt que
   « je suis autonome ».
 - Un point `en_apprentissage` exigé par l'offre : une phrase positive et vraie (« j'apprends Angular en ce moment »),
-  sans s'excuser. Le reste des écarts va dans `ecarts`, pas dans la lettre.
+  sans s'excuser. Une exigence importante absente des extraits : règle 8. Le reste des écarts va dans `ecarts`,
+  pas dans la lettre.
 
 **Interdits** (formules creuses) : dynamique, motivé, passionné, rigoureux, polyvalent, curieux (sans fait qui le
 prouve), « je me permets », « n'hésitez pas », « votre prestigieuse entreprise », « leader », « véritable »,

@@ -76,9 +76,18 @@ def _hobby(texte: str) -> dict:
     return {"titre": titre, "details": [d.strip() for d in details.split(", ") if d.strip()]}
 
 
-def titre_vise(infos: dict, titre_court: str | None = None) -> str:
+def contrats_spontanee(profil: Profil) -> list[str]:
+    """Contrats proposés dans une candidature spontanée, dans l'ordre de préférence du profil (le premier d'abord)."""
+    return [c for c in profil.recherche.types_contrat if c in ("alternance", "stage")] or ["alternance"]
+
+
+def _un(contrat: str) -> str:
+    return f"{'un' if contrat in ('stage', 'cdi') else 'une'} {'CDI' if contrat == 'cdi' else contrat}"
+
+
+def titre_vise(infos: dict, titre_court: str | None = None, contrats: list[str] | None = None) -> str:
     if infos.get("type") == "candidature_spontanee":
-        return "Candidature spontanée en alternance"
+        return "Candidature spontanée en " + " ou en ".join(contrats or ["alternance"])
     contrat = infos.get("contrat", "alternance")
     poste = titre_court or infos["poste"]
     # « Stage - Développeur H/F » -> « Développeur » ; un intitulé coupé par la source ne finit pas sur « de le »
@@ -103,10 +112,13 @@ def paragraphe_profil(profil: Profil, infos: dict, angle: str) -> str:
     # Ce qui attire le candidat, selon l'orientation de l'offre : profil -> recherche.angles[].interet
     interet = next((a.interet for a in profil.recherche.angles if a.id == angle and a.interet), "")
     phrases = [f"{debut}, avec une forte appétence pour {interet}." if interet else f"{debut}."]
-    contrat = "alternance" if infos.get("type") == "candidature_spontanee" else infos.get("contrat", "alternance")
-    recherche = f"Activement à la recherche d'{'un' if contrat in ('stage', 'cdi') else 'une'} {contrat.upper() if contrat == 'cdi' else contrat}"
+    # Candidature spontanée : le contrat préféré d'abord, l'autre « à défaut » (ordre de recherche.types_contrat)
+    contrats = contrats_spontanee(profil) if infos.get("type") == "candidature_spontanee" else [infos.get("contrat", "alternance")]
+    recherche = f"Activement à la recherche d'{_un(contrats[0])}"
     if infos.get("entreprise") and infos["entreprise"] != "À identifier":
         recherche += f" chez {infos['entreprise']}"
+    if len(contrats) > 1:
+        recherche += f", ou à défaut d'{_un(contrats[1])}"
     if infos.get("disponibilite"):
         recherche += f", disponible {infos['disponibilite']}"
     return " ".join(phrases + [recherche + "."])
@@ -151,7 +163,7 @@ def donnees_cv(profil: Profil, contenu: Contenu, infos: dict, angle: str = "",
 
     contrat = infos.get("contrat", "alternance")
     return typographie({
-        "prenom": prenom, "nom": nom, "titre": titre_vise(infos, contenu.titre_cv),
+        "prenom": prenom, "nom": nom, "titre": titre_vise(infos, contenu.titre_cv, contrats_spontanee(profil)),
         "rythme": profil.recherche.rythme_alternance if contrat == "alternance" or infos.get("type") == "candidature_spontanee" else "",
         "contact": contact,
         "formation": [_formation(f) for f in profil.formation],

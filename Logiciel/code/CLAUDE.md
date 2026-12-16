@@ -16,6 +16,9 @@ juge leur pertinence, me laisse les trier rapidement, puis prépare pour chaque 
 ## Règles non négociables
 1. **Ne jamais inventer** : chaque ligne du CV ou de la lettre doit venir de mon profil (`mes_documents/.profil/profil.yaml`).
    Si une compétence demandée manque, la signaler dans `fiche.md` (section "Écarts"), ne pas l'ajouter.
+   Exception voulue (2026-12-16) : une exigence obligatoire ou centrale de l'offre (2 au plus, `contenu.a_apprendre`)
+   peut être citée dans la lettre comme « pas encore pratiquée, je vais m'y former » ; le code te le signale et
+   l'ajoute à la fiche.
 2. **Rien n'est envoyé sans mon clic** (règle changée le 2026-10-17, à ma demande) : le mail est préparé dans `mail.txt`.
    - **Candidatures à une offre** : j'envoie moi-même depuis ma messagerie (lien `mailto:`).
    - **Candidatures spontanées seulement** : un bouton liste celles qui sont prêtes (rédigées, avec une adresse et leurs
@@ -125,6 +128,9 @@ la rédaction dans `code/app/redaction.py`. Deux modes, choisis dans les Réglag
 - Rédaction en effort réduit (`redaction.EFFORT_REDACTION`, `claude -p --effort low`) : 10 483 tokens contre 23 391 sur la
   même offre (2026-11-25). Projets « (en cours) » envoyés sans leurs faits (`cv_seulement`), première motivation envoyée
   à part (`accroche`) : ces règles ne dépendent pas de l'obéissance de l'IA.
+- Candidature spontanée : les contrats de `recherche.types_contrat`, dans leur ordre (aujourd'hui alternance en priorité,
+  sinon stage ; jamais CDI) : titre du CV, une phrase du paragraphe « Profil » (« … ou à défaut d'un stage »), expliqué
+  dans la conclusion de la lettre et la première phrase du mail. Le code signale un oubli (`dossier.contrat_oublie`).
 - Façon d'écrire : `style` du profil (tirée de textes écrits par l'utilisateur), envoyée à l'IA pour le ton seulement ;
   les textes d'origine ne sont jamais envoyés (ils peuvent contenir des choses à ne pas dire à un recruteur).
 - Style de rédaction : section « Style » de `code/app/consigne_redaction.md` (lettre en 4 temps, preuves tirées des

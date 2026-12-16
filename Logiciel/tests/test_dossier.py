@@ -94,6 +94,23 @@ def test_lettre_signale_techno_absente_du_profil(profil):
     assert any("docker" in a for a in verifier_lettre("Je maîtrise Docker.", profil))
 
 
+def test_exigence_a_apprendre_annoncee_dans_la_lettre(dossier_pret, profil, contenu):
+    """Exigence importante absente du profil : la lettre peut dire « je vais m'y former », jamais qu'il la maîtrise."""
+    from app.dossier import fichier, generer_documents
+    from app.securite import lire_texte
+
+    assert any("docker" in a for a in verifier_lettre("Je n'ai pas encore utilisé Docker ; je vais m'y former.", profil))
+    assert verifier_lettre("Je n'ai pas encore utilisé Docker ; je vais m'y former.", profil, a_apprendre=["Docker"]) == []
+    with_docker = contenu.model_copy(update={"a_apprendre": ["Docker"],
+                                             "lettre": contenu.lettre.replace("Git.", "Git. Je n'ai pas encore utilisé Docker ; je vais m'y former.")})
+    fichier(dossier_pret, "contenu.yaml").write_text(yaml.safe_dump(with_docker.model_dump(), allow_unicode=True), encoding="utf-8")
+    resultat = generer_documents(dossier_pret, profil=profil)
+    assert any("te former à : Docker" in a for a in resultat.avertissements)
+    assert "- Docker : la lettre dit que tu vas t'y former" in lire_texte(fichier(dossier_pret, "fiche.md"))
+    with pytest.raises(ValueError):  # 2 au plus : pas une liste de tout ce qui manque
+        contenu.model_validate(contenu.model_dump() | {"a_apprendre": ["A", "B", "C"]})
+
+
 def test_lettre_signale_techno_en_apprentissage(profil):
     assert any("angular" in a and "apprentissage" in a for a in verifier_lettre("Je maîtrise Angular.", profil))
 

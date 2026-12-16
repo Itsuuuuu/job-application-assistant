@@ -51,8 +51,18 @@ def test_paragraphe_et_titre(profil, contenu):
     assert "forte appétence pour la cybersécurité" in d["profil"]
     stage = donnees_cv(profil, contenu, INFOS | {"contrat": "stage"})
     assert stage["titre"] == "Recherche stage - Admin réseau (dès janvier 2027)" and stage["rythme"] == ""
-    spontanee = donnees_cv(profil, contenu, INFOS | {"type": "candidature_spontanee"})
-    assert spontanee["titre"] == "Candidature spontanée en alternance"
+
+
+def test_spontanee_alternance_en_priorite_puis_stage(profil, contenu):
+    """Candidature spontanée : les contrats du profil, dans son ordre ; le second « à défaut »."""
+    profil.recherche.types_contrat = ["alternance", "stage"]
+    d = donnees_cv(profil, contenu, INFOS | {"type": "candidature_spontanee"})
+    assert d["titre"] == "Candidature spontanée en alternance ou en stage"
+    assert d["profil"].endswith("Activement à la recherche d'une alternance chez Entreprise Test, "
+                                "ou à défaut d'un stage, disponible dès janvier 2027.")
+    profil.recherche.types_contrat = ["alternance", "cdi"]  # le CDI ne se propose pas en spontanée
+    d = donnees_cv(profil, contenu, INFOS | {"type": "candidature_spontanee"})
+    assert d["titre"] == "Candidature spontanée en alternance" and "à défaut" not in d["profil"]
 
 
 def test_experiences_en_titres_seuls_confidentiel_compris(profil, contenu):

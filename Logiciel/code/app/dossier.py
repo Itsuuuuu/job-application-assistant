@@ -273,7 +273,8 @@ def lire_contenu(dossier: Path) -> str:
     return texte
 
 
-def verifier_lettre(texte: str, profil: Profil, nom: str = "lettre", max_mots: int = 400, min_mots: int = 0) -> list[str]:
+def verifier_lettre(texte: str, profil: Profil, nom: str = "lettre", max_mots: int = 400, min_mots: int = 0,
+                    a_apprendre: list[str] = ()) -> list[str]:
     """Signale ce qu'il faut relire (lettre ou mail). Ne corrige rien : tu gardes le dernier mot."""
     avertissements = [f"À compléter dans la {nom} : {m}" for m in re.findall(r"\[[^\]]*\]", texte)]
     avertissements += [f"Marqueur « {m} » présent dans la {nom}." for m in MARQUEURS if m in texte]
@@ -285,7 +286,7 @@ def verifier_lettre(texte: str, profil: Profil, nom: str = "lettre", max_mots: i
             continue
         if _compter(t, en_apprentissage):
             avertissements.append(f"« {t} » est en apprentissage : vérifie que la {nom} ne le présente pas comme maîtrisé.")
-        elif not _compter(t, profil_bas):
+        elif not _compter(t, profil_bas) and not _compter(t, " ".join(a_apprendre).lower()):  # annoncé « à apprendre »
             avertissements.append(f"« {t} » est cité dans la {nom} mais absent du profil.")
     creuses = [f for f in FORMULES_CREUSES if _compter(f, bas.replace("’", "'"))]
     if creuses:
@@ -330,6 +331,23 @@ def verifier_citations(texte: str, profil: Profil, entreprise: str) -> list[str]
         if "(en cours)" in p.nom and normaliser(p.nom.replace("(en cours)", "")) in lettre:
             avertissements.append(f"La lettre cite « {p.nom} » : vérifie qu'elle ne prétend pas que tu l'as fait ou commencé.")
     return avertissements
+
+
+def contrat_oublie(texte: str, profil: Profil, infos: dict, nom: str = "lettre") -> list[str]:
+    """Candidature spontanée : la conclusion de la lettre et le début du mail nomment chaque contrat du profil (le
+    préféré d'abord). Seulement là : « pendant mon stage à… », plus haut, parle d'un stage passé. Signalé, jamais corrigé."""
+    if infos.get("type") != "candidature_spontanee":
+        return []
+    from app.cv_modele import contrats_spontanee
+
+    contrats = contrats_spontanee(profil)
+    phrases = re.split(r"(?<=[.!?])\s+", " ".join(texte.split()))
+    zone = " ".join(phrases[:1] if nom == "mail" else phrases[-6:])  # « Madame, Monsieur, » + 1re phrase / conclusion
+    manquants = [c for c in contrats if not re.search(rf"\b{c[:4]}", zone, re.I)]  # « stag » : stage, stagiaire
+    if not manquants:
+        return []
+    return [f"{'Le' if nom == 'mail' else 'La'} {nom} ne parle pas de : {', '.join(manquants)}. "
+            f"Ta candidature spontanée vise {' en priorité, sinon '.join(contrats)}."]
 
 
 def motivation_inventee(texte: str, profil: Profil, angles: list[str]) -> list[str]:
@@ -436,6 +454,9 @@ def _ecrire_fiche(chemin: Path, infos: dict, contenu: Contenu, ecarts: list[str]
         "",
         *([f"- {e}" for e in ecarts] or ["- Aucun écart relevé."]),
     ]
+    if contenu.a_apprendre:
+        lignes += ["", "## À apprendre (annoncé dans la lettre)", "",
+                   *[f"- {a} : la lettre dit que tu vas t'y former. Renseigne-toi avant l'entretien." for a in contenu.a_apprendre]]
     ecrire_texte(chemin, "\n".join(lignes) + "\n")
 
 
@@ -515,7 +536,12 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
     texte_offre = lire_texte(fichier(dossier, "offre.txt"))
     _chercher_couleurs(infos, contenu, texte_offre)
     contenu = verifier_titre(contenu, texte_offre)
-    cv = construire_cv(profil, contenu, infos["poste"])  # valide les identifiants même sans PDF demandé
+    if infos.get("type") == "candidature_spontanee":  # CV ATS : même intitulé que le CV (contrats du profil)
+        from app.cv_modele import contrats_spontanee, titre_vise
+
+        cv = construire_cv(profil, contenu, titre_vise(infos, contrats=contrats_spontanee(profil)))
+    else:
+        cv = construire_cv(profil, contenu, infos["poste"])  # valide les identifiants même sans PDF demandé
     fichiers = []
     avertissements_cv = []
     if "cv" in elements:
@@ -541,10 +567,14 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
     avertissements = [f"Écart : {e}" for e in ecarts]
     avertissements += cv.avertissements + avertissements_cv
     if lettre.exists():
-        avertissements += verifier_lettre(lire_texte(lettre), profil, min_mots=MOTS_MINI_LETTRE)
+        avertissements += verifier_lettre(lire_texte(lettre), profil, min_mots=MOTS_MINI_LETTRE, a_apprendre=contenu.a_apprendre)
+        if contenu.a_apprendre:
+            avertissements.append(f"La lettre annonce que tu vas te former à : {', '.join(contenu.a_apprendre)}. "
+                                  "Vérifie que tu es d'accord, et renseigne-toi avant l'entretien.")
         extraits = yaml.safe_load(lire_texte(fichier(dossier, "extraits_profil.yaml"))) or {}
         avertissements += motivation_inventee(lire_texte(lettre), profil, extraits.get("angles") or [])
         avertissements += lecons_pretees(lire_texte(lettre)) + verifier_citations(lire_texte(lettre), profil, infos["entreprise"])
+        avertissements += contrat_oublie(lire_texte(lettre), profil, infos)
 
     mail = fichier(dossier, "mail.txt")
     if "mail" in elements and not mail.exists() and contenu.mail:
@@ -553,7 +583,7 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
         if "mail" in elements:
             fichiers.append(mail)
         destinataire, _, corps = lire_mail(dossier)
-        avertissements += verifier_lettre(corps, profil, nom="mail", max_mots=180)
+        avertissements += verifier_lettre(corps, profil, nom="mail", max_mots=180) + contrat_oublie(corps, profil, infos, "mail")
         if destinataire.startswith("["):
             avertissements.append("Mail : aucune adresse dans l'offre, candidater par le lien.")
     for section in ("fiche", "mail"):

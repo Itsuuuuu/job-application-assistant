@@ -97,6 +97,8 @@ class Contenu(BaseModel):
     projets: list[str]
     competences: list[str]
     ecarts: list[str] = []
+    # Exigences importantes de l'offre absentes du profil : la lettre dit que tu vas t'y former (consigne, règle 8)
+    a_apprendre: list[str] = Field(default=[], max_length=2)
     lettre: str
     fiche: Fiche | None = None  # None : contenu.yaml d'avant l'étape 3
     mail: Mail | None = None
