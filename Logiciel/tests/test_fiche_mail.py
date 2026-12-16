@@ -155,8 +155,8 @@ def test_motivations_envoyees_seulement_pour_l_orientation(profil):
 
     p = _avec_motivations(profil, ["Chercher la faille avant les autres."])
     e = extraits_profil(_avec_motivations(profil, ["Voir sous le capot.", "Chercher la faille."]), ["reseaux_cyber"])
-    assert (e["accroche"], e["motivations"]) == ("Voir sous le capot.", ["Chercher la faille."])
-    assert extraits_profil(p, ["reseaux_cyber"])["accroche"] == "Chercher la faille avant les autres."
+    assert e["motivations"] == ["Voir sous le capot.", "Chercher la faille."] and "accroche" not in e
+    assert extraits_profil(p, ["reseaux_cyber"])["motivations"] == ["Chercher la faille avant les autres."]
     assert not {"accroche", "motivations"} & set(extraits_profil(p, ["fullstack"]))
     assert not {"accroche", "motivations"} & set(extraits_profil(profil, ["reseaux_cyber"]))
 

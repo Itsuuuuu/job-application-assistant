@@ -44,8 +44,15 @@ FORMULES_CREUSES = ["dynamique", "motivé", "motivée", "passionné", "passionn�
                     "je suis convaincue", "fort de", "forte de", "depuis toujours",
                     # tournures d'IA relevées dans de vraies lettres
                     "illustre ma capacité", "me semble précieuse", "m'a confronté", "m'a confrontée", "au cœur de",
-                    "correspond directement à", "correspond exactement à", "recoupe directement", "une démarche proche de"]
-MOTS_MINI_LETTRE = 220  # la consigne demande 250 à 350 mots
+                    "correspond directement", "correspond exactement à", "recoupe directement", "une démarche proche de"]
+MOTS_MINI_LETTRE = 220  # corps de la lettre : 220 à 250 mots visés, jamais plus de 270 (règles du 2026-12-16)
+CORPS_LETTRE = (MOTS_MINI_LETTRE, 270)
+# Règles du 2026-12-16 (lettre et mail), contrôlées par le code avant que tu relises
+OUTILS_IA = ["claude", "chatgpt", "gpt", "copilot", "gemini", "mistral", "openai", "anthropic", "llm"]
+TREMPLIN = ["tremplin", "ensuite rejoindre", "rejoindre la partie", "un autre service"]
+ENFANCE = ["j'ai grandi", "enfance", "quand j'étais petit", "depuis tout jeune", "gameboy", "game boy",
+           "consoles portables"]
+SOURCES_ANGLAIS = r"(?<!\w)(vo|vost|vostfr|séries?|films?|jeux? vidéo)(?!\w)"
 MOTS_PAR_PHRASE = 35  # au-delà, la phrase est signalée comme trop longue
 
 # Technos à surveiller dans la lettre. Volontairement court : on l'allonge quand une offre l'exige.
@@ -123,8 +130,11 @@ def extraits_profil(profil: Profil, angles: list[str], disponibilite: str = "", 
     motivations = motivations_des(profil, angles)
     return {
         "angles": angles,
-        # La première ouvre la lettre ; les autres servent au paragraphe « Pourquoi vous ».
-        **({"accroche": motivations[0], "motivations": motivations[1:]} if motivations else {}),
+        # Plus d'« accroche » imposée (règles du 2026-12-16 : l'accroche est concrète, jamais une anecdote) :
+        # l'IA choisit parmi les motivations celles qui respectent la consigne.
+        **({"motivations": motivations} if motivations else {}),
+        # Centre d'intérêt de l'orientation : une contribution au poste, jamais un filtre (consigne, règle 23)
+        **({"interet": i} if (i := next((a.interet for a in r.angles if a.id in angles and a.interet), "")) else {}),
         **({"style": profil.style} if profil.style else {}),
         # Pour signer et situer le candidat. Téléphone et mail restent hors des extraits : le CV les ajoute lui-même.
         "candidat": {"nom": ident.nom, "ville": ident.ville, "permis_vehicule": ident.permis_vehicule},
@@ -350,13 +360,89 @@ def contrat_oublie(texte: str, profil: Profil, infos: dict, nom: str = "lettre")
             f"Ta candidature spontanée vise {' en priorité, sinon '.join(contrats)}."]
 
 
+def corps_lettre(texte: str) -> str:
+    """La lettre sans « Madame, Monsieur, » ni la signature (dernière ligne)."""
+    lignes = [l for l in texte.strip().splitlines() if l.strip()]
+    if lignes and re.match(r"\s*(madame|monsieur|bonjour)", lignes[0], re.I):
+        lignes = lignes[1:]
+    return "\n".join(lignes[:-1])
+
+
+def _poste_nomme(poste: str, texte: str) -> bool:
+    """Les mots porteurs de l'intitulé (hors contrat et « H/F ») sont pour l'essentiel dans la lettre."""
+    poste = re.sub(r"\b(alternance|alternant|stage|stagiaire|cdi|h\s*/\s*f|f\s*/\s*h)\b", " ", poste.lower())
+    mots = [m for m in re.findall(r"[a-zà-ÿ0-9]+", poste) if len(m) > 3]
+    return not mots or sum(m in texte for m in mots) >= max(1, round(len(mots) * 0.6))
+
+
+def controler_lettre(texte: str, profil: Profil, infos: dict, texte_offre: str = "", nom: str = "lettre") -> list[str]:
+    """Règles de l'utilisateur du 2026-12-16 : longueur, tirets, poste, disponibilité, rythme, outils d'IA, tremplin,
+    anecdote, source de l'anglais, adresse mail. Signalé avant ta relecture (après une correction automatique en mode
+    automatique) ; rien n'est envoyé sans toi."""
+    a = []
+    bas = texte.lower().replace("\u2019", "'")
+    corps = corps_lettre(texte) if nom == "lettre" else texte
+    le = "Le mail" if nom == "mail" else "La lettre"
+    if nom == "lettre":
+        mots = len(corps.split())
+        if not CORPS_LETTRE[0] <= mots <= CORPS_LETTRE[1]:
+            a.append(f"Lettre : {mots} mots dans le corps (attendu : 220 à 250, jamais plus de {CORPS_LETTRE[1]}).")
+        spontanee = infos.get("type") == "candidature_spontanee"
+        if not spontanee and infos.get("poste") and infos["poste"] != A_IDENTIFIER and not _poste_nomme(infos["poste"], bas):
+            a.append("La lettre ne nomme pas le poste visé.")
+        dispo = re.sub(r"^(dès|des|à partir de|a partir de)\s+", "", (infos.get("disponibilite") or "").strip().lower())
+        if dispo and dispo not in bas:
+            a.append(f"La lettre ne donne pas ta disponibilité ({infos['disponibilite']}).")
+        from app.cv_modele import contrats_spontanee
+
+        contrats = contrats_spontanee(profil) if spontanee else [infos.get("contrat", "alternance")]
+        unites = re.findall(r"semaine|jour|mois", profil.recherche.rythme_alternance.lower())
+        if "alternance" in contrats and unites and not any(u in bas for u in unites):
+            a.append(f"La lettre n'annonce pas le rythme de l'alternance ({profil.recherche.rythme_alternance}).")
+        if contrats == ["stage"] and re.search(r"semaines? en entreprise", bas):
+            a.append("Stage : la lettre impose un rythme d'alternance, alors qu'il se discute.")
+    if nom == "lettre" and not re.search(r"agréer|salutations|cordialement|sentiments|respectueusement", bas):
+        a.append("La lettre n'a pas de formule de politesse à la fin.")
+    if nom == "lettre":  # langue exigée par l'offre (règle 24 : en parler seulement dans ce cas, mais alors en parler)
+        oubliees = [l.langue for l in profil.langues if l.langue.lower() != "français"
+                    and l.langue.lower() in texte_offre.lower() and l.langue.lower() not in bas]
+        if oubliees:
+            a.append(f"L'offre demande : {', '.join(oubliees)}. La lettre n'en parle pas : dis ton niveau.")
+    tirets = len(re.findall(r"(?:^|\s)-(?=\s)", corps, re.M))
+    if tirets > 1:
+        a.append(f"{le} contient {tirets} tirets courts comme ponctuation : mets des virgules.")
+    if re.search(r"^\s*([*\u2022]|-|\d+[.)])\s", corps, re.M):
+        a.append(f"{le} contient une liste à puces : écris des phrases.")
+    if "**" in texte or "__" in texte:
+        a.append(f"{le} contient du gras.")
+    if re.search("[\U0001F300-\U0001FAFF\u2600-\u27BF]", texte):
+        a.append(f"{le} contient un emoji.")
+    offre = texte_offre.lower()
+    outils = [t for t in OUTILS_IA if _compter(t, bas) and (t == "claude" or not _compter(t, offre))]
+    if outils:
+        a.append(f"{le} nomme un outil d'IA ({', '.join(outils)}) : parle du sujet, pas de l'outil.")
+    if any(t in bas for t in TREMPLIN):
+        a.append(f"{le} présente le poste comme un tremplin vers autre chose : retire-le.")
+    if any(t in bas for t in ENFANCE):
+        a.append(f"{le} contient une anecdote d'enfance : commence par le poste et ce qui te relie à l'offre.")
+    if "anglais" in bas and re.search(SOURCES_ANGLAIS, bas):
+        a.append(f"{le} cite les films, séries, jeux ou la VO pour ton anglais : dis ton niveau et ta pratique.")
+    autres = sorted({m for m in re.findall(r"[\w.+-]+@[\w-]+\.[\w.-]+", texte)
+                     if m.lower() != profil.identite.email.lower()})
+    if autres or "gmail" in profil.identite.email.lower():
+        a.append(f"{le} : adresse mail à vérifier ({', '.join(autres) or profil.identite.email}), "
+                 "seule ton adresse professionnelle, celle du CV, doit apparaître.")
+    return a
+
+
 def motivation_inventee(texte: str, profil: Profil, angles: list[str]) -> list[str]:
     """Règle n°1 : les phrases de la lettre qui prêtent une motivation sans reprendre ce que tu as écrit pour cette
     orientation (au moins deux mots significatifs en commun)."""
     from app.offres import normaliser
 
     mots = lambda t: {m for m in normaliser(MOTIVATION_PRETEE.sub(" ", t)).split() if len(m) > 4}  # noqa: E731
-    ecrites = mots(" ".join(motivations_des(profil, angles)))
+    interets = [a.interet for a in profil.recherche.angles if a.id in angles and a.interet]  # envoyés aussi à l'IA
+    ecrites = mots(" ".join(motivations_des(profil, angles) + interets))
     phrases = re.split(r"(?<=[.!?])\s+", " ".join(texte.replace("’", "'").split()))
     return [f"Motivation que tu n'as pas écrite dans ton profil, à retirer ou à confirmer : « {p[:120]} »"
             for p in phrases if MOTIVATION_PRETEE.search(p) and len(mots(p) & ecrites) < 2]
@@ -567,7 +653,9 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
     avertissements = [f"Écart : {e}" for e in ecarts]
     avertissements += cv.avertissements + avertissements_cv
     if lettre.exists():
-        avertissements += verifier_lettre(lire_texte(lettre), profil, min_mots=MOTS_MINI_LETTRE, a_apprendre=contenu.a_apprendre)
+        # longueur : comptée sur le corps par controler_lettre
+        avertissements += verifier_lettre(lire_texte(lettre), profil, max_mots=10**6, a_apprendre=contenu.a_apprendre)
+        avertissements += controler_lettre(lire_texte(lettre), profil, infos, texte_offre)
         if contenu.a_apprendre:
             avertissements.append(f"La lettre annonce que tu vas te former à : {', '.join(contenu.a_apprendre)}. "
                                   "Vérifie que tu es d'accord, et renseigne-toi avant l'entretien.")
@@ -584,6 +672,7 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
             fichiers.append(mail)
         destinataire, _, corps = lire_mail(dossier)
         avertissements += verifier_lettre(corps, profil, nom="mail", max_mots=180) + contrat_oublie(corps, profil, infos, "mail")
+        avertissements += controler_lettre(corps, profil, infos, texte_offre, "mail")
         if destinataire.startswith("["):
             avertissements.append("Mail : aucune adresse dans l'offre, candidater par le lien.")
     for section in ("fiche", "mail"):

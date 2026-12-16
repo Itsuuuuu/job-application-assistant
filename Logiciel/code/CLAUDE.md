@@ -126,16 +126,22 @@ la rédaction dans `code/app/redaction.py`. Deux modes, choisis dans les Réglag
   envoyées à l'IA pour les orientations de l'offre seulement. Le code signale toute motivation de la lettre qui ne
   reprend pas les siennes (`dossier.motivation_inventee`).
 - Rédaction en effort réduit (`redaction.EFFORT_REDACTION`, `claude -p --effort low`) : 10 483 tokens contre 23 391 sur la
-  même offre (2026-11-25). Projets « (en cours) » envoyés sans leurs faits (`cv_seulement`), première motivation envoyée
-  à part (`accroche`) : ces règles ne dépendent pas de l'obéissance de l'IA.
+  même offre (2026-11-25). Projets « (en cours) » envoyés sans leurs faits (`cv_seulement`) : cette règle ne dépend
+  pas de l'obéissance de l'IA.
 - Candidature spontanée : les contrats de `recherche.types_contrat`, dans leur ordre (aujourd'hui alternance en priorité,
   sinon stage ; jamais CDI) : titre du CV, une phrase du paragraphe « Profil » (« … ou à défaut d'un stage »), expliqué
   dans la conclusion de la lettre et la première phrase du mail. Le code signale un oubli (`dossier.contrat_oublie`).
 - Façon d'écrire : `style` du profil (tirée de textes écrits par l'utilisateur), envoyée à l'IA pour le ton seulement ;
   les textes d'origine ne sont jamais envoyés (ils peuvent contenir des choses à ne pas dire à un recruteur).
-- Style de rédaction : section « Style » de `code/app/consigne_redaction.md` (lettre en 4 temps, preuves tirées des
-  extraits, mots de l'offre, phrases ≤ 25 mots, formules creuses interdites, mail en 3 temps). Le code signale
-  sans les corriger les formules creuses et les phrases de plus de 35 mots (`dossier.verifier_lettre`).
+- Style de rédaction : section « Style » de `code/app/consigne_redaction.md`, règles de l'utilisateur du 2026-12-16 :
+  corps de 220 à 250 mots (jamais plus de 270), 4 ou 5 paragraphes courts, accroche concrète (poste, école, diplôme,
+  lien avec l'offre ; jamais d'anecdote d'enfance), 1 ou 2 preuves, manque assumé et retourné, aucun outil d'IA nommé
+  (sauf le sujet quand l'offre en parle), centre d'intérêt jamais présenté comme un tremplin, anglais seulement si
+  l'offre le demande (jamais « VO » ou séries comme source), presque aucun tiret court, ni liste ni gras.
+  Les faits personnels restent dans le profil, jamais dans la consigne (elle est dans git).
+  Contrôles du code (`dossier.controler_lettre`, plus `verifier_lettre`) ; en mode automatique, une seule correction
+  courte (la lettre et ses problèmes, `redaction.corriger_lettre`) avant le PDF, gardée seulement si elle est meilleure ;
+  ce qui reste est signalé dans « À relire », jamais livré en silence.
 
 ## Sources d'offres (vérifiées dans la doc officielle les 17 et 18 octobre 2026 ; une source = un module de `code/app/sources/`)
 Réglables dans Réglages > Configuration, « Sources d'offres » (clé, interrupteur). Clés dans le trousseau du système (une ancienne `code/.env` y est déplacée au démarrage).

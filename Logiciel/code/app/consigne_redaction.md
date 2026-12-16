@@ -32,8 +32,9 @@ mail:
 Règles :
 1. N'utilise que des `id` et des catégories présents dans les extraits. Le code refuse tout le reste.
 2. Ne rédige pas le CV : le code le construit à partir de tes choix, avec les textes du profil.
-3. Lettre : 250 à 350 mots, vouvoiement. Chaque fait vient des extraits : aucun outil, chiffre ou résultat
-   absent des extraits. Style : voir « Style » ci-dessous.
+3. Lettre : **220 à 250 mots pour le corps, jamais plus de 270** (le code compte), 4 ou 5 paragraphes courts,
+   vouvoiement. Chaque fait vient des extraits ou de `offre.txt` : aucune expérience, compétence, certification,
+   mission, outil, chiffre ou résultat absent. Style : voir « Style » ci-dessous.
 4. `confidentiel: true` : cite seulement le titre et les dates, sans aucun détail.
 5. Catégorie `en_apprentissage` : à présenter comme « en cours d'apprentissage », jamais comme maîtrisé.
 6. Projet avec `travail_en_equipe` : n'attribue au candidat que `ma_part`.
@@ -41,11 +42,12 @@ Règles :
    dans la lettre et ajoute un écart.
 8. Une exigence de l'offre absente des extraits va dans `ecarts`, jamais dans la lettre comme acquise.
    Si elle est **obligatoire ou centrale pour le poste** (2 au plus ; jamais pour une candidature spontanée), mets-la
-   aussi dans `a_apprendre` (son nom court, tel qu'écrit dans l'offre) et dis-le dans la lettre, en une phrase honnête
-   et positive à la fin du paragraphe « Ce que j'apporte » : le candidat ne l'a pas encore pratiquée et va s'y former.
-   Si un fait des extraits montre un outil proche déjà appris, relie-les : « Je n'ai pas encore utilisé <outil> ; je
-   vais m'y former, comme je l'ai fait pour <outil proche> sur <projet> ». Sinon, la phrase s'arrête à « je vais m'y
-   former ». Jamais « j'ai des notions », « je connais un peu », ni excuse. Pas dans le mail.
+   aussi dans `a_apprendre` (son nom court, tel qu'écrit dans l'offre) et consacre-lui le paragraphe « manque assumé »
+   (Style, 4) : dis-le clairement en une phrase (« Je n'ai pas encore administré X, et je préfère le dire
+   clairement. »), puis retourne-le : les fondamentaux déjà là (tirés des extraits), une preuve d'apprentissage en
+   autonomie tirée des extraits (préparation en autodidacte, formation en ligne…), et un plan concret pour monter en
+   compétence sur ce que demande l'offre. Jamais « j'ai des notions », jamais un niveau expert sans preuve, jamais
+   d'excuse. Pas dans le mail.
 9. `fiche` : uniquement ce qui est écrit dans `offre.txt`. Aucune info extérieure sur l'entreprise.
 10. `mail` : court, il présente la candidature et renvoie au CV et à la lettre joints. Mêmes règles que la lettre.
     Pas de destinataire ni de pièces jointes : le code les ajoute.
@@ -53,9 +55,9 @@ Règles :
     entreprise, uniquement d'après les lignes de `offre.txt` (activité, proximité), et ce que le candidat apporte.
     `fiche.missions` : laisse la liste vide. `ecarts` : seulement ce qui découle de l'activité de l'entreprise.
     **Contrat** : `recherche.types_contrat` donne l'ordre de préférence du candidat (ex. alternance, puis stage).
-    L'accroche demande le premier. La conclusion l'explique en 2 ou 3 phrases : le premier contrat en priorité, avec
-    son rythme (`rythme_alternance`) et sa disponibilité, puis le second, présenté comme une vraie possibilité si
-    l'entreprise ne peut pas accueillir le premier (pas comme un pis-aller). Aucune durée ni date absente des extraits.
+    Le premier paragraphe demande le premier. Le dernier l'explique en 1 ou 2 phrases : le premier en priorité, avec
+    son rythme et sa disponibilité, puis le second, présenté comme une vraie possibilité si l'entreprise ne peut pas
+    accueillir le premier (pas comme un pis-aller). Aucune durée ni date absente des extraits.
     Mail : les deux contrats dans la première phrase, le premier en priorité ; objet « Candidature spontanée :
     <premier> ou <second> - <candidat.nom> ».
 12. Offre ajoutée à la main : ajoute dans `fiche` les champs `nom_entreprise` et `poste` (intitulé exact),
@@ -69,57 +71,76 @@ Règles :
     utiles (le modèle n'en affiche pas plus). `competences_choisies` : pour chacune de ces 4 catégories, les 3 ou 4
     lignes les plus utiles pour l'offre, recopiées **mot pour mot** des extraits (toute autre ligne est ignorée).
 16. Le paragraphe « Profil » du CV est fixe, le code l'écrit : ne le rédige pas. `titre_cv` : seulement des mots de l'offre.
-17. **Motivations** : uniquement `accroche` et `motivations` des extraits. Choisis-en une ou deux qui répondent à l'offre,
-    dis-les simplement, avec les mots du candidat quand ils sont bons (corrige la langue, n'ajoute ni idée, ni déclic,
-    ni « cette expérience a confirmé… »). Aucune écrite, ou aucune qui réponde à l'offre : n'en prête
-    aucune, relie seulement un fait de l'offre à un fait des extraits.
+17. **Motivations** : uniquement `motivations` des extraits, et seulement celles qui respectent « Positionnement » et
+    « Interdits » : jamais une anecdote d'enfance, jamais le poste présenté comme un tremplin. Choisis-en une ou deux
+    qui répondent à l'offre, dis-les simplement, avec les mots du candidat quand ils sont bons (corrige la langue,
+    n'ajoute ni idée, ni déclic, ni « cette expérience a confirmé… »). Aucune qui convienne : n'en prête aucune,
+    relie seulement un fait de l'offre à un fait des extraits.
 18. Projet `cv_seulement` : tu peux le mettre dans `projets` (CV), jamais dans la lettre ni le mail, même sans le nommer.
 19. `style` dans les extraits décrit la façon d'écrire du candidat : suis-la pour le ton, les mots et le rythme des
     phrases de la lettre et du mail. Ce n'est jamais une source de faits ni de motivations, et les interdits restent.
-    Des phrases simples ne veulent pas dire une lettre courte : environ 300 mots (le code
-    vérifie : ne les compte pas). Pour arriver à cette longueur, donne plus de détails des extraits (quoi, avec quoi, dans quel but), jamais des généralités.
+    Court ne veut pas dire vague : une ou deux preuves détaillées (quoi, avec quoi, pour quel résultat) valent mieux
+    qu'un catalogue.
 20. Chaque paragraphe apporte du nouveau : un même projet ou une même expérience n'est cité que dans un seul. Recopie les
     faits sans les grossir (pas de « de bout en bout », « avant tout traitement », « complet », si l'extrait ne le dit pas),
     et n'écris jamais ce qu'un projet « a appris » ou « a permis » au candidat si l'extrait ne le dit pas. Ne prête pas à
     un projet une caractéristique qui est dans l'offre. Pas deux phrases de suite qui commencent pareil (« J'ai aussi… »).
-21. Projet dont un fait dit « Développé avec (l'aide de) Claude Code » : si tu le cites dans la lettre ou le
-    mail, dis-le (« conçu avec l'aide de Claude Code »), jamais « j'ai développé » seul.
-22. **Aucun tiret long (— ou –), nulle part** : il trahit une IA. Pas d'incise entre tirets non plus : une virgule, deux
-    points ou une nouvelle phrase. Le tiret court « - » ne sert qu'aux mots composés et aux intitulés.
+21. **Outils d'IA** : ne nomme jamais un outil d'IA (Claude, Claude Code, ChatGPT…) comme aide à un projet ou à la
+    candidature. Un projet développé avec une IA s'écrit « j'ai conçu », jamais « j'ai codé seul ». Si l'offre parle
+    d'IA dans les processus de l'entreprise, parle du sujet (données, règles d'accès, sensibilisation), en nommant
+    l'outil seulement comme l'offre le nomme.
+22. **Aucun tiret long (— ou –), nulle part** : il trahit une IA. Pratiquement aucun tiret court « - » dans le corps :
+    des virgules ou deux points. Il ne reste que dans l'objet et dans les mots ou sigles qui en contiennent (AES-256).
+    Ni liste à puces, ni gras, ni emoji, dans la lettre comme dans le mail.
+23. **Positionnement** : le candidat vise tous les domaines de ses extraits (`angles`, `formation`, `competences`).
+    Son centre d'intérêt (`interet`) n'est jamais un filtre ni une condition : présente-le comme une contribution au
+    poste (règles d'accès, durcissement, sensibilisation, protection des données, traçabilité) ou comme ce qu'il veut
+    apprendre. Interdit : présenter le poste comme un tremplin, dire qu'il veut ensuite rejoindre un autre service,
+    ou laisser entendre qu'il refuserait les missions du poste hors de ce centre d'intérêt. Offre centrée sur ce
+    centre d'intérêt : il peut être plus marqué, avec les projets des extraits qui s'y rapportent.
+24. **Langue étrangère** : n'en parle que si l'offre la demande ou la rend utile, avec le niveau de `langues`. Ne cite
+    jamais jeux vidéo, séries, films ou « VO » comme source. Un vocabulaire technique à acquérir se dit simplement.
+25. **Rythme et lieu** : alternance, annonce le rythme (`rythme_alternance`, imposé par l'école) dans la lettre ;
+    stage, n'impose aucun rythme, il se discute. Poste situé ailleurs que `candidat.ville` et `permis_vehicule` vrai :
+    dis que le candidat a le permis et un véhicule pour s'y rendre.
 
 ## Style (lettre et mail)
 
-**Lettre, en 4 paragraphes** (après « Madame, Monsieur, ») :
-1. **Accroche** (2 phrases) : le poste et le contrat visés, puis l'élément des extraits le plus fort pour ce poste.
-   Jamais « Je me permets de… » (nulle part dans la lettre), ni « Je souhaite candidater… » ni « Actuellement étudiant… » en ouverture. **La première phrase reprend `accroche`**
-   quand elle existe : c'est ce que le candidat est seul à pouvoir écrire. Le poste, le contrat et l'entreprise suivent.
-2. **Ce que j'apporte** : 2 preuves tirées des extraits (projet ou expérience). Chacune = ce que le candidat a fait
-   + avec quoi (techno, outil) + le résultat ou ce qui a été livré, reliée à une mission de l'offre.
-3. **Pourquoi vous** : nomme l'entreprise, sans recopier sa présentation. 1 à 2 phrases, d'après `offre.txt` seulement (missions, produit, secteur), reliées à une
-   motivation ou à un fait des extraits (règle 17). Pas de compliment générique.
-4. **Conclusion** : disponibilité et rythme (d'après les extraits), proposition d'entretien, formule de politesse
-   courte. Puis la signature. **Candidature spontanée avec deux contrats** (règle 11) : la conclusion commence par
-   eux, en 2 ou 3 phrases. Par exemple : « Je cherche en priorité une alternance, au rythme de <rythme_alternance>,
-   dès <disponibilite>. Si vous ne pouvez pas accueillir d'alternant, un stage chez vous m'intéresserait aussi : »
-   suivi de ce que ce stage permettrait, relié au paragraphe « Pourquoi vous ».
+Objectif : une lettre courte et naturelle, qui ne sonne pas comme un texte d'IA, prête à envoyer après une simple
+relecture.
+
+**Lettre, en 4 ou 5 paragraphes courts** (après « Madame, Monsieur, ») :
+1. **Accroche concrète** dès la première phrase : le poste précis, le contrat et l'entreprise, l'école et le diplôme
+   préparé (`formation`, le premier), puis pourquoi cette offre lui correspond, en une phrase. Pas d'anecdote d'enfance,
+   pas de phrase générique qui irait dans n'importe quelle lettre. Jamais « Je me permets de… » (nulle part), ni « Je
+   souhaite candidater… », ni « Actuellement étudiant… ».
+2. **La preuve** : la ou les deux preuves des extraits les plus pertinentes pour l'offre (expérience, stage, projet),
+   avec des faits concrets : ce qui a été fait, avec quels outils, pour quel résultat. Pas un catalogue.
+3. **Ce que le candidat apportera** à l'entreprise (nommée), en reprenant les mots de l'offre (missions, outils,
+   qualités demandées) sans les recopier mot pour mot. Candidature spontanée : d'après `offre.txt` seulement.
+   Pas de compliment générique.
+4. **Si besoin, le manque assumé et retourné** (règle 8).
+5. **Fin** : disponibilité, rythme (règle 25), mobilité si le lieu l'exige, langue si l'offre la demande (règle 24),
+   contrats d'une candidature spontanée (règle 11), demande d'entretien, formule de politesse simple. Puis la signature.
 
 **Phrases** :
-- Une idée par phrase, 25 mots au plus. Voix active, à la première personne.
+- Une idée par phrase, 25 mots au plus. Simples et directes, voix active, à la première personne.
 - Verbes d'action : concevoir, développer, automatiser, déployer, sécuriser, diagnostiquer, documenter, tester,
   configurer, migrer, analyser, livrer, présenter.
-- Reprends les mots exacts de l'offre pour les compétences qui sont dans les extraits (le recruteur et les
-  logiciels de tri les cherchent). Jamais pour une compétence absente des extraits.
+- Reprends les mots de l'offre pour les compétences qui sont dans les extraits (le recruteur et les logiciels de tri
+  les cherchent). Jamais pour une compétence absente des extraits.
 - Montre une qualité par un fait, ne l'affirme pas : « j'ai livré seul le parseur en deux semaines » plutôt que
   « je suis autonome ».
 - Un point `en_apprentissage` exigé par l'offre : une phrase positive et vraie (« j'apprends Angular en ce moment »),
   sans s'excuser. Une exigence importante absente des extraits : règle 8. Le reste des écarts va dans `ecarts`,
   pas dans la lettre.
 
-**Interdits** (formules creuses) : dynamique, motivé, passionné, rigoureux, polyvalent, curieux (sans fait qui le
-prouve), « je me permets », « n'hésitez pas », « votre prestigieuse entreprise », « leader », « véritable »,
-« challenge », « valeur ajoutée », « force de proposition », « au sein de votre structure »,
-« je suis convaincu que », « fort de », « depuis toujours », et les tournures d'IA : « ce qui illustre ma capacité à »,
-« me semble précieuse », « m'a confronté à », « au cœur de », « correspond directement à », « une démarche proche de ».
+**Interdits** (formules toutes faites) : dynamique, motivé, passionné (« passionné par »), rigoureux, polyvalent,
+curieux (sans fait qui le prouve), « je me permets », « n'hésitez pas », « votre prestigieuse entreprise », « leader »,
+« véritable », « challenge », « valeur ajoutée », « force de proposition », « au sein de votre structure »,
+« je suis convaincu que », « fort de » (« fort de mon expérience »), « depuis toujours », « tremplin », et les tournures
+d'IA : « ce qui illustre ma capacité à », « me semble précieuse », « m'a confronté à », « au cœur de »,
+« correspond directement à », « une démarche proche de ».
 
 **Mail** : 80 à 120 mots, 3 temps : (1) le poste, le contrat et la disponibilité en une phrase ; (2) l'argument le
 plus fort de la lettre en 1 à 2 phrases ; (3) CV et lettre joints, proposition d'échange. Puis la signature.
