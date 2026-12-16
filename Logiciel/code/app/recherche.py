@@ -33,6 +33,9 @@ class ParametresRecherche(BaseModel):
     romes: str = ""  # codes métiers France Travail (ex. « M1805,M1810 ») ; vide = tous les métiers
     niveau_diplome: str = ""  # tel que saisi (Bac+2, Bac+3, Bac+5…) ; vide = pas de filtre
     age_max_jours: int = Field(default=45, gt=0)
+    # Candidatures spontanées : entreprises d'au moins tant de salariés (haut de la tranche) ; 0 = toutes.
+    # Taille inconnue : gardée (on ne sait pas). Plus petite : écartée avec sa raison, jamais en silence.
+    taille_min_entreprise: int = Field(default=100, ge=0)
 
     @field_validator("romes")
     @classmethod
@@ -160,6 +163,10 @@ def lancer_recherche(parametres: ParametresRecherche, sources=None, geocoder=Non
             e.distance_km = round(distance_km(lat, lon, e.lat, e.lon), 1)
         if e.distance_km is not None and e.distance_km > parametres.rayon_km:
             memoire.enregistrer_entreprise(e, "ecartee_prefiltre", f"hors rayon ({e.distance_km} km)")
+            continue
+        if e.effectif_max is not None and e.effectif_max < parametres.taille_min_entreprise:
+            memoire.enregistrer_entreprise(e, "ecartee_prefiltre", f"moins de {parametres.taille_min_entreprise} "
+                                                                   f"salariés ({e.taille})")
             continue
         memoire.enregistrer_entreprise(e, "a_trier")
         bilan.entreprises.append(e)

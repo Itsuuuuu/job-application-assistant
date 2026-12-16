@@ -90,6 +90,12 @@ class Entreprise:
     def __post_init__(self):
         self.url, self.site = lien_web(self.url), lien_web(self.site)
 
+    @property
+    def effectif_max(self) -> int | None:
+        """Haut de la tranche d'effectif : « 50-99 » -> 99, « 1 900 salariés » -> 1900, « 0-0 » -> 0, vide -> None."""
+        nombres = [int(re.sub(r"\D", "", n)) for n in re.findall(r"\d[\d   ]*", self.taille)]
+        return max(nombres) if nombres else None
+
 
 def nettoyer(texte: str) -> str:
     """Retire le HTML, décode les entités (&amp; …) et normalise les espaces."""

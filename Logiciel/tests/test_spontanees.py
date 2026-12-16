@@ -14,13 +14,13 @@ from app.sources import la_bonne_alternance
 from tests.test_recherche import LE_HAVRE, ROUEN, FausseSource, offre
 
 
-def recruteur_lba(siret="35157713500087", nom="L'AUTRE INFORMATIQUE", lieu=LE_HAVRE, id_="rec1"):
+def recruteur_lba(siret="35157713500087", nom="L'AUTRE INFORMATIQUE", lieu=LE_HAVRE, id_="rec1", taille="100-199"):
     """Un « recruteur potentiel » tel que renvoyé par l'API (forme réelle observée)."""
     return {
         "identifier": {"id": id_},
         "workplace": {
             "siret": siret, "brand": nom, "legal_name": nom, "name": nom, "website": None, "description": None,
-            "size": "0-0",
+            "size": taille,
             "location": {"address": "51 RUE D IENA 76600 LE HAVRE",
                          "geopoint": {"coordinates": [lieu[1], lieu[0]], "type": "Point"}},
             "domain": {"idcc": 1486, "opco": "ATLAS", "naf": {"code": "62.01Z", "label": "Programmation informatique"}},
@@ -36,7 +36,8 @@ def entreprise(**kw):
 
 @pytest.fixture
 def parametres():
-    return ParametresRecherche(ville="Le Havre", types_contrat=["alternance"], disponibilite="dès janvier 2027", rayon_km=30)
+    return ParametresRecherche(ville="Le Havre", types_contrat=["alternance"], disponibilite="dès janvier 2027", rayon_km=30,
+                               taille_min_entreprise=0)  # la règle de taille a ses propres tests
 
 
 @pytest.fixture
@@ -53,7 +54,7 @@ def _lancer(parametres, memoire, offres=(), entreprises=()):
 def test_conversion_entreprise():
     e = entreprise()
     assert e.id == "siret:35157713500087" and e.nom == "L'AUTRE INFORMATIQUE"
-    assert e.activite == "Programmation informatique (62.01Z)" and e.taille == "0-0"
+    assert e.activite == "Programmation informatique (62.01Z)" and e.taille == "100-199"
     assert (e.lat, e.lon) == LE_HAVRE and e.url.startswith("https://labonnealternance")
 
 
@@ -129,11 +130,45 @@ def test_ecarter_toutes_les_spontanees_puis_annuler(parametres, memoire):
                                               entreprise(siret="22222222200022", id_="b"),
                                               entreprise(siret="33333333300033", id_="c")])
     decider("siret:33333333300033", "peut_etre", memoire)
-    assert rejeter_toutes_entreprises(memoire) == 3  # « peut-être » compris
-    assert entreprises_a_trier(memoire) == []
+    assert rejeter_toutes_entreprises(memoire) == 2  # celle mise de côté (« peut-être ») reste
+    assert [(e["id"], e["statut"]) for e in entreprises_a_trier(memoire)] == [("siret:33333333300033", "peut_etre")]
     # gardées en mémoire : une nouvelle recherche ne les repropose pas
     assert _lancer(parametres, memoire, entreprises=[entreprise(siret="11111111100011", id_="a")]).entreprises == []
-    assert "3 candidature(s)" in annuler(memoire)  # un seul « Annuler » remet tout le lot
+    assert "2 candidature(s)" in annuler(memoire)  # un seul « Annuler » remet tout le lot
     assert {e["id"]: e["statut"] for e in entreprises_a_trier(memoire)}["siret:33333333300033"] == "peut_etre"
     assert len(entreprises_a_trier(memoire)) == 3
-    assert rejeter_toutes_entreprises(memoire) == 3 and rejeter_toutes_entreprises(memoire) == 0
+    assert rejeter_toutes_entreprises(memoire) == 2 and rejeter_toutes_entreprises(memoire) == 0
+
+
+def test_peut_etre_met_de_cote_en_fin_de_liste(parametres, memoire):
+    from app.tri import decider, entreprises_a_trier
+
+    _lancer(parametres, memoire, entreprises=[entreprise(siret="11111111100011", id_="a"),
+                                              entreprise(siret="22222222200022", id_="b")])
+    premiere = entreprises_a_trier(memoire)[0]["id"]
+    decider(premiere, "peut_etre", memoire)
+    liste = entreprises_a_trier(memoire)
+    assert len(liste) == 2 and (liste[-1]["id"], liste[-1]["statut"]) == (premiere, "peut_etre")
+
+
+def test_effectif_lu_dans_la_tranche():
+    from app.offres import Entreprise
+
+    taille = lambda t: Entreprise(id="s:1", source="x", nom="E", adresse="", url="", taille=t).effectif_max
+    assert (taille("50-99"), taille("100-199"), taille("0-0"), taille("")) == (99, 199, 0, None)
+    assert taille("1 900 salariés") == 1900 and taille("environ 1\u202f500 salariés (à confirmer)") == 1500
+
+
+def test_entreprises_de_moins_de_100_salaries_ecartees_avec_leur_raison(memoire):
+    parametres = ParametresRecherche(ville="Le Havre", types_contrat=["alternance"], disponibilite="dès janvier 2027",
+                                     rayon_km=30)
+    assert parametres.taille_min_entreprise == 100  # réglage par défaut
+    bilan = _lancer(parametres, memoire, entreprises=[
+        entreprise(siret="11111111100011", id_="a", taille="10-19"),
+        entreprise(siret="22222222200022", id_="b", taille="0-0"),
+        entreprise(siret="33333333300033", id_="c", taille="100-199"),
+        entreprise(siret="44444444400044", id_="d", taille=""),  # taille inconnue : gardée
+    ])
+    assert {e.id for e in bilan.entreprises} == {"siret:33333333300033", "siret:44444444400044"}
+    ecartee = memoire.ligne("entreprise", "siret:11111111100011")
+    assert ecartee["statut"] == "ecartee_prefiltre" and ecartee["raison"] == "moins de 100 salariés (10-19)"

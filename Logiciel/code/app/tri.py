@@ -73,10 +73,11 @@ def decider(id_: str, decision: str, memoire: Memoire | None = None, **options) 
 
 
 def rejeter_toutes_entreprises(memoire: Memoire | None = None) -> int:
-    """Écarte d'un coup toutes les candidatures spontanées à trier. Elles restent en mémoire (statut « rejetee »),
-    donc une prochaine recherche ne les repropose pas ; « Annuler le dernier choix » les remet toutes."""
+    """Écarte d'un coup les candidatures spontanées pas encore triées ; celles mises de côté (« peut-être ») restent.
+    Elles restent en mémoire (statut « rejetee »), donc une prochaine recherche ne les repropose pas ;
+    « Annuler le dernier choix » les remet toutes."""
     memoire = memoire or Memoire()
-    lignes = memoire.connexion.execute("SELECT id, statut FROM entreprises WHERE statut IN ('a_trier', 'peut_etre')").fetchall()
+    lignes = memoire.connexion.execute("SELECT id, statut FROM entreprises WHERE statut = 'a_trier'").fetchall()
     date = datetime.now().isoformat(timespec="seconds")
     with memoire.connexion:
         for ligne in lignes:

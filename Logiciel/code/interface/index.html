@@ -1690,7 +1690,7 @@ input[type=range]{accent-color:var(--btn)}
           <sc-if value="{{isOffreMode}}" hint-placeholder-val="{{ true }}">
           <div class="bigcard">
             <div class="row" style="justify-content:space-between;gap:12px;align-items:flex-start">
-              <div class="meta" style="color:var(--ink)"><span class="pill p-grey">{{cur.contrat}}</span></div>
+              <div class="meta" style="color:var(--ink)"><span class="pill p-grey">{{cur.contrat}}</span><sc-if value="{{cur.misDeCote}}" hint-placeholder-val="{{ false }}"><span class="pill p-peach">Mis de côté</span></sc-if></div>
               <span class="pill score {{cur.scoreCls}}">{{cur.scoreTxt}} /20</span>
             </div>
             <h2 class="bigtitle">{{cur.titre}}</h2>
@@ -1703,7 +1703,7 @@ input[type=range]{accent-color:var(--btn)}
 
           <sc-if value="{{isEntrepriseMode}}" hint-placeholder-val="{{ false }}">
           <div class="bigcard">
-            <div class="meta"><span class="pill p-grey">Candidature spontanée</span><sc-if value="{{cur.priorite}}" hint-placeholder-val="{{ false }}"><span class="pill p-peach">Priorité {{cur.priorite}}</span></sc-if></div>
+            <div class="meta"><span class="pill p-grey">Candidature spontanée</span><sc-if value="{{cur.priorite}}" hint-placeholder-val="{{ false }}"><span class="pill p-peach">Priorité {{cur.priorite}}</span></sc-if><sc-if value="{{cur.misDeCote}}" hint-placeholder-val="{{ false }}"><span class="pill p-peach">Mis de côté</span></sc-if></div>
             <h2 class="bigtitle">{{cur.nom}}</h2>
             <div style="color:var(--ink2);font-size:15px">{{cur.activite}}</div>
             <div class="meta"><span>{{cur.adresse}} · {{cur.distTxt}}</span><span>Effectif : {{cur.taille}}</span></div>
@@ -1721,7 +1721,7 @@ input[type=range]{accent-color:var(--btn)}
           </div>
           <div class="row" style="justify-content:space-between;margin-top:16px">
             <button class="linkbtn" onClick="{{annuler}}">Annuler le dernier choix <span class="kbd">⌘Z</span></button>
-            <sc-if value="{{isEntrepriseMode}}" hint-placeholder-val="{{ false }}"><button class="linkbtn" style="color:var(--r-ink,#B4232F)" onClick="{{rejeterEntreprises}}" disabled="{{busy}}">{{rejeterLabel}}</button></sc-if>
+            <sc-if value="{{rejeterVisible}}" hint-placeholder-val="{{ false }}"><button class="linkbtn" style="color:var(--r-ink,#B4232F)" onClick="{{rejeterEntreprises}}" disabled="{{busy}}">{{rejeterLabel}}</button></sc-if>
           </div>
         </div>
         </sc-if>
@@ -3343,17 +3343,18 @@ class Component extends DCLogic {
     const r = await this.safe(() => API.tri.decision(cur.id, decision));
     this.setState({ busy: false });
     if (!r) return;
-    const rest = list.slice(1);
+    /* « Peut-être » met de côté : la carte revient en fin de liste (après celles à trier), rien n'est perdu */
+    const rest = decision === 'peut_etre' ? list.slice(1).concat([Object.assign({}, cur, { statut: 'peut_etre' })]) : list.slice(1);
     this.setState(this.state.triMode === 'offres' ? { offres: rest } : { entreprises: rest });
-    const fallback = { garder: 'Gardé', peut_etre: 'Mis de côté', rejeter: 'Rejeté' }[decision];
+    const fallback = { garder: 'Gardé', peut_etre: 'Mis de côté : il revient en fin de liste', rejeter: 'Rejeté' }[decision];
     this.say((r.messages && r.messages[0]) || fallback);
     const d = await this.safe(() => Promise.all([API.dossiers.liste(), API.dossiers.consigne(), API.bilan()]));
     if (d) this.setState({ dossiers: d[0], consigneD: d[1], bilan: d[2] });
   }
   async rejeterEntreprises() {
-    const n = this.state.entreprises.length;
+    const n = this.state.entreprises.filter((e) => e.statut !== 'peut_etre').length;
     if (!n || this.state.busy) return;
-    if (!window.confirm('Écarter les ' + n + ' candidatures spontanées à trier ? Elles ne seront plus proposées. « Annuler le dernier choix » les remet toutes.')) return;
+    if (!window.confirm('Écarter les ' + n + ' candidatures spontanées à trier ? Celles mises de côté restent. Les autres ne seront plus proposées ; « Annuler le dernier choix » les remet toutes.')) return;
     this.setState({ busy: true });
     const r = await this.safe(() => API.tri.rejeterEntreprises());
     this.setState({ busy: false });
@@ -3851,7 +3852,8 @@ class Component extends DCLogic {
       scoreCls: c0.score >= 14 ? 'p-green' : (c0.score >= 10 ? 'p-peach' : 'p-rose'),
       contrat: c0.contrat ? c0.contrat.charAt(0).toUpperCase() + c0.contrat.slice(1) : '',
       ...this.viaDe(c0),
-      taille: c0.taille || '—'
+      taille: c0.taille || '—',
+      misDeCote: c0.statut === 'peut_etre'
     }) : {};
     const triModes = [['offres', 'Offres'], ['entreprises', 'Candidatures spontanées']].map(([k, label]) => ({
       label, cls: s.triMode === k ? 'on' : '', pick: () => this.setState({ triMode: k })
@@ -4010,8 +4012,10 @@ class Component extends DCLogic {
       /* tri */
       triModes, isOffreMode: s.triMode === 'offres', isEntrepriseMode: s.triMode === 'entreprises',
       triHas: list.length > 0, triEmpty: list.length === 0, cur,
-      triRemaining: list.length + (list.length > 1 ? ' restantes' : ' restante'),
-      decide, busy: s.busy, annuler: () => this.annuler(), rejeterEntreprises: () => this.rejeterEntreprises(), rejeterLabel: 'Écarter toutes les candidatures spontanées (' + s.entreprises.length + ')', onKey: (e) => this.onKey(e),
+      triRemaining: (() => { const cote = list.filter((x) => x.statut === 'peut_etre').length, n = list.length - cote;
+        return n + (n > 1 ? ' restantes' : ' restante') + (cote ? ' · ' + cote + ' mis de côté' : ''); })(),
+      decide, busy: s.busy, annuler: () => this.annuler(), rejeterEntreprises: () => this.rejeterEntreprises(), rejeterLabel: 'Écarter les candidatures spontanées à trier (' + s.entreprises.filter((e) => e.statut !== 'peut_etre').length + ')',
+      rejeterVisible: s.triMode === 'entreprises' && s.entreprises.some((e) => e.statut !== 'peut_etre'), onKey: (e) => this.onKey(e),
       /* dossiers */
       filtres, liD: liste.length <= 4 ? 'd1' : (liste.length <= 7 ? 'd2' : 'd3'), listeDossiers: liste, listeHas: liste.length > 0,
       consigneD: s.consigneD || {}, consigneTexte: nAttente + (nAttente > 1 ? ' candidatures à faire rédiger' : ' candidature à faire rédiger') + ' par ' + this.iaInfo(s).court,
