@@ -51,10 +51,22 @@ def boite(smtp):
     return smtp
 
 
+def _pdf(pages):
+    import io
+
+    from pypdf import PdfWriter
+
+    w, sortie = PdfWriter(), io.BytesIO()
+    for _ in range(pages):
+        w.add_blank_page(100, 100)
+    w.write(sortie)
+    return sortie.getvalue()
+
+
 def dossier_valide(dossier, destinataire="rh@entreprise.fr", spontanee=True):
     """Une candidature rédigée, avec ses PDF et son mail (spontanée par défaut)."""
-    for nom in ("cv.pdf", "lettre.pdf"):
-        fichier(dossier, nom).write_bytes(b"%PDF-1.4 faux")
+    for nom, pages in (("cv.pdf", 1), ("lettre.pdf", 1), ("cv_ats.pdf", 2)):
+        fichier(dossier, nom).write_bytes(_pdf(pages))
     enregistrer_mail_champs(dossier, destinataire, "Candidature : stage", "Madame, Monsieur,\nMon CV est joint.")
     infos = yaml.safe_load(lire_texte(fichier(dossier, "infos.yaml")))
     infos["type"] = "candidature_spontanee" if spontanee else "offre"
@@ -158,8 +170,15 @@ def test_envoi_groupe_pieces_jointes_pause_suivi_et_trace(boite, dossier_pret, t
     mail = boite.envois[0]
     assert mail["Bcc"] == "camille.test@gmail.com" and mail["Subject"] == "Candidature : stage"
     assert mail["From"] == "Camille Test <camille.test@gmail.com>"
-    assert [p.get_filename() for p in mail.iter_attachments()] == ["CV - Camille Test.pdf",
-                                                                   "Lettre de motivation - Camille Test.pdf"]
+    # deux pièces jointes : le CV puis la lettre dans un seul PDF, et le CV ATS à part
+    import io
+
+    from pypdf import PdfReader
+
+    pieces = list(mail.iter_attachments())
+    assert [p.get_filename() for p in pieces] == ["Camille_Test_CV_et_lettre_Entreprise_Test.pdf",
+                                                  "Camille_Test_CV_ATS_Entreprise_Test.pdf"]
+    assert [len(PdfReader(io.BytesIO(p.get_content())).pages) for p in pieces] == [2, 2]
     assert "Mon CV est joint." in mail.get_body().get_content()
     for d in (a, b):
         assert statut(d) == "envoye" and fichier(d, "envoye.eml").exists()
@@ -218,3 +237,9 @@ def test_certificats_verifies_avec_certifi():
 
     c = contexte_tls()
     assert c.verify_mode == ssl.CERT_REQUIRED and c.check_hostname and c.cert_store_stats()["x509_ca"] > 100
+
+
+def test_sans_cv_ats_pas_d_envoi(boite, dossier_pret):
+    a = dossier_valide(dossier_pret)
+    fichier(a, "cv_ats.pdf").unlink()
+    assert envoi.probleme(a) == "cv_ats.pdf manquant (génère les documents)"

@@ -55,6 +55,7 @@ TICS_TOURNURES = [r"non seulement\b.*\bmais (?:aussi|également)", r"il ne s'agi
                   r"riche tapisserie", r"\bincontournables?\b", r"\bcrucia(?:l|le|ux|les)\b", r"\bfascinante?s?\b"]
 TICS_MOTS = ["essentiel", "essentielle", "essentiels", "essentielles", "souligne", "soulignent", "favoriser", "favorise",
              "renforcer", "renforce", "paysage", "précieux", "précieuse", "enrichissant", "enrichissante"]
+PIECES_JOINTES = "CV et lettre de motivation (un seul PDF), CV ATS"  # pieces_jointes()
 MOTS_MINI_LETTRE = 220  # corps de la lettre : 220 à 250 mots visés, jamais plus de 270 (règles du 2026-12-16)
 CORPS_LETTRE = (MOTS_MINI_LETTRE, 270)
 # Règles du 2026-12-16 (lettre et mail), contrôlées par le code avant que tu relises
@@ -647,7 +648,7 @@ def _ecrire_mail(chemin: Path, contenu: Contenu, contacts: list[str], infos: dic
     corps = signer_mail(contenu.mail.corps, profil) if profil else contenu.mail.corps.strip()
     ecrire_texte(chemin, f"À : {destinataire}\n"
         f"Objet : {objet}\n"
-        f"Pièces jointes : cv.pdf, lettre.pdf\n"
+        f"Pièces jointes : {PIECES_JOINTES}\n"
         f"\n{corps}\n")
 
 
@@ -673,9 +674,10 @@ def exporter_pdf(dossier: Path) -> tuple[Path, list[str]]:
     return destination, noms
 
 
-def exporter_fusion(dossier: Path, profil: Profil | None = None) -> tuple[Path, list[str]]:
-    """Un seul PDF « CV + lettre » pour le recruteur, et le CV ATS à part (lu par le logiciel de tri de l'entreprise),
-    en clair dans Téléchargements, sur ton clic seulement, comme « Exporter les PDF »."""
+def pieces_jointes(dossier: Path, nom: str = "") -> list[tuple[str, bytes]]:
+    """Ce que reçoit le recruteur (demande de l'utilisateur du 2026-12-16) : le CV puis la lettre dans un seul PDF, et
+    le CV ATS à part pour le logiciel de tri de l'entreprise. Mêmes fichiers pour l'envoi groupé et pour le bouton
+    « CV + lettre en un PDF »."""
     import io
 
     from pypdf import PdfReader, PdfWriter
@@ -683,26 +685,33 @@ def exporter_fusion(dossier: Path, profil: Profil | None = None) -> tuple[Path, 
     manquants = [n for n in ("cv.pdf", "lettre.pdf") if not fichier(dossier, n).exists()]
     if manquants:
         raise ValueError(f"Il manque {' et '.join(manquants)} : génère d'abord les documents.")
-    profil = profil or charger_profil()
-    chemin = fichier(dossier, "infos.yaml")
-    infos = yaml.safe_load(lire_texte(chemin))
+    infos = yaml.safe_load(lire_texte(fichier(dossier, "infos.yaml")))
     entreprise = infos.get("entreprise") if infos.get("entreprise") not in (None, "", A_IDENTIFIER) else ""
     nettoie = lambda t: re.sub(r"[^\w-]+", "_", t).strip("_")  # noqa: E731
-    base = "_".join(filter(None, [nettoie(profil.identite.nom), "{}", nettoie(entreprise)]))
+    base = "_".join(filter(None, [nettoie(nom), "{}", nettoie(entreprise)]))
+    fusion = PdfWriter()
+    for n in ("cv.pdf", "lettre.pdf"):
+        for page in PdfReader(io.BytesIO(lire_octets(fichier(dossier, n)))).pages:
+            fusion.add_page(page)
+    sortie = io.BytesIO()
+    fusion.write(sortie)
+    pieces = [(base.format("CV_et_lettre") + ".pdf", sortie.getvalue())]
+    if fichier(dossier, "cv_ats.pdf").exists():
+        pieces.append((base.format("CV_ATS") + ".pdf", lire_octets(fichier(dossier, "cv_ats.pdf"))))
+    return pieces
+
+
+def exporter_fusion(dossier: Path, profil: Profil | None = None) -> tuple[Path, list[str]]:
+    """Un seul PDF « CV + lettre » pour le recruteur, et le CV ATS à part (lu par le logiciel de tri de l'entreprise),
+    en clair dans Téléchargements, sur ton clic seulement, comme « Exporter les PDF »."""
+    pieces = pieces_jointes(dossier, (profil or charger_profil()).identite.nom)
     destination = Path(EXPORT) / Path(dossier).name
     destination.mkdir(parents=True, exist_ok=True)
-    fusion = PdfWriter()
-    for nom in ("cv.pdf", "lettre.pdf"):
-        for page in PdfReader(io.BytesIO(lire_octets(fichier(dossier, nom)))).pages:
-            fusion.add_page(page)
-    noms = [base.format("CV_et_lettre") + ".pdf"]
-    with open(destination / noms[0], "wb") as f:
-        fusion.write(f)
-    if fichier(dossier, "cv_ats.pdf").exists():
-        noms.append(base.format("CV_ATS") + ".pdf")
-        (destination / noms[1]).write_bytes(lire_octets(fichier(dossier, "cv_ats.pdf")))
-    _ecrire_yaml(chemin, infos | {"export_le": date.today().isoformat()})
-    return destination, noms
+    for nom, octets in pieces:
+        (destination / nom).write_bytes(octets)
+    chemin = fichier(dossier, "infos.yaml")
+    _ecrire_yaml(chemin, yaml.safe_load(lire_texte(chemin)) | {"export_le": date.today().isoformat()})
+    return destination, [nom for nom, _ in pieces]
 
 
 def lien_mailto(dossier: Path) -> str:
@@ -968,4 +977,4 @@ def enregistrer_mail(dossier: Path, texte: str) -> None:
 
 def enregistrer_mail_champs(dossier: Path, destinataire: str, objet: str, corps: str) -> None:
     """Même chose, à partir des trois champs de l'interface."""
-    enregistrer_mail(dossier, f"À : {destinataire}\nObjet : {objet}\nPièces jointes : cv.pdf, lettre.pdf\n\n{corps}")
+    enregistrer_mail(dossier, f"À : {destinataire}\nObjet : {objet}\nPièces jointes : {PIECES_JOINTES}\n\n{corps}")

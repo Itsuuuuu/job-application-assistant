@@ -24,6 +24,8 @@ juge leur pertinence, me laisse les trier rapidement, puis prépare pour chaque 
    - **Candidatures spontanées seulement** : un bouton liste celles qui sont prêtes (rédigées, avec une adresse et leurs
      PDF) et me demande **Oui / Non** ; mon « Oui » les envoie d'un coup depuis ma boîte (mot de passe d'application dans
      le trousseau du système), avec une pause entre deux mails et un plafond par jour. Seul `code/app/envoi.py` envoie.
+     Pièces jointes (`dossier.pieces_jointes`, demande du 2026-12-16) : le CV puis la lettre dans un seul PDF, et le CV
+     ATS à part ; les mêmes fichiers que le bouton « CV + lettre en un PDF ».
 3. **Aucun secret dans le code ni dans git.** Clés d'API et mots de passe : trousseau du système (`keyring`), jamais
    dans un fichier. `mes_documents/`, `mes_cv/`, `code/donnees/`, `sauvegardes/` et `.env` sont dans le `.gitignore`.
    Tout fichier personnel est chiffré (AES-256) : profil, base, `mes_cv/` (PDF compris), `mes_documents/`, aperçus,

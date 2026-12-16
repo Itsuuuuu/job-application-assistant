@@ -60,7 +60,7 @@ def test_mail_complet_avec_destinataire(tmp_path, profil, contenu):
         "rh.stage@entreprise-test.fr", "Candidature en stage - Full stack - Camille Test",
         "Madame, Monsieur,\nVeuillez trouver mon CV.\nCamille Test\n00 00 00 00 00\ncamille@exemple.test",
     )  # objet et signature écrits par le code (règle n° 9 de l'utilisateur)
-    assert "Pièces jointes : cv.pdf, lettre.pdf" in lire_texte(fichier(dossier, "mail.txt"))
+    assert "Pièces jointes : CV et lettre de motivation (un seul PDF), CV ATS" in lire_texte(fichier(dossier, "mail.txt"))
 
 
 def test_sans_adresse_le_mail_le_signale(tmp_path, profil, contenu):

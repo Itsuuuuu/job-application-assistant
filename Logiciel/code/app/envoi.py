@@ -5,7 +5,8 @@ Un bouton liste celles qui sont prêtes (rédigées, avec une adresse et leurs P
 te demande « Oui » ou « Non » ; ton « Oui » les envoie toutes :
 - depuis ta propre boîte mail (SMTP), avec un mot de passe d'application rangé dans le trousseau du système
   (Trousseau macOS, Gestionnaire d'identification Windows, Secret Service sous Linux), jamais dans un fichier ;
-- mail.txt tel que tu l'as relu, avec le CV et la lettre en pièces jointes, une copie pour toi ;
+- mail.txt tel que tu l'as relu, avec deux pièces jointes (le CV et la lettre dans un seul PDF, et le CV ATS),
+  une copie pour toi ;
 - une pause entre deux mails et un plafond par jour, pour ne pas être classé comme spam ;
 - chaque mail parti est archivé dans le dossier (.travail/envoye.eml), le dossier passe en « Envoyé »
   et entre dans le suivi.
@@ -26,10 +27,10 @@ import yaml
 from keyring.errors import KeyringError
 from pydantic import BaseModel, Field
 
-from app.dossier import fichier, lire_mail
+from app.dossier import fichier, lire_mail, pieces_jointes
 from app.memoire import Memoire
 from app.profil import DONNEES
-from app.securite import ecrire_octets, ecrire_texte, lire_octets, lire_texte
+from app.securite import ecrire_octets, ecrire_texte, lire_texte
 
 CHEMIN_CONFIG = DONNEES / "envoi.yaml"
 SERVICE = "assistant-candidature-mail"
@@ -240,7 +241,7 @@ def probleme(dossier: Path) -> str | None:
     destinataire = lire_mail(dossier)[0]
     if not ADRESSE_VALIDE.match(destinataire):
         return "pas d'adresse mail du destinataire (complète le champ « À »)"
-    for nom in ("cv.pdf", "lettre.pdf"):
+    for nom in ("cv.pdf", "lettre.pdf", "cv_ats.pdf"):
         if not fichier(dossier, nom).exists():
             return f"{nom} manquant (génère les documents)"
     return None
@@ -287,9 +288,8 @@ def construire(dossier: Path, config: ConfigEnvoi) -> EmailMessage:
     message["Date"] = formatdate(localtime=True)
     message["Message-ID"] = make_msgid(domain=config.adresse.rpartition("@")[2])
     message.set_content(corps)
-    for nom_fichier, titre in (("cv.pdf", "CV"), ("lettre.pdf", "Lettre de motivation")):
-        message.add_attachment(lire_octets(fichier(dossier, nom_fichier)), maintype="application", subtype="pdf",
-                               filename=f"{titre} - {nom}.pdf" if nom else f"{titre}.pdf")
+    for nom_fichier, octets in pieces_jointes(dossier, _nom_candidat()):  # CV + lettre en un PDF, et le CV ATS
+        message.add_attachment(octets, maintype="application", subtype="pdf", filename=nom_fichier)
     return message
 
 
