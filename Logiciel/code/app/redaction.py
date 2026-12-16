@@ -94,7 +94,9 @@ CORRECTION = """Corrige {quoi}. Le code y a relevé ces problèmes :
 Règles : corrige seulement ces points. N'ajoute aucun fait : tu peux retirer une phrase, resserrer, ou développer un
 fait déjà écrit ; les seules données nouvelles permises sont celles-ci : {donnees}.
 {longueur}
-Aucun tiret long, presque aucun tiret court (des virgules), ni liste, ni gras. Ne nomme aucun outil d'IA de
+Aucun tiret long, presque aucun tiret court, ni liste, ni gras. Sans tics d'IA : pas d'importance proclamée
+(« crucial », « joue un rôle clé », « s'inscrit dans »), pas de « non seulement… mais aussi », pas de phrase qui résume ;
+un fait vrai plutôt qu'une formule. Ne nomme aucun outil d'IA de
 rédaction ; pas d'anecdote d'enfance ; le poste n'est jamais un tremplin vers autre chose. Garde la première ligne
 et la signature telles quelles.
 Réponds UNIQUEMENT par le texte corrigé, sans texte autour.

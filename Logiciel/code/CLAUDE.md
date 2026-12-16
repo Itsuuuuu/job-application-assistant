@@ -148,6 +148,10 @@ la rédaction dans `code/app/redaction.py`. Deux modes, choisis dans les Réglag
   Contrôles du code (`dossier.controler_lettre`, plus `verifier_lettre`) ; en mode automatique, une seule correction
   courte (la lettre et ses problèmes, `redaction.corriger_lettre`) avant le PDF, gardée seulement si elle est meilleure ;
   ce qui reste est signalé dans « À relire », jamais livré en silence.
+- Tics d'écriture d'IA (demande de l'utilisateur du 2026-12-16, d'après Wikipédia « Signs of AI writing ») : règles
+  dans la consigne (« Sans tics d'écriture d'IA ») ; `dossier.TICS_TOURNURES` signalées dès la première,
+  `dossier.TICS_MOTS` seulement à partir de deux (un mot isolé n'est pas grave). Une même formule d'un dossier à
+  l'autre n'est pas un problème pour l'utilisateur : rien ne compare les dossiers entre eux.
 
 ## Sources d'offres (vérifiées dans la doc officielle les 17 et 18 octobre 2026 ; une source = un module de `code/app/sources/`)
 Réglables dans Réglages > Configuration, « Sources d'offres » (clé, interrupteur). Clés dans le trousseau du système (une ancienne `code/.env` y est déplacée au démarrage).

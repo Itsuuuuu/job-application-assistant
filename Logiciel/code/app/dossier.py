@@ -45,6 +45,16 @@ FORMULES_CREUSES = ["dynamique", "motivé", "motivée", "passionné", "passionn�
                     # tournures d'IA relevées dans de vraies lettres
                     "illustre ma capacité", "me semble précieuse", "m'a confronté", "m'a confrontée", "au cœur de",
                     "correspond directement", "correspond exactement à", "recoupe directement", "une démarche proche de"]
+# Tics d'écriture d'IA (relevés par Wikipédia, « Signs of AI writing », décembre 2026 ; ajoutés le 2026-12-16 à la
+# demande de l'utilisateur). Tournures : signalées dès la première. Mots : seulement à partir de deux, car un mot isolé
+# n'est pas grave (« renforcer la sécurité » est normal) ; c'est l'accumulation qui trahit le texte.
+TICS_TOURNURES = [r"non seulement\b.*\bmais (?:aussi|également)", r"il ne s'agit pas (?:seulement |simplement )?de",
+                  r"\bs'inscri(?:t|vent|re) dans", r"jou(?:e|er|ent) un rôle (?:clé|central|déterminant|essentiel|majeur)",
+                  r"témoigne(?:nt)? de", r"met(?:tre|tent)? en lumière", r"au carrefour de", r"en constante évolution",
+                  r"\ben somme\b", r"\ben définitive\b", r"\bau final\b", r"plong(?:er|e) au cœur",
+                  r"riche tapisserie", r"\bincontournables?\b", r"\bcrucia(?:l|le|ux|les)\b", r"\bfascinante?s?\b"]
+TICS_MOTS = ["essentiel", "essentielle", "essentiels", "essentielles", "souligne", "soulignent", "favoriser", "favorise",
+             "renforcer", "renforce", "paysage", "précieux", "précieuse", "enrichissant", "enrichissante"]
 MOTS_MINI_LETTRE = 220  # corps de la lettre : 220 à 250 mots visés, jamais plus de 270 (règles du 2026-12-16)
 CORPS_LETTRE = (MOTS_MINI_LETTRE, 270)
 # Règles du 2026-12-16 (lettre et mail), contrôlées par le code avant que tu relises
@@ -434,6 +444,11 @@ def controler_lettre(texte: str, profil: Profil, infos: dict, texte_offre: str =
     bas = texte.lower().replace("\u2019", "'")
     corps = corps_lettre(texte) if nom == "lettre" else texte
     le = "Le mail" if nom == "mail" else "La lettre"
+    tournures = [m.group(0) for r in TICS_TOURNURES if (m := re.search(r, bas))]
+    mots_ia = [m for m in TICS_MOTS if _compter(m, bas)]
+    if tournures or len(mots_ia) >= 2:
+        a.append(f"Tic d'écriture d'IA {_dans(nom)} : {', '.join(f'« {t} »' for t in tournures + mots_ia)}. "
+                 "Dis la chose simplement, avec un fait.")
     if nom == "lettre":
         mots = len(corps.split())
         if not CORPS_LETTRE[0] <= mots <= CORPS_LETTRE[1]:

@@ -126,3 +126,18 @@ def test_correction_du_mail(profil, contenu):
     assert len(appels) == 1 and appels[0].startswith("Corrige ce mail") and "à défaut" in appels[0]
     assert "'activite': 'Logistique'" in appels[0] and corrige.mail.corps.startswith("Madame, Monsieur,\n\nÉtudiant")
     assert corrige.lettre == bonne_lettre
+
+
+def test_tics_d_ecriture_ia(profil):
+    from app.dossier import controler_lettre
+
+    def tics(phrase):
+        return [x for x in controler_lettre(MAIL.replace("Je serais heureux", phrase + " Je serais heureux"), profil, OFFRE,
+                                            nom="mail") if "Tic d'écriture" in x]
+
+    assert tics("") == []
+    assert tics("Ce stage témoigne de ma rigueur.")  # tournure : dès la première
+    assert tics("Non seulement j'ai déployé des postes, mais aussi des serveurs.")
+    assert tics("J'ai voulu renforcer la sécurité.") == []  # un mot isolé n'est pas grave
+    assert tics("J'ai voulu renforcer la sécurité, un point essentiel.")  # deux : grappe
+    assert tics("J'ai configuré un accès SSH par clé.") == []

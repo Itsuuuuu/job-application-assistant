@@ -145,6 +145,21 @@ curieux (sans fait qui le prouve), « je me permets », « n'hésitez pas », «
 d'IA : « ce qui illustre ma capacité à », « me semble précieuse », « m'a confronté à », « au cœur de »,
 « correspond directement à », « une démarche proche de ».
 
+**Sans tics d'écriture d'IA** (ils rendent le texte creux, et le recruteur cesse de le croire dès qu'il les voit) :
+- Dire les choses simplement : « est », « a », « fait » plutôt que « se positionne comme », « constitue », « fait
+  office de ».
+- Aucune importance proclamée : pas de phrase qui dit qu'une chose est cruciale, essentielle, qu'elle « joue un rôle
+  clé » ou « s'inscrit dans » une tendance. Pas de phrase qui dit ce dont l'entreprise a besoin ou ce qui « compte »
+  pour elle : un fait sur elle (activité, site, pôle, alternants accueillis, d'après `offre.txt`) le montre mieux.
+- Pas d'automatisme de rythme : pas de série de trois par réflexe, pas de « non seulement… mais aussi », ni de « il ne
+  s'agit pas de X mais de Y ».
+- Fin sobre : pas de phrase qui résume la lettre, pas de morale, pas de « En somme » ni « Au final ».
+- Ponctuation variée : des points, des virgules, mais aussi deux-points, point-virgule ou parenthèses quand ils servent.
+- Mots à fuir, surtout en grappe : crucial, essentiel, incontournable, véritable, « témoigne de », « souligne », « met
+  en lumière », favoriser, renforcer, « au carrefour de », « en constante évolution », fascinant.
+- Des détails vrais (dates, outils, ce qui a été fait) plutôt que des formules générales ; jamais un détail inventé
+  pour faire concret.
+
 **Mail**, 90 à 130 mots entre « Madame, Monsieur, » et « Cordialement, », en 3 paragraphes courts :
 1. L'école et le diplôme préparé (`formation`, le premier), le poste visé (offre) ou le domaine visé précis
    (spontanée : d'après l'orientation des extraits, par exemple « systèmes, réseaux et infrastructures »), le contrat,
