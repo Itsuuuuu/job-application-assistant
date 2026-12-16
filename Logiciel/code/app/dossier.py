@@ -54,6 +54,9 @@ ENFANCE = ["j'ai grandi", "enfance", "quand j'étais petit", "depuis tout jeune"
            "consoles portables"]
 SOURCES_ANGLAIS = r"(?<!\w)(vo|vost|vostfr|séries?|films?|jeux? vidéo)(?!\w)"
 MOTS_PAR_PHRASE = 35  # au-delà, la phrase est signalée comme trop longue
+CORPS_MAIL = (90, 130)  # mail : 90 à 130 mots entre la formule d'appel et la politesse (règles du 2026-12-16, n° 9)
+DOMAINE_SPONTANEE = "systèmes, réseaux et infrastructures"  # objet d'une spontanée sans poste précis
+MAIL_VAGUE = [r"à défaut", r"ou (?:un |en )?stage", r"métiers du numérique"]
 
 # Technos à surveiller dans la lettre. Volontairement court : on l'allonge quand une offre l'exige.
 TECHNOS = ["angular", "react", "vue", "javascript", "typescript", ".net", "c#", "java", "php", "node",
@@ -283,11 +286,15 @@ def lire_contenu(dossier: Path) -> str:
     return texte
 
 
+def _dans(nom: str) -> str:
+    return "dans le mail" if nom == "mail" else f"dans la {nom}"
+
+
 def verifier_lettre(texte: str, profil: Profil, nom: str = "lettre", max_mots: int = 400, min_mots: int = 0,
                     a_apprendre: list[str] = ()) -> list[str]:
     """Signale ce qu'il faut relire (lettre ou mail). Ne corrige rien : tu gardes le dernier mot."""
-    avertissements = [f"À compléter dans la {nom} : {m}" for m in re.findall(r"\[[^\]]*\]", texte)]
-    avertissements += [f"Marqueur « {m} » présent dans la {nom}." for m in MARQUEURS if m in texte]
+    avertissements = [f"À compléter {_dans(nom)} : {m}" for m in re.findall(r"\[[^\]]*\]", texte)]
+    avertissements += [f"Marqueur « {m} » présent {_dans(nom)}." for m in MARQUEURS if m in texte]
     bas = texte.lower()
     profil_bas = " ".join(textes_du_profil(profil)).lower()
     en_apprentissage = " ".join(profil.competences.get("en_apprentissage", [])).lower()
@@ -297,17 +304,17 @@ def verifier_lettre(texte: str, profil: Profil, nom: str = "lettre", max_mots: i
         if _compter(t, en_apprentissage):
             avertissements.append(f"« {t} » est en apprentissage : vérifie que la {nom} ne le présente pas comme maîtrisé.")
         elif not _compter(t, profil_bas) and not _compter(t, " ".join(a_apprendre).lower()):  # annoncé « à apprendre »
-            avertissements.append(f"« {t} » est cité dans la {nom} mais absent du profil.")
+            avertissements.append(f"« {t} » est cité {_dans(nom)} mais absent du profil.")
     creuses = [f for f in FORMULES_CREUSES if _compter(f, bas.replace("’", "'"))]
     if creuses:
-        avertissements.append(f"Formule creuse dans la {nom} : {', '.join(f'« {f} »' for f in creuses)}. "
+        avertissements.append(f"Formule creuse {_dans(nom)} : {', '.join(f'« {f} »' for f in creuses)}. "
                               "Remplace-la par un fait (ce que tu as fait, avec quoi, le résultat).")
     longues = [p for p in re.split(r"(?<=[.!?])\s+", " ".join(texte.split())) if len(p.split()) > MOTS_PAR_PHRASE]
     if longues:
-        avertissements.append(f"{len(longues)} phrase(s) de plus de {MOTS_PAR_PHRASE} mots dans la {nom} : "
+        avertissements.append(f"{len(longues)} phrase(s) de plus de {MOTS_PAR_PHRASE} mots {_dans(nom)} : "
                               f"coupe-la en deux (« {' '.join(longues[0].split()[:8])}… »).")
     if re.search("[–—]", texte):
-        avertissements.append(f"Tiret long (— ou –) dans la {nom} : il trahit une IA. Mets une virgule ou coupe la phrase.")
+        avertissements.append(f"Tiret long (— ou –) {_dans(nom)} : il trahit une IA. Mets une virgule ou coupe la phrase.")
     mots = len(texte.split())
     if mots > max_mots:
         avertissements.append(f"{nom.capitalize()} longue : {mots} mots (maximum conseillé : {max_mots}).")
@@ -351,12 +358,16 @@ def contrat_oublie(texte: str, profil: Profil, infos: dict, nom: str = "lettre")
     from app.cv_modele import contrats_spontanee
 
     contrats = contrats_spontanee(profil)
+    if nom == "mail":  # le mail assume le contrat préféré ; le second n'est proposé que dans la lettre
+        contrats = contrats[:1]
     phrases = re.split(r"(?<=[.!?])\s+", " ".join(texte.split()))
-    zone = " ".join(phrases[:1] if nom == "mail" else phrases[-6:])  # « Madame, Monsieur, » + 1re phrase / conclusion
+    zone = " ".join(phrases[:3] if nom == "mail" else phrases[-6:])  # début du mail / conclusion de la lettre
     manquants = [c for c in contrats if not re.search(rf"\b{c[:4]}", zone, re.I)]  # « stag » : stage, stagiaire
     if not manquants:
         return []
-    return [f"{'Le' if nom == 'mail' else 'La'} {nom} ne parle pas de : {', '.join(manquants)}. "
+    if nom == "mail":
+        return [f"Le mail ne dit pas dès le début que tu cherches : {manquants[0]}."]
+    return [f"La lettre ne parle pas de : {', '.join(manquants)}. "
             f"Ta candidature spontanée vise {' en priorité, sinon '.join(contrats)}."]
 
 
@@ -366,6 +377,46 @@ def corps_lettre(texte: str) -> str:
     if lignes and re.match(r"\s*(madame|monsieur|bonjour)", lignes[0], re.I):
         lignes = lignes[1:]
     return "\n".join(lignes[:-1])
+
+
+def _normal(t: str) -> str:
+    from app.offres import normaliser
+
+    return " ".join(normaliser(t).split())
+
+
+def corps_mail(texte: str, profil: Profil) -> str:
+    """Le mail entre « Madame, Monsieur, » et la politesse, sans la signature (nom, téléphone, adresse)."""
+    lignes = [l for l in texte.strip().splitlines() if l.strip()]
+    if lignes and re.match(r"\s*(madame|monsieur|bonjour)", lignes[0], re.I):
+        lignes = lignes[1:]
+    signature = {profil.identite.nom.lower(), (profil.identite.telephone or "").lower(), profil.identite.email.lower()}
+    while lignes and (lignes[-1].strip().lower() in signature or re.fullmatch(r"\s*cordialement[ ,.]*", lignes[-1], re.I)):
+        lignes.pop()
+    return "\n".join(lignes)
+
+
+def objet_mail(infos: dict, profil: Profil) -> str:
+    """Objet écrit par le code (règle n° 9) : « Candidature en alternance - <poste> - <nom> » ; spontanée :
+    « Candidature spontanée en alternance - systèmes, réseaux et infrastructures - <nom> »."""
+    from app.cv_modele import contrats_spontanee
+
+    if infos.get("type") == "candidature_spontanee":
+        return f"Candidature spontanée en {contrats_spontanee(profil)[0]} - {DOMAINE_SPONTANEE} - {profil.identite.nom}"
+    contrat = infos.get("contrat") or "alternance"
+    poste = re.sub(r"\s*\((?:h\s*/\s*f|f\s*/\s*h)\)|\s+(?:h\s*/\s*f|f\s*/\s*h)\b", "", infos.get("poste") or "", flags=re.I)
+    poste = re.sub(r"^(?:stage|alternance|apprentissage|cdi)\b\s*[:-]?\s*|\s+en (?:alternance|apprentissage)$", "", poste.strip(), flags=re.I)
+    poste = poste[:1].upper() + poste[1:] if poste not in ("", A_IDENTIFIER) else ""
+    return " - ".join(filter(None, [f"Candidature en {'CDI' if contrat == 'cdi' else contrat}", poste, profil.identite.nom]))
+
+
+def signer_mail(corps: str, profil: Profil) -> str:
+    """Signature du mail : nom, téléphone et adresse du profil (l'IA ne les voit jamais : identité masquée)."""
+    lignes = corps.strip().splitlines()
+    while lignes and lignes[-1].strip().lower() in {profil.identite.nom.lower(), (profil.identite.telephone or "").lower(),
+                                                    profil.identite.email.lower(), ""}:
+        lignes.pop()
+    return "\n".join(lignes + [profil.identite.nom, *filter(None, [profil.identite.telephone, profil.identite.email])])
 
 
 def _poste_nomme(poste: str, texte: str) -> bool:
@@ -401,6 +452,34 @@ def controler_lettre(texte: str, profil: Profil, infos: dict, texte_offre: str =
             a.append(f"La lettre n'annonce pas le rythme de l'alternance ({profil.recherche.rythme_alternance}).")
         if contrats == ["stage"] and re.search(r"semaines? en entreprise", bas):
             a.append("Stage : la lettre impose un rythme d'alternance, alors qu'il se discute.")
+    if nom == "mail":
+        mots = len(corps_mail(texte, profil).split())
+        if not CORPS_MAIL[0] <= mots <= CORPS_MAIL[1]:
+            a.append(f"Mail : {mots} mots (attendu : {CORPS_MAIL[0]} à {CORPS_MAIL[1]}).")
+        spontanee = infos.get("type") == "candidature_spontanee"
+        if not spontanee and infos.get("poste") and infos["poste"] != A_IDENTIFIER and not _poste_nomme(infos["poste"], bas):
+            a.append("Le mail ne nomme pas le poste visé.")
+        dispo = re.sub(r"^(dès|des|à partir de|a partir de)\s+", "", (infos.get("disponibilite") or "").strip().lower())
+        if dispo and dispo not in bas:
+            a.append(f"Le mail ne donne pas le début ({infos['disponibilite']}).")
+        from app.cv_modele import contrats_spontanee
+
+        contrat = contrats_spontanee(profil)[0] if spontanee else infos.get("contrat", "alternance")
+        unites = re.findall(r"semaine|jour|mois", profil.recherche.rythme_alternance.lower())
+        if contrat == "alternance" and unites and not any(u in bas for u in unites):
+            a.append(f"Le mail n'annonce pas le rythme de l'alternance ({profil.recherche.rythme_alternance}).")
+        entreprise = infos.get("entreprise") or ""
+        if entreprise and entreprise != A_IDENTIFIER and _normal(entreprise) not in _normal(texte):
+            a.append(f"Le mail ne nomme pas l'entreprise ({entreprise}) : dis une chose propre à elle.")
+        if re.search(r"comme (?:le|la|les) vôtres?", bas):
+            a.append("Le mail contient une phrase qui irait à n'importe qui (« comme le vôtre ») : parle de cette entreprise.")
+        if not re.search(r"pièces? jointes?|ci-joint|\bjoints?\b", bas):
+            a.append("Le mail n'annonce pas le CV et la lettre en pièces jointes.")
+        vagues = [m.group(0) for r in MAIL_VAGUE if contrat == "alternance" or "stage" not in r
+                  if (m := re.search(r, bas))]
+        if vagues:
+            a.append(f"Le mail dit « {vagues[0]} » : assume l'alternance, le stage n'est proposé que dans la lettre."
+                     if contrat == "alternance" else f"Le mail dit « {vagues[0]} » : sois précis.")
     if nom == "lettre" and not re.search(r"agréer|salutations|cordialement|sentiments|respectueusement", bas):
         a.append("La lettre n'a pas de formule de politesse à la fin.")
     if nom == "lettre":  # langue exigée par l'offre (règle 24 : en parler seulement dans ce cas, mais alors en parler)
@@ -546,12 +625,15 @@ def _ecrire_fiche(chemin: Path, infos: dict, contenu: Contenu, ecarts: list[str]
     ecrire_texte(chemin, "\n".join(lignes) + "\n")
 
 
-def _ecrire_mail(chemin: Path, contenu: Contenu, contacts: list[str]) -> None:
+def _ecrire_mail(chemin: Path, contenu: Contenu, contacts: list[str], infos: dict | None = None,
+                 profil: Profil | None = None) -> None:
     destinataire = contacts[0] if contacts else "[À COMPLÉTER : pas d'adresse dans l'offre, candidater par le lien]"
+    objet = objet_mail(infos, profil) if infos and profil else contenu.mail.objet
+    corps = signer_mail(contenu.mail.corps, profil) if profil else contenu.mail.corps.strip()
     ecrire_texte(chemin, f"À : {destinataire}\n"
-        f"Objet : {contenu.mail.objet}\n"
+        f"Objet : {objet}\n"
         f"Pièces jointes : cv.pdf, lettre.pdf\n"
-        f"\n{contenu.mail.corps.strip()}\n")
+        f"\n{corps}\n")
 
 
 def lire_mail(dossier: Path) -> tuple[str, str, str]:
@@ -698,7 +780,7 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
 
     mail = fichier(dossier, "mail.txt")
     if "mail" in elements and not mail.exists() and contenu.mail:
-        _ecrire_mail(mail, contenu, contacts)
+        _ecrire_mail(mail, contenu, contacts, infos, profil)
     if mail.exists():
         if "mail" in elements:
             fichiers.append(mail)

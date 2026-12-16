@@ -14,7 +14,7 @@ import yaml
 from pydantic import ValidationError
 
 from app.cv import Contenu, construire_cv
-from app.dossier import controler_lettre, entrees_pour_ia, fichier, generer_documents
+from app.dossier import contrat_oublie, controler_lettre, entrees_pour_ia, fichier, generer_documents
 from app.ia import ErreurIA, charger_ia, lancer_claude
 from app.memoire import Memoire
 from app.profil import CODE, Profil, charger_profil
@@ -88,47 +88,71 @@ class BilanRedaction:
     erreurs: list[str] = field(default_factory=list)
 
 
-CORRECTION = """Corrige cette lettre de motivation. Le code y a relevé ces problèmes :
+CORRECTION = """Corrige {quoi}. Le code y a relevé ces problèmes :
 {problemes}
 
 Règles : corrige seulement ces points. N'ajoute aucun fait : tu peux retirer une phrase, resserrer, ou développer un
-fait déjà écrit dans la lettre ; les seules données nouvelles permises sont celles-ci : {donnees}.
-Corps (sans « Madame, Monsieur, » ni signature) : vise 230 à 250 mots, jamais plus de 270. Pour raccourcir, retire
-d'abord les répétitions et les phrases générales ; garde toujours ce que l'offre exige (langue, contrat, rythme, lieu)
-et la phrase sur ce qui manque au candidat. Aucun tiret long, presque aucun
-tiret court (des virgules), ni liste, ni gras. Ne nomme aucun outil d'IA de rédaction ; pas d'anecdote d'enfance ; le
-poste n'est jamais un tremplin vers autre chose. Garde la première ligne et la signature telles quelles.
-Réponds UNIQUEMENT par la lettre corrigée, sans texte autour.
+fait déjà écrit ; les seules données nouvelles permises sont celles-ci : {donnees}.
+{longueur}
+Aucun tiret long, presque aucun tiret court (des virgules), ni liste, ni gras. Ne nomme aucun outil d'IA de
+rédaction ; pas d'anecdote d'enfance ; le poste n'est jamais un tremplin vers autre chose. Garde la première ligne
+et la signature telles quelles.
+Réponds UNIQUEMENT par le texte corrigé, sans texte autour.
 
-LETTRE :
-{lettre}"""
+TEXTE :
+{texte}"""
+CIBLES = {
+    "lettre": ("cette lettre de motivation",
+               "Corps (sans « Madame, Monsieur, » ni signature) : vise 230 à 250 mots, jamais plus de 270. Pour raccourcir, "
+               "retire d'abord les répétitions et les phrases générales ; garde toujours ce que l'offre exige (langue, "
+               "contrat, rythme, lieu) et la phrase sur ce qui manque au candidat."),
+    "mail": ("ce mail qui accompagne le CV et la lettre",
+             "Corps (entre « Madame, Monsieur, » et « Cordialement, ») : 90 à 130 mots, 3 paragraphes courts. Il nomme "
+             "l'entreprise et dit une chose propre à elle (d'après les données) ; il assume le contrat, jamais « à défaut » "
+             "ni un second contrat ; il annonce le CV et la lettre de motivation en pièces jointes. Si tu ajoutes une phrase, "
+             "raccourcis-en une autre pour rester sous 130 mots."),
+}
+
+
+def _problemes(nom: str, contenu: Contenu, profil: Profil, infos: dict, texte_offre: str) -> list[str]:
+    if nom == "lettre":
+        return controler_lettre(contenu.lettre, profil, infos, texte_offre)
+    if not contenu.mail:
+        return []
+    return controler_lettre(contenu.mail.corps, profil, infos, texte_offre, "mail") + contrat_oublie(
+        contenu.mail.corps, profil, infos, "mail")
 
 
 def corriger_lettre(contenu: Contenu, profil: Profil, infos: dict, texte_offre: str, lancer, modele: str,
                     memoire: Memoire | None = None) -> Contenu:
-    """Une seule correction, courte (la lettre et les problèmes, pas tout le dossier), si un contrôle échoue.
-    Gardée seulement si elle règle des problèmes sans en créer ; sinon la lettre d'origine reste et tu vois
-    les avertissements. Jamais livré en silence."""
-    problemes = controler_lettre(contenu.lettre, profil, infos, texte_offre)
-    if not problemes:
-        return contenu
-    donnees = {k: v for k, v in {"poste": infos.get("poste"), "entreprise": infos.get("entreprise"),
+    """Une correction courte par texte (lettre, puis mail : le texte et ses problèmes, pas tout le dossier) si un
+    contrôle échoue. Gardée seulement si elle règle des problèmes sans en créer ; sinon le texte d'origine reste et tu
+    vois les avertissements. Jamais livré en silence."""
+    activite = next((l.split(":", 1)[1].strip() for l in texte_offre.splitlines() if l.startswith("Activité :")), "")
+    donnees = {k: v for k, v in {"poste": infos.get("poste"), "entreprise": infos.get("entreprise"), "activite": activite,
                                  "disponibilite": infos.get("disponibilite"), "contrat": infos.get("contrat"),
                                  "rythme_alternance": profil.recherche.rythme_alternance}.items() if v}
-    try:
-        reponse, consommation = lancer(CORRECTION.format(problemes="\n".join(f"- {x}" for x in problemes),
-                                                         donnees=donnees, lettre=contenu.lettre), modele=modele)
-        corrige = Contenu.model_validate(contenu.model_dump() | {"lettre": reponse.strip()})
-    except (ErreurIA, ValidationError):
-        return contenu
-    if memoire:
-        memoire.noter("tokens_redaction_entree", consommation["entree"])
-        memoire.noter("tokens_redaction_sortie", consommation["sortie"])
     premiere = lambda t: t.strip().splitlines()[0].strip() if t.strip() else ""  # noqa: E731
-    apres = controler_lettre(corrige.lettre, profil, infos, texte_offre)
-    if premiere(corrige.lettre) != premiere(contenu.lettre) or len(apres) >= len(problemes):
-        return contenu  # réponse hors sujet, ou pas meilleure
-    return corrige
+    for nom, (quoi, longueur) in CIBLES.items():
+        problemes = _problemes(nom, contenu, profil, infos, texte_offre)
+        if not problemes:
+            continue
+        texte = contenu.lettre if nom == "lettre" else contenu.mail.corps
+        try:
+            reponse, consommation = lancer(CORRECTION.format(quoi=quoi, problemes="\n".join(f"- {x}" for x in problemes),
+                                                             donnees=donnees, longueur=longueur, texte=texte), modele=modele)
+            change = {"lettre": reponse.strip()} if nom == "lettre" else {
+                "mail": contenu.mail.model_dump() | {"corps": reponse.strip()}}
+            corrige = Contenu.model_validate(contenu.model_dump() | change)
+        except (ErreurIA, ValidationError):
+            continue
+        if memoire:
+            memoire.noter("tokens_redaction_entree", consommation["entree"])
+            memoire.noter("tokens_redaction_sortie", consommation["sortie"])
+        nouveau = corrige.lettre if nom == "lettre" else corrige.mail.corps
+        if premiere(nouveau) == premiere(texte) and len(_problemes(nom, corrige, profil, infos, texte_offre)) < len(problemes):
+            contenu = corrige  # sinon : réponse hors sujet, ou pas meilleure
+    return contenu
 
 
 def rediger_tous(racine: Path | None = None, profil: Profil | None = None, memoire: Memoire | None = None,

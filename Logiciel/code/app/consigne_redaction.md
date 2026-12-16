@@ -23,10 +23,12 @@ fiche:
   missions:
     - "Une ligne par mission, d'après offre.txt seulement (3 à 6 lignes)"
 mail:
-  objet: "Candidature <contrat> : <intitulé du poste> - <candidat.nom>"
+  objet: "Candidature"           # le code écrit l'objet lui-même
   corps: |
     Madame, Monsieur,
-    ... (80 à 120 mots)
+    ... (90 à 130 mots, 3 paragraphes)
+    Cordialement,
+    <candidat.nom>
 ```
 
 Règles :
@@ -49,8 +51,9 @@ Règles :
    compétence sur ce que demande l'offre. Jamais « j'ai des notions », jamais un niveau expert sans preuve, jamais
    d'excuse. Pas dans le mail.
 9. `fiche` : uniquement ce qui est écrit dans `offre.txt`. Aucune info extérieure sur l'entreprise.
-10. `mail` : court, il présente la candidature et renvoie au CV et à la lettre joints. Mêmes règles que la lettre.
-    Pas de destinataire ni de pièces jointes : le code les ajoute.
+10. `mail` : court, il présente la candidature et renvoie au CV et à la lettre joints. Mêmes règles que la lettre
+    (section « Style », Mail). Pas de destinataire, d'objet ni de pièces jointes, ni téléphone ni adresse sous la
+    signature : le code les ajoute.
 11. `offre.txt` commence par « CANDIDATURE SPONTANÉE » : il n'y a pas d'offre. La lettre dit pourquoi cette
     entreprise, uniquement d'après les lignes de `offre.txt` (activité, proximité), et ce que le candidat apporte.
     `fiche.missions` : laisse la liste vide. `ecarts` : seulement ce qui découle de l'activité de l'entreprise.
@@ -58,8 +61,8 @@ Règles :
     Le premier paragraphe demande le premier. Le dernier l'explique en 1 ou 2 phrases : le premier en priorité, avec
     son rythme et sa disponibilité, puis le second, présenté comme une vraie possibilité si l'entreprise ne peut pas
     accueillir le premier (pas comme un pis-aller). Aucune durée ni date absente des extraits.
-    Mail : les deux contrats dans la première phrase, le premier en priorité ; objet « Candidature spontanée :
-    <premier> ou <second> - <candidat.nom> ».
+    Mail : seulement le premier contrat, assumé. Jamais « ou à défaut un stage » ni le second contrat dans le mail :
+    il n'est proposé que dans la lettre.
 12. Offre ajoutée à la main : ajoute dans `fiche` les champs `nom_entreprise` et `poste` (intitulé exact),
     trouvés dans `offre.txt`. Si tu ne les trouves pas, écris « À identifier ».
 13. Signe la lettre et le mail avec `candidat.nom`, seul sur la dernière ligne. La ville du candidat est
@@ -142,5 +145,15 @@ curieux (sans fait qui le prouve), « je me permets », « n'hésitez pas », «
 d'IA : « ce qui illustre ma capacité à », « me semble précieuse », « m'a confronté à », « au cœur de »,
 « correspond directement à », « une démarche proche de ».
 
-**Mail** : 80 à 120 mots, 3 temps : (1) le poste, le contrat et la disponibilité en une phrase ; (2) l'argument le
-plus fort de la lettre en 1 à 2 phrases ; (3) CV et lettre joints, proposition d'échange. Puis la signature.
+**Mail**, 90 à 130 mots entre « Madame, Monsieur, » et « Cordialement, », en 3 paragraphes courts :
+1. L'école et le diplôme préparé (`formation`, le premier), le poste visé (offre) ou le domaine visé précis
+   (spontanée : d'après l'orientation des extraits, par exemple « systèmes, réseaux et infrastructures »), le contrat,
+   le début (disponibilité) et, pour une alternance, le rythme imposé par l'école (règle 25). Le contrat est assumé :
+   jamais « ou à défaut un stage », jamais « les métiers du numérique » ni autre formule vague.
+2. Une ou deux preuves concrètes des extraits, utiles pour cette entreprise, et le centre d'intérêt (`interet`)
+   appliqué à son environnement (règle 23), jamais comme un tremplin. Au moins une phrase propre à cette entreprise :
+   son activité, son environnement ou son lien avec le profil. Aucune phrase qui irait à n'importe qui (« un parc
+   informatique comme le vôtre »).
+3. Le CV et la lettre de motivation en pièces jointes, une demande d'échange simple, puis « Cordialement, » et
+   `candidat.nom` seul sur la dernière ligne (le code ajoute téléphone et adresse).
+Mêmes interdits que la lettre : formules toutes faites, outil d'IA de rédaction, fait inventé, tirets, listes.

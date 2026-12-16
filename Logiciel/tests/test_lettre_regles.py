@@ -56,7 +56,8 @@ def test_correction_gardee_seulement_si_meilleure(profil, contenu):
     from app.redaction import corriger_lettre
 
     profil.recherche.rythme_alternance = "2 semaines en entreprise / 1 semaine à l'école"
-    courte = contenu.model_copy(update={"lettre": lettre("Je candidate chez vous, poste technicien support informatique.")})
+    courte = contenu.model_copy(update={"lettre": lettre("Je candidate chez vous, poste technicien support informatique."),
+                                        "mail": None})  # le mail a son propre test
     appels = []
 
     def bonne(message, modele):
@@ -76,3 +77,52 @@ def test_langue_exigee_par_l_offre(profil):
     profil.langues = profil.langues + [type(profil.langues[0])(langue="Anglais", niveau="B1")]
     assert any("Anglais" in x for x in controler_lettre(lettre(), profil, OFFRE, "Anglais indispensable."))
     assert not any("Anglais" in x for x in controler_lettre(lettre(), profil, OFFRE, "Sans langue étrangère."))
+
+
+MAIL = ("Madame, Monsieur,\n\nÉtudiant à 42 Le Havre en RNCP 7, je candidate au poste de technicien support informatique en "
+        "alternance chez Entreprise Test, dès janvier 2027, au rythme de deux semaines en entreprise pour une semaine "
+        "à l'école.\n\n" + "J'ai mis en service des postes et assuré le support utilisateurs pendant mon stage. " * 5
+        + "\n\nVous trouverez mon CV et ma lettre de motivation en pièces jointes. Je serais heureux d'en parler avec "
+        "vous.\n\nCordialement,\nCamille Test\n00 00 00 00 00\ncamille@exemple.test")
+
+
+def test_mail_conforme_objet_et_signature(profil):
+    from app.dossier import corps_mail, objet_mail, signer_mail
+
+    profil.recherche.rythme_alternance = "2 semaines en entreprise / 1 semaine à l'école"
+    assert 90 <= len(corps_mail(MAIL, profil).split()) <= 130
+    assert controler_lettre(MAIL, profil, OFFRE, nom="mail") == []
+    assert objet_mail(OFFRE | {"poste": "Technicien support (H/F)"}, profil) == "Candidature en alternance - Technicien support - Camille Test"
+    profil.recherche.types_contrat = ["alternance", "stage"]
+    assert objet_mail({"type": "candidature_spontanee"}, profil) == (
+        "Candidature spontanée en alternance - systèmes, réseaux et infrastructures - Camille Test")
+    assert signer_mail("Bonjour,\nMerci.\nCordialement,\nCamille Test", profil).endswith(
+        "Cordialement,\nCamille Test\n00 00 00 00 00\ncamille@exemple.test")
+
+
+def test_mail_vague_court_sans_pieces_jointes(profil):
+    profil.recherche.rythme_alternance = "2 semaines en entreprise / 1 semaine à l'école"
+    a = " ".join(controler_lettre("Madame, Monsieur,\n\nJe cherche une alternance, ou à défaut un stage, dans les métiers "
+                                  "du numérique.\n\nCamille Test", profil, OFFRE, nom="mail"))
+    for attendu in ("mots (attendu : 90 à 130)", "poste visé", "début", "rythme", "pièces jointes", "assume l'alternance"):
+        assert attendu in a, attendu
+
+
+def test_correction_du_mail(profil, contenu):
+    from app.cv import Mail
+    from app.redaction import corriger_lettre
+
+    profil.recherche.rythme_alternance = "2 semaines en entreprise / 1 semaine à l'école"
+    bonne_lettre = lettre()
+    depart = contenu.model_copy(update={"lettre": bonne_lettre, "mail": Mail(objet="x", corps="Madame, Monsieur,\n\nJe "
+                                "cherche une alternance, ou à défaut un stage.\n\nCamille Test")})
+    appels = []
+
+    def lancer(message, modele):
+        appels.append(message)
+        return MAIL.replace("\n00 00 00 00 00\ncamille@exemple.test", ""), {"entree": 1, "sortie": 1}
+
+    corrige = corriger_lettre(depart, profil, OFFRE, "Activité : Logistique", lancer, "sonnet")
+    assert len(appels) == 1 and appels[0].startswith("Corrige ce mail") and "à défaut" in appels[0]
+    assert "'activite': 'Logistique'" in appels[0] and corrige.mail.corps.startswith("Madame, Monsieur,\n\nÉtudiant")
+    assert corrige.lettre == bonne_lettre

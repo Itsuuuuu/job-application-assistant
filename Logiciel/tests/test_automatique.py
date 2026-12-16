@@ -91,8 +91,9 @@ def test_redaction_en_arriere_plan_jusqu_a_a_relire(dossier_pret, contenu, profi
     monkeypatch.setattr("app.dossier.RACINE_CANDIDATURES", dossier_pret.parent.parent)
     lancer, appels = faux_claude(yaml.safe_dump(contenu.model_dump(), allow_unicode=True))
     automatique.rediger_en_arriere_plan(attendre=True, lancer=lancer)
-    # lettre trop courte : une correction courte est demandée ; la réponse hors sujet est refusée, la lettre reste
-    assert statut(dossier_pret) == "a_relire" and len(appels) == 2 and appels[1][0].startswith("Corrige cette lettre")
+    # lettre et mail trop courts : une correction courte pour chacun ; la réponse hors sujet est refusée, ils restent
+    assert statut(dossier_pret) == "a_relire" and len(appels) == 3
+    assert appels[1][0].startswith("Corrige cette lettre") and appels[2][0].startswith("Corrige ce mail")
 
 
 def test_suivi_relance_puis_cloture(tmp_path):

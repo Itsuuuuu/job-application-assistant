@@ -130,7 +130,13 @@ la rédaction dans `code/app/redaction.py`. Deux modes, choisis dans les Réglag
   pas de l'obéissance de l'IA.
 - Candidature spontanée : les contrats de `recherche.types_contrat`, dans leur ordre (aujourd'hui alternance en priorité,
   sinon stage ; jamais CDI) : titre du CV, une phrase du paragraphe « Profil » (« … ou à défaut d'un stage »), expliqué
-  dans la conclusion de la lettre et la première phrase du mail. Le code signale un oubli (`dossier.contrat_oublie`).
+  dans la conclusion de la lettre. Le mail, lui, assume l'alternance seule (règle n° 9 de l'utilisateur). Le code
+  signale un oubli (`dossier.contrat_oublie`).
+- Mail (règles de l'utilisateur du 2026-12-16, n° 9) : 90 à 130 mots, 3 paragraphes (école, diplôme, poste ou domaine,
+  début, rythme ; une ou deux preuves et une phrase propre à l'entreprise ; pièces jointes et demande d'échange).
+  L'objet (`dossier.objet_mail`) et la signature avec téléphone et adresse (`dossier.signer_mail`) sont écrits par
+  le code, jamais par l'IA. Contrôles : longueur, tirets, poste, début, rythme, pièces jointes annoncées, et ni
+  « à défaut », ni « ou un stage », ni « métiers du numérique ».
 - Façon d'écrire : `style` du profil (tirée de textes écrits par l'utilisateur), envoyée à l'IA pour le ton seulement ;
   les textes d'origine ne sont jamais envoyés (ils peuvent contenir des choses à ne pas dire à un recruteur).
 - Style de rédaction : section « Style » de `code/app/consigne_redaction.md`, règles de l'utilisateur du 2026-12-16 :

@@ -181,8 +181,10 @@ def test_lettre_spontanee_qui_oublie_le_stage_signalee(profil):
     spontanee = {"type": "candidature_spontanee"}
     assert contrat_oublie("Je cherche une alternance chez vous, ou un stage.", profil, spontanee) == []
     assert contrat_oublie("Je cherche une alternance, ou une période de stagiaire.", profil, spontanee) == []
-    avertissement = contrat_oublie("Je cherche une alternance chez vous.", profil, spontanee, "mail")
-    assert avertissement == ["Le mail ne parle pas de : stage. Ta candidature spontanée vise alternance en priorité, sinon stage."]
+    # le mail assume l'alternance : le stage n'est proposé que dans la lettre (règle n° 9 de l'utilisateur)
+    assert contrat_oublie("Je cherche une alternance chez vous.", profil, spontanee, "mail") == []
+    assert contrat_oublie("Je vous écris. Merci. Bonne journée. Je cherche un stage.", profil, spontanee, "mail") == [
+        "Le mail ne dit pas dès le début que tu cherches : alternance."]
     assert contrat_oublie("Je cherche une alternance chez vous.", profil, {"type": "offre"}) == []  # offre : son contrat
     # un stage passé, cité plus haut, ne compte pas : la conclusion doit le proposer
     lettre = "Pendant mon stage à la DIRM, j'ai sécurisé des postes. " + "Phrase. " * 6 + "Je cherche une alternance."

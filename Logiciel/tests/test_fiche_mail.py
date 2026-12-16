@@ -57,9 +57,9 @@ def test_mail_complet_avec_destinataire(tmp_path, profil, contenu):
     dossier = _dossier(tmp_path, profil, contenu)
     generer_documents(dossier, profil=profil)
     assert lire_mail(dossier) == (
-        "rh.stage@entreprise-test.fr", "Candidature : stage full stack",
-        "Madame, Monsieur,\nVeuillez trouver mon CV.\nCamille Test",
-    )
+        "rh.stage@entreprise-test.fr", "Candidature en stage - Full stack - Camille Test",
+        "Madame, Monsieur,\nVeuillez trouver mon CV.\nCamille Test\n00 00 00 00 00\ncamille@exemple.test",
+    )  # objet et signature écrits par le code (règle n° 9 de l'utilisateur)
     assert "Pièces jointes : cv.pdf, lettre.pdf" in lire_texte(fichier(dossier, "mail.txt"))
 
 
@@ -91,7 +91,7 @@ def test_mailto_encode_accents_et_retours_a_la_ligne(tmp_path, profil, contenu):
     lien = lien_mailto(dossier)
     assert lien.startswith("mailto:rh.stage@entreprise-test.fr?subject=")
     assert " " not in lien and "\n" not in lien and "é" not in lien
-    assert unquote(lien.split("body=")[1]) == "Madame, Monsieur,\nVeuillez trouver mon CV.\nCamille Test"
+    assert unquote(lien.split("body=")[1]) == "Madame, Monsieur,\nVeuillez trouver mon CV.\nCamille Test\n00 00 00 00 00\ncamille@exemple.test"
 
 
 def test_lettre_pdf_suit_la_lettre_modifiee(tmp_path, profil, contenu):
