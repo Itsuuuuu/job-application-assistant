@@ -22,7 +22,7 @@
         body: body ? JSON.stringify(body) : undefined,
       });
     } catch (e) { // le serveur ne répond pas (application fermée ou arrêtée) : ta saisie reste à l'écran
-      throw new Error("L'assistant ne répond plus : relance-le (lancer/app_mac.command), puis réessaie. Ta saisie n'est pas perdue.");
+      throw new Error("L'assistant ne répond plus : relance-le (Lancer/app_mac.command), puis réessaie. Ta saisie n'est pas perdue.");
     }
     let data = null;
     try { data = await res.json(); } catch (e) { /* réponse vide */ }

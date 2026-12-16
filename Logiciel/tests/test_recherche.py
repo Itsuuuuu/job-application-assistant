@@ -216,8 +216,10 @@ def test_cle_absente_message_clair(monkeypatch, tmp_path):
 
 
 def test_env_jamais_dans_git():
-    lignes = (Path(__file__).resolve().parent.parent / ".gitignore").read_text(encoding="utf-8").splitlines()
+    # .gitignore à la racine du dépôt, au-dessus de Logiciel/ (à côté de Lancer/)
+    lignes = (Path(__file__).resolve().parents[2] / ".gitignore").read_text(encoding="utf-8").splitlines()
     assert ".env" in lignes and "donnees/" in lignes and "sauvegardes/" in lignes
+    assert {"mes_documents/", "mes_cv/", "Logiciel/mes_projets/*"} <= set(lignes)  # données personnelles
 
 
 

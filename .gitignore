@@ -2,11 +2,12 @@
 mes_documents/
 mes_cv/
 # mes projets : seuls le mode d'emploi et l'exemple sont partagés
-mes_projets/*
-!mes_projets/LISEZ-MOI.md
-!mes_projets/_exemple.yaml
+Logiciel/mes_projets/*
+!Logiciel/mes_projets/LISEZ-MOI.md
+!Logiciel/mes_projets/_exemple.yaml
 donnees/
 sauvegardes/
+exemples_cv/
 # anciens emplacements (avant la réorganisation)
 profil/
 candidatures/

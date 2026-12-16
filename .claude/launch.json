@@ -3,10 +3,10 @@
   "configurations": [
     {
       "name": "interface",
-      "runtimeExecutable": "code/.venv/bin/python",
+      "runtimeExecutable": "Logiciel/code/.venv/bin/python",
       "runtimeArgs": [
         "-c",
-        "import os, sys; os.chdir('code'); sys.path.insert(0, '.'); from app.serveur import lancer; lancer(8000, ouvrir=False)"
+        "import os, sys; os.chdir('Logiciel/code'); sys.path.insert(0, '.'); from app.serveur import lancer; lancer(8000, ouvrir=False)"
       ],
       "port": 8000
     }

@@ -2,7 +2,7 @@
 rem Double-clic : installe ce qu'il faut (la premiere fois), puis ouvre l'assistant de candidature (Windows).
 rem Pour l'arreter : ferme cette fenetre.
 chcp 65001 >nul
-cd /d "%~dp0.."
+cd /d "%~dp0..\Logiciel"
 set ADRESSE=http://127.0.0.1:8000
 
 set PY=python

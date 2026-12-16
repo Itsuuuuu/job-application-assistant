@@ -188,6 +188,6 @@ Pas de planification : c'est moi qui lance l'application et la recherche quand j
 ## Méthode de travail
 Les étapes d'origine sont faites (profil, offre à la main, mail et fiche, recherche et niveau 0, jugement et tri,
 mode automatique ; la planification a été abandonnée : je lance moi-même). Chaque nouveauté reste utilisable seule.
-Avant chaque étape : annoncer le plan et ce qui sera testé. Écrire des tests (dossier `tests/` à la racine) pour la règle n°1
+Avant chaque étape : annoncer le plan et ce qui sera testé. Écrire des tests (dossier `Logiciel/tests/`) pour la règle n°1
 (le CV généré ne contient aucun fait absent du profil), pour le nettoyage/pré-filtre et pour le cache.
 Niveau de l'utilisateur : débutant en code. Expliquer brièvement chaque choix technique.

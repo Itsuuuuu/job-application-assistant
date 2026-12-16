@@ -6,7 +6,8 @@ Mode d'emploi pour l'utilisateur : `../LISEZ-MOI.md`. Règles du projet : `CLAUD
 
 ```
 assistant-candidature/
-├── lancer/               app_mac.command · app_windows.bat · app_linux.sh · partager_mac.command
+├── Lancer/               app_mac.command · app_windows.bat · app_linux.sh · partager_mac.command
+└── Logiciel/             tout le reste :
 ├── mes_documents/        PRIVÉ, hors git : ce que l'utilisateur donne, rangé par type
 │   ├── cv/ diplomes/ projets/ objectifs/ autres/
 │   └── .profil/          (caché) profil.yaml = source de vérité, resume_court.md
@@ -42,10 +43,10 @@ Ils n'appellent jamais Claude, n'envoient aucun mail et ne font aucune requête 
 
 ## Donner l'application à quelqu'un
 
-1. Double-cliquer sur **lancer/partager_mac.command** : un fichier `assistant-candidature.zip` apparaît
+1. Double-cliquer sur **Lancer/partager_mac.command** : un fichier `assistant-candidature.zip` apparaît
    sur le Bureau. Il ne contient **ni ton profil, ni tes candidatures, ni ta clé, ni tes données**.
-2. La personne le décompresse où elle veut, puis double-clique sur **lancer/app_mac.command**,
-   **lancer/app_windows.bat** ou **lancer/app_linux.sh**. Il lui faut Python 3.10+ et, pour le CV mis en forme,
+2. La personne le décompresse où elle veut, puis double-clique sur **Lancer/app_mac.command**,
+   **Lancer/app_windows.bat** ou **Lancer/app_linux.sh**. Il lui faut Python 3.10+ et, pour le CV mis en forme,
    Chrome, Chromium, Edge ou Brave.
 3. Au premier lancement, un profil modèle est créé dans `mes_documents/.profil/profil.yaml` : elle y met ses informations
    (ville, formations, expériences, orientations et leurs mots-clés…). Tout le reste en découle.

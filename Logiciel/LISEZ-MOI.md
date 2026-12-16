@@ -7,13 +7,16 @@ candidatures spontanées, un bouton te demande « Oui » ou « Non » et les env
 
 ## Lancer
 
-Double-clique sur le fichier de ton système, dans le dossier **lancer** :
+Le dossier de l'assistant contient deux dossiers : **Lancer** (pour l'ouvrir) et **Logiciel** (tout le reste,
+dont tes documents et tes CV). Double-clique sur le fichier de ton système, dans **Lancer** :
 
 | Système | Fichier |
 |---|---|
 | Mac | `app_mac.command` |
 | Windows | `app_windows.bat` |
 | Linux | `app_linux.sh` |
+
+`partager_mac.command`, dans le même dossier, crée une copie de l'assistant sans tes données, pour la donner.
 
 La première fois, il installe tout seul ce qu'il faut (environ une minute), puis l'assistant s'ouvre dans ton
 navigateur. Ensuite, l'écran **Réglages** te guide pour le reste (ton profil, ta clé de recherche, ton IA).
@@ -102,7 +105,6 @@ Tout est détaillé dans `SECURITE.md`.
 | `modeles_cv_lettre/` | Les modèles de CV et de lettre (neutre, bandeau, épuré), modifiables. |
 | `mes_cv/candidatures/` | Une candidature prête à envoyer par offre gardée : CV, CV ATS, lettre, mail. |
 | `mes_cv/candidatures_spontanees/` | Pareil, pour les entreprises que tu démarches sans offre publiée. |
-| `lancer/` | Les fichiers pour ouvrir l'assistant, et `partager_mac.command` pour en donner une copie sans tes données. |
 | `code/` | Le logiciel lui-même : tu n'as pas besoin d'y aller. |
 | `tests/` | Les vérifications automatiques du logiciel (pour le développement) : tu n'as pas besoin d'y aller. |
 | `sauvegardes/` | Tes sauvegardes chiffrées (`.sauvegarde`). Jamais copiées quand tu partages l'assistant. |

@@ -230,7 +230,7 @@ cd code
 
 **Sortir le dossier d'iCloud** : quitter l'assistant (fermer sa fenêtre de terminal), puis dans le Finder glisser
 le dossier `logiciel_cv` du Bureau vers ton dossier personnel (par ex. `~/Projets/`). Relancer depuis le nouvel
-emplacement (`lancer/app_mac.command`).
+emplacement (`Lancer/app_mac.command`).
 
 ## 7. Pistes d'amélioration
 
