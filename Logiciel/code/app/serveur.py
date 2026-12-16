@@ -15,7 +15,7 @@ from flask import Flask, abort, jsonify, request, send_file, send_from_directory
 from pydantic import ValidationError
 
 from app import automatique, documents, envoi, projets, securite, suivi
-from app.dossier import (changer_couleurs, changer_profil, profil_du_cv, consigne_claude, couleurs, exporter_pdf, fichier, enregistrer_lettre, enregistrer_mail_champs,
+from app.dossier import (changer_couleurs, changer_profil, profil_du_cv, consigne_claude, couleurs, exporter_fusion, exporter_pdf, fichier, enregistrer_lettre, enregistrer_mail_champs,
                          generer_documents, lien_mailto, lire_mail, preparer_offre_manuelle)
 from app.ia import ConfigIA, ErreurIA, charger_ia, enregistrer_cle, enregistrer_ia, etat, tester, verifier_config
 from app import jugement as _jugement
@@ -573,6 +573,15 @@ def dossier_exporter(id_):
     return jsonify(dossier=str(destination), fichiers=noms,
                    message=f"{len(noms)} PDF dans {destination.parent.name}/{destination.name} : joins-les à ton mail, "
                            "puis supprime cette copie.")
+
+
+@app.post("/api/dossiers/<id_>/fusionner")
+def dossier_fusionner(id_):
+    destination, noms = exporter_fusion(_dossier(id_))
+    ats = " et le CV ATS à part, pour le logiciel de tri" if len(noms) > 1 else ""
+    return jsonify(dossier=str(destination), fichiers=noms,
+                   message=f"CV et lettre réunis en un seul PDF{ats}, dans {destination.parent.name}/{destination.name}. "
+                           "Supprime cette copie après l'envoi.")
 
 
 @app.get("/api/dossiers/<id_>/mailto")

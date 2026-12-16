@@ -59,8 +59,8 @@ Principe : **plusieurs couches indépendantes**. Si l'une cède, les autres tien
   et les réglages de ta boîte mail. Une copie du dossier (nuage, clé USB, autre ordinateur) ne révèle rien.
 - **PDF** : reportlab et Chrome écrivent le PDF dans un dossier temporaire privé, effacé aussitôt ; il est chiffré
   directement à sa place définitive (`securite.sortie_chiffree`). L'interface l'affiche déchiffré **en mémoire**,
-  jamais gardé en cache. Le bouton **« Exporter les PDF »** dépose une copie en clair dans Téléchargements, pour
-  la joindre toi-même à un mail : c'est le seul moment où un document sort en clair, et seulement sur ton clic.
+  jamais gardé en cache. Les boutons **« Exporter les PDF »** et **« CV + lettre en un PDF »** déposent une copie en
+  clair dans Téléchargements, pour la joindre toi-même : c'est le seul moment où un document sort en clair, et seulement sur ton clic.
 - **Migration** : au démarrage, tout fichier encore en clair (ancienne version, document déposé dans le Finder,
   réponse écrite par Claude Code en copier-coller) est chiffré, en gardant sa date de modification.
 - **Algorithme** : AES-256 en mode **GCM** (chiffrement *authentifié*, AEAD) : il assure la confidentialité

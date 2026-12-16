@@ -1,5 +1,6 @@
 """Sécurité des données : chiffrement AES-256-GCM, base SQLCipher, droits, sauvegardes, serveur. Faux trousseau (conftest)."""
 
+import io
 import os
 import sqlite3
 import stat
@@ -10,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from app import securite
+from app.dossier import fichier
 from app.memoire import Memoire
 from app.securite import ErreurChiffrement
 
@@ -287,6 +289,23 @@ def test_export_des_pdf_sur_ton_clic(dossier_pret, tmp_path, monkeypatch):
     destination, noms = exporter_pdf(dossier_pret)
     assert destination.parent == tmp_path / "Telechargements" and noms == ["cv.pdf", "cv_ats.pdf", "lettre.pdf"]
     assert all((destination / n).read_bytes().startswith(b"%PDF") for n in noms)
+
+
+def test_cv_et_lettre_en_un_seul_pdf_ats_a_part(dossier_pret, tmp_path, monkeypatch, profil):
+    import yaml
+    from pypdf import PdfReader
+
+    from app.dossier import exporter_fusion, generer_documents
+
+    monkeypatch.setattr("app.cv_modele.chrome_disponible", lambda: False)
+    generer_documents(dossier_pret, profil=profil)
+    destination, noms = exporter_fusion(dossier_pret, profil)
+    entreprise = yaml.safe_load(securite.lire_texte(fichier(dossier_pret, "infos.yaml")))["entreprise"]
+    assert noms[0].startswith("Camille_Test_CV_et_lettre") and noms[1].startswith("Camille_Test_CV_ATS")
+    assert entreprise.split()[0] in noms[0]
+    cv, lettre = (len(PdfReader(io.BytesIO(securite.lire_octets(fichier(dossier_pret, n)))).pages) for n in ("cv.pdf", "lettre.pdf"))
+    assert len(PdfReader(destination / noms[0]).pages) == cv + lettre
+    assert (destination / noms[1]).read_bytes() == securite.lire_octets(fichier(dossier_pret, "cv_ats.pdf"))
 
 
 def test_ancien_dossier_en_clair_chiffre_au_demarrage_sans_paraitre_modifie(tmp_path):

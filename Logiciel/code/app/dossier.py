@@ -576,6 +576,38 @@ def exporter_pdf(dossier: Path) -> tuple[Path, list[str]]:
     return destination, noms
 
 
+def exporter_fusion(dossier: Path, profil: Profil | None = None) -> tuple[Path, list[str]]:
+    """Un seul PDF « CV + lettre » pour le recruteur, et le CV ATS à part (lu par le logiciel de tri de l'entreprise),
+    en clair dans Téléchargements, sur ton clic seulement, comme « Exporter les PDF »."""
+    import io
+
+    from pypdf import PdfReader, PdfWriter
+
+    manquants = [n for n in ("cv.pdf", "lettre.pdf") if not fichier(dossier, n).exists()]
+    if manquants:
+        raise ValueError(f"Il manque {' et '.join(manquants)} : génère d'abord les documents.")
+    profil = profil or charger_profil()
+    chemin = fichier(dossier, "infos.yaml")
+    infos = yaml.safe_load(lire_texte(chemin))
+    entreprise = infos.get("entreprise") if infos.get("entreprise") not in (None, "", A_IDENTIFIER) else ""
+    nettoie = lambda t: re.sub(r"[^\w-]+", "_", t).strip("_")  # noqa: E731
+    base = "_".join(filter(None, [nettoie(profil.identite.nom), "{}", nettoie(entreprise)]))
+    destination = Path(EXPORT) / Path(dossier).name
+    destination.mkdir(parents=True, exist_ok=True)
+    fusion = PdfWriter()
+    for nom in ("cv.pdf", "lettre.pdf"):
+        for page in PdfReader(io.BytesIO(lire_octets(fichier(dossier, nom)))).pages:
+            fusion.add_page(page)
+    noms = [base.format("CV_et_lettre") + ".pdf"]
+    with open(destination / noms[0], "wb") as f:
+        fusion.write(f)
+    if fichier(dossier, "cv_ats.pdf").exists():
+        noms.append(base.format("CV_ATS") + ".pdf")
+        (destination / noms[1]).write_bytes(lire_octets(fichier(dossier, "cv_ats.pdf")))
+    _ecrire_yaml(chemin, infos | {"export_le": date.today().isoformat()})
+    return destination, noms
+
+
 def lien_mailto(dossier: Path) -> str:
     """Ouvre la messagerie avec le mail pré-rempli. Rien n'est envoyé : c'est toi qui cliques sur Envoyer.
 

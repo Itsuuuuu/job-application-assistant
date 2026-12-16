@@ -72,7 +72,9 @@ jugement en lot, puis ton tri, comme pour la recherche. Le logiciel ne lit toujo
   et les documents que tu donnes. Une copie du dossier, sur une clé USB ou un autre ordinateur, est illisible.
   La clé est rangée dans le **trousseau** de ton ordinateur, comme tes mots de passe.
 - Tes PDF s'ouvrent depuis l'assistant. Pour les joindre toi-même à un mail : bouton **« Exporter les PDF »**
-  (onglet Mail), qui en dépose une copie dans Téléchargements ; supprime-la après l'envoi.
+  (onglet Mail), qui en dépose une copie dans Téléchargements ; supprime-la après l'envoi. Le bouton
+  **« CV + lettre en un PDF »** réunit CV et lettre en un seul fichier, avec le CV ATS à part (pour le logiciel de
+  tri de l'entreprise).
 - **L'IA ne sait jamais qui tu es** : ton nom, ta ville, ton téléphone et ton mail sont remplacés par des repères
   avant chaque envoi, puis remis en place sur ton ordinateur.
 - Tes clés de recherche et le mot de passe de ta boîte mail sont dans ce même trousseau, jamais dans un fichier.

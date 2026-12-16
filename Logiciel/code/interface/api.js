@@ -517,6 +517,10 @@
       return { dossier: '~/Downloads/' + decodeURIComponent(m[1]), fichiers: ['cv.pdf', 'cv_ats.pdf', 'lettre.pdf'],
         message: '3 PDF dans Downloads/' + decodeURIComponent(m[1]) + ' : joins-les à ton mail, puis supprime cette copie. (démo)' };
     }
+    if ((m = path.match(/^\/api\/dossiers\/([^/]+)\/fusionner$/))) {
+      return { dossier: '~/Downloads/' + decodeURIComponent(m[1]), fichiers: ['Prenom_Nom_CV_et_lettre.pdf', 'Prenom_Nom_CV_ATS.pdf'],
+        message: 'CV et lettre réunis en un seul PDF et le CV ATS à part, dans Downloads/' + decodeURIComponent(m[1]) + '. (démo)' };
+    }
     if ((m = path.match(/^\/api\/dossiers\/([^/]+)\/mailto$/))) {
       const d = trouveDossier(decodeURIComponent(m[1]));
       const mail = detailDe(d).mail;
@@ -710,6 +714,7 @@
       mail: (id, mail) => request('PUT', '/api/dossiers/' + enc(id) + '/mail', mail),
       mailto: (id) => request('GET', '/api/dossiers/' + enc(id) + '/mailto'),
       exporter: (id) => request('POST', '/api/dossiers/' + enc(id) + '/exporter'),
+      fusionner: (id) => request('POST', '/api/dossiers/' + enc(id) + '/fusionner'),
       couleurs: (id, corps) => request('PUT', '/api/dossiers/' + enc(id) + '/couleurs', corps),
       profilCv: (id, texte) => request('PUT', '/api/dossiers/' + enc(id) + '/profil-cv', { texte }),
       entretien: (id) => request('GET', '/api/dossiers/' + enc(id) + '/entretien'),

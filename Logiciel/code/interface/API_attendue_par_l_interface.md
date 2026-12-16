@@ -357,6 +357,7 @@ L'interface affiche une carte de consommation en bas de la barre latérale, et l
 | `GET /api/dossiers/<id>/entretien` | La fiche entretien enregistrée (`{entretien, automatique}`), ou `entretien: null`. |
 | `POST /api/dossiers/<id>/entretien` | Prépare la fiche : en automatique `{entretien}` (1 à 3 minutes), sinon `{consigne}` à copier. |
 | `POST /api/dossiers/<id>/exporter` | Copie en clair des PDF dans Téléchargements, pour les joindre soi-même. |
+| `POST /api/dossiers/<id>/fusionner` | Un seul PDF « CV + lettre » (`<Nom>_CV_et_lettre_<Entreprise>.pdf`) et le CV ATS à part, en clair dans Téléchargements. Réponse : `{dossier, fichiers, message}`. |
 | `GET /api/securite` | Bilan : disque, chiffrement, nuage, droits, secrets, sauvegarde (voyant par point). |
 | `POST /api/securite/sauvegarde` | Crée une sauvegarde chiffrée. Réponse : `{message, bilan}`. |
 | `POST /api/securite/cle-de-secours` | Renvoie la clé de secours (affichée sur demande seulement, jamais gardée à l'écran). |
