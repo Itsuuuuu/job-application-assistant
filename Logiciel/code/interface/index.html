@@ -1133,6 +1133,8 @@ input[type=range]{accent-color:var(--btn)}
 .app .page:has(.kbd-zone) .listbox:has(.qrow:nth-child(5))>.qrow{flex:0 0 auto}
 .app .page:has(.kbd-zone) .kbd-zone{height:auto!important;align-self:center;max-height:100%}
 .app .page:has(.kbd-zone) .kbd-zone>.bigcard{flex:0 0 auto!important;min-height:clamp(340px,54vh,560px);justify-content:center;gap:16px;padding:30px 32px}
+/* Fenêtre étroite : carte et liste l'une sous l'autre, chacune à sa taille (sinon un long argumentaire passait sous la liste) */
+@media (max-width:1000px){.app .page:has(.kbd-zone)>*,.app .page:has(.kbd-zone)>div:last-child{flex-shrink:0;height:auto!important;max-height:none!important}}
 
 /* V99 : Réglages IA sans vide, icônes sobres */
 .app .itile{background:rgba(58,148,250,.12)!important;color:var(--btn)!important;box-shadow:none!important}
