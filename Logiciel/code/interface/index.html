@@ -964,6 +964,9 @@ input[type=range]{accent-color:var(--btn)}
 .app .page:has(#dispo)>div:first-child>.group>*:not(.errrow){flex:1 1 auto}
 .app .page:has(#dispo)>div:first-child>.group>.frow{display:flex;align-items:center}
 .app .page:has(#dispo)>div:first-child>.group>.frow>.fl{align-self:center}
+/* Beaucoup de domaines : les lignes gardent la hauteur de leur contenu et la colonne défile (sinon les étiquettes débordaient sur « Contrats ») */
+.app .page:has(#dispo)>div:first-child{min-height:max-content}
+.app .page:has(#dispo)>div:first-child>.group,.app .page:has(#dispo)>div:first-child>.group>*:not(.errrow){flex-shrink:0}
 .app .page:has(#dispo)>div:first-child>.row{margin-top:16px!important;flex:none}
 .app .page:has(#dispo) .rcol{display:flex;flex-direction:column;min-height:0;gap:0}
 .app .page:has(#dispo) .rcol>.groupcap{flex:none}
