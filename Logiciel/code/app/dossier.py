@@ -201,12 +201,27 @@ def preparer_candidature_spontanee(id_entreprise: str, racine: Path | None = Non
         f"Adresse : {e['adresse']}",
         f"Taille : {e['taille'] or 'non précisée'}",
         f"Site : {e['site'] or 'non précisé'}",
-        f"Recrute régulièrement des alternants dans les métiers recherchés (source : {e['source']}).",
     ]
-    dossier = preparer_dossier("\n".join(lignes), e["nom"], POSTE_SPONTANE, e["url"], racine=racine,
+    if e["poste_vise"]:
+        lignes.append(f"Poste visé : {e['poste_vise']}")
+    if e["canal"]:
+        lignes.append(f"Canal de candidature : {e['canal']}")
+    if e["argumentaire"]:
+        # Matière pré-écrite (import d'argumentaires). Règle n°1 : elle peut dire quoi mettre en avant, mais tout ce
+        # qui concerne le candidat (projets, technos, expériences) ne vient que des extraits du profil.
+        lignes += ["", "ARGUMENTAIRE PRÉ-ÉCRIT (sur l'entreprise et l'angle de la candidature) : sers-t'en pour "
+                       "l'entreprise, le pôle visé et ce qu'il faut mettre en avant. Une compétence, un projet ou une "
+                       "expérience du candidat cité ici mais absent des extraits du profil ne s'écrit pas : signale-le "
+                       "dans les écarts.", e["argumentaire"]]
+    else:
+        lignes.append(f"Recrute régulièrement des alternants dans les métiers recherchés (source : {e['source']}).")
+    dossier = preparer_dossier("\n".join(lignes), e["nom"], e["poste_vise"] or POSTE_SPONTANE, e["url"], racine=racine,
                                profil=profil, parametres=parametres)
     infos = yaml.safe_load(lire_texte(fichier(dossier, "infos.yaml")))
-    _ecrire_yaml(fichier(dossier, "infos.yaml"), infos | {"type": "candidature_spontanee", "id_entreprise": id_entreprise})
+    infos |= {"type": "candidature_spontanee", "id_entreprise": id_entreprise}
+    if e["canal"]:
+        infos["canal"] = e["canal"]  # formulaire ou page carrières : pas de recherche d'adresse (adresses.sans_adresse)
+    _ecrire_yaml(fichier(dossier, "infos.yaml"), infos)
     return dossier
 
 

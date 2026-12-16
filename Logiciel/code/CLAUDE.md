@@ -156,6 +156,15 @@ sans « H/F », même contrat) n'est gardée qu'une fois, depuis la première so
   (senior, fermée, résidence hors de France, hors du rayon de la recherche : ville située par la liste officielle
   des communes), puis jugement en lot et tri. Source `navigateur:<site>`, affichée
   « Indeed (trouvée dans le navigateur) ». Ce n'est pas du scraping : le logiciel ne lit pas ces sites.
+- **Import d'argumentaires spontanés** (`app/import_spontanees.py`, qui définit le format) : des
+  entreprises préparées à l'avance avec argumentaire pré-écrit entrent directement
+  dans le tri « candidatures spontanées » (`a_trier`, sans jugement), dédoublonnées par nom normalisé + ville ;
+  une entreprise déjà connue sans argumentaire est complétée sans changer de statut. Colonnes `argumentaire`,
+  `poste_vise`, `canal`, `priorite` sur `entreprises` ; le dossier reprend poste visé, argumentaire et canal dans
+  `offre.txt` comme matière sur l'entreprise
+  (ce qui concerne le candidat ne vient que du profil, règle n°1). Canal sans adresse mail (formulaire, page carrières) :
+  pas de recherche d'adresse ni d'envoi groupé, je candidate moi-même par ce canal avec les PDF. Glisser-déposer `.json` sur « Mes candidatures » : la clé
+  `candidatures_spontanees` choisit la route `POST /api/spontanees/importer`.
 - Mention « via <source> » avec lien sur chaque offre affichée (obligatoire pour Adzuna, Himalayas, Remotive).
 - Écartées : API France Travail « Offres d'emploi » (retirée du public), Careerjet (compte éditeur de site + IP du visiteur),
   Jooble (500 requêtes à vie), SmartRecruiters, Workable, Breezy, Teamtailor (clé de l'entreprise), Pinpoint (doc floue),

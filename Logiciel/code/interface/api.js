@@ -228,6 +228,10 @@
         offres: [{ id: 'navigateur:indeed:demo', titre: 'Alternance administrateur réseaux (démo)', entreprise: 'Seine Télécom',
                    statut: 'retenue', raison: 'Démo', source: 'navigateur:indeed', score: 14 }] };
     }
+    if (path === '/api/spontanees/importer') {
+      return { recues: 2, nouvelles: 1, deja_connues: 1, completees: 0,
+        entreprises: [{ nom: 'Port Démo', statut: 'a_trier', raison: 'nouvelle, dans le tri des candidatures spontanées', priorite: 1 }] };
+    }
     if (path === '/api/offre-manuelle') {
       let ent = 'Entreprise à identifier', poste = 'Offre à analyser';
       if (body.fichier && body.fichier.nom) {
@@ -683,6 +687,7 @@
     expliquerEcartee: (id) => request('POST', '/api/ecartees/' + enc(id) + '/explication'),
     offreAvis: (o) => envoyerOffre('/api/offre-avis', o),
     offresImporter: (o) => envoyerOffre('/api/offres/importer', o),
+    spontaneesImporter: (o) => envoyerOffre('/api/spontanees/importer', o),
     offreManuelle: (o) => envoyerOffre('/api/offre-manuelle', o),
     jugement: {
       preparer: () => request('POST', '/api/jugement/preparer'),

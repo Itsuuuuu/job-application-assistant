@@ -49,6 +49,12 @@ Dans « Mes candidatures », le bloc « Candidatures spontanées » : « Cherche
 publiée par chaque entreprise (vérifiée sur la page, jamais inventée ; 3 par jour), puis un bouton te demande « Oui »
 ou « Non » pour toutes les envoyer d'un coup depuis ta boîte mail (bouton « Configurer ma boîte mail »).
 
+Des entreprises préparées à l'avance, avec un argumentaire pré-écrit pour
+chacune, peuvent aussi arriver directement dans le tri « Candidatures spontanées » : glisse le fichier JSON sur
+« Mes candidatures ». L'argumentaire s'affiche sur la carte du tri et est recopié dans le dossier quand tu gardes
+l'entreprise, comme matière pour rédiger (ce qui te concerne vient toujours de ton profil). Si on y candidate par un
+formulaire en ligne, tu le fais toi-même avec les PDF : pas de recherche d'adresse, pas d'envoi groupé.
+
 LinkedIn, Indeed ou Welcome to the Jungle n'ont pas d'accès autorisé : ajoute ces offres à la main. Dans
 « Mes candidatures », bouton **Ajouter une offre**, ou glisse simplement le fichier de l'offre (PDF, Word, texte) ou son
 lien sur la page : l'assistant lit l'entreprise et le poste quand ils sont écrits dans l'offre (sans IA), crée le

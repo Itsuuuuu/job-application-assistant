@@ -75,7 +75,8 @@ COLONNES_AJOUTEES = {
     "executions": {"entreprises_nouvelles": "INTEGER DEFAULT 0"},
     "offres": {"niveau_requis": "TEXT", "juge_le": "TEXT", "dossier": "TEXT", "verifie_le": "TEXT", "cle_doublon": "TEXT",
                "explication": "TEXT"},
-    "entreprises": {"dossier": "TEXT"},
+    "entreprises": {"dossier": "TEXT", "argumentaire": "TEXT", "poste_vise": "TEXT", "canal": "TEXT",
+                    "priorite": "INTEGER"},
 }
 TABLES = {"offre": "offres", "entreprise": "entreprises"}
 
@@ -213,15 +214,16 @@ class Memoire:
         with self.connexion:
             self.connexion.execute(
                 "INSERT OR IGNORE INTO entreprises (id, source, nom, adresse, url, activite, taille, site, distance_km,"
-                " statut, raison, vue_le) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " statut, raison, vue_le, argumentaire, poste_vise, canal, priorite)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (e.id, e.source, e.nom, e.adresse, e.url, e.activite, e.taille, e.site, e.distance_km, statut, raison,
-                 datetime.now().isoformat(timespec="seconds")),
+                 datetime.now().isoformat(timespec="seconds"), e.argumentaire, e.poste_vise, e.canal, e.priorite),
             )
 
     def entreprises(self, statut: str) -> list[sqlite3.Row]:
         """Pour l'interface : la liste « candidatures spontanées », de la plus proche à la plus lointaine."""
         return self.connexion.execute(
-            "SELECT * FROM entreprises WHERE statut = ? ORDER BY distance_km", (statut,)
+            "SELECT * FROM entreprises WHERE statut = ? ORDER BY priorite IS NULL, priorite, distance_km", (statut,)
         ).fetchall()
 
     def entreprise(self, id_: str) -> sqlite3.Row | None:

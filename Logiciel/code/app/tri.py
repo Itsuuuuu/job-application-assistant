@@ -40,7 +40,7 @@ def entreprises_a_trier(memoire: Memoire | None = None) -> list[dict]:
     """La liste à part « candidatures spontanées », de la plus proche à la plus lointaine."""
     memoire = memoire or Memoire()
     lignes = memoire.connexion.execute(
-        "SELECT * FROM entreprises WHERE statut IN ('a_trier', 'peut_etre') ORDER BY statut = 'peut_etre', distance_km"
+        "SELECT * FROM entreprises WHERE statut IN ('a_trier', 'peut_etre') ORDER BY statut = 'peut_etre', priorite IS NULL, priorite, distance_km"
     ).fetchall()
     return [dict(e) for e in lignes]
 

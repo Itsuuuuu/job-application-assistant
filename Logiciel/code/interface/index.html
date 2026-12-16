@@ -1698,11 +1698,13 @@ input[type=range]{accent-color:var(--btn)}
 
           <sc-if value="{{isEntrepriseMode}}" hint-placeholder-val="{{ false }}">
           <div class="bigcard">
-            <div class="meta"><span class="pill p-grey">Candidature spontanée</span></div>
+            <div class="meta"><span class="pill p-grey">Candidature spontanée</span><sc-if value="{{cur.priorite}}" hint-placeholder-val="{{ false }}"><span class="pill p-peach">Priorité {{cur.priorite}}</span></sc-if></div>
             <h2 class="bigtitle">{{cur.nom}}</h2>
             <div style="color:var(--ink2);font-size:15px">{{cur.activite}}</div>
             <div class="meta"><span>{{cur.adresse}} · {{cur.distTxt}}</span><span>Effectif : {{cur.taille}}</span></div>
-            <div class="row" style="gap:20px"><a href="{{cur.url}}" target="_blank" rel="noopener">Voir la page</a>
+            <sc-if value="{{cur.poste_vise}}" hint-placeholder-val="{{ false }}"><div style="font-size:14px"><b>Poste visé :</b> {{cur.poste_vise}}<sc-if value="{{cur.canal}}" hint-placeholder-val="{{ false }}"> · {{cur.canal}}</sc-if></div></sc-if>
+            <sc-if value="{{cur.argumentaire}}" hint-placeholder-val="{{ false }}"><div style="background:var(--field);border-radius:10px;padding:10px 14px;font-size:14px;white-space:pre-wrap">{{cur.argumentaire}}</div></sc-if>
+            <div class="row" style="gap:20px"><sc-if value="{{cur.url}}" hint-placeholder-val="{{ false }}"><a href="{{cur.url}}" target="_blank" rel="noopener">Voir la page</a></sc-if>
               <sc-if value="{{cur.site}}" hint-placeholder-val="{{ false }}"><a href="{{cur.site}}" target="_blank" rel="noopener">Site web</a></sc-if></div>
           </div>
           </sc-if>
@@ -3283,13 +3285,23 @@ class Component extends DCLogic {
   }
   /* Fichier JSON d'offres trouvées dans un navigateur, glissé sur « Mes candidatures » : import en lot,
      puis jugement et tri comme pour la recherche. */
+  bilanSpontanees(r) {
+    const bouts = [r.nouvelles + ' nouvelle(s) à trier', r.completees + ' complétée(s) (argumentaire ajouté)',
+                   r.deja_connues + ' déjà connue(s)'].filter((x) => !x.startsWith('0 '));
+    return r.recues + ' candidature(s) spontanée(s) importée(s) · ' + (bouts.join(' · ') || 'rien de nouveau');
+  }
   async importerOffres(f) {
     if (this.state.busy) return;
+    /* Un fichier de candidatures spontanées (clé candidatures_spontanees) va à sa route : les entreprises
+       arrivent directement dans le tri, avec leur argumentaire. Sinon, c'est un fichier d'offres. */
+    let spontanees = false;
+    try { spontanees = !!JSON.parse(await f.text()).candidatures_spontanees; } catch (e) { /* le serveur dira l'erreur */ }
     this.setState({ busy: true });
-    this.say("Import des offres…");
-    const r = await this.safe(() => API.offresImporter({ fichier: f, lien: '' }));
+    this.say(spontanees ? "Import des candidatures spontanées…" : "Import des offres…");
+    const r = await this.safe(() => (spontanees ? API.spontaneesImporter : API.offresImporter)({ fichier: f, lien: '' }));
     this.setState({ busy: false });
     if (!r) return;
+    if (spontanees) { this.say(this.bilanSpontanees(r)); this.setState({ triMode: 'entreprises' }); this.goTo('tri'); this.refreshTri(); return; }
     this.say(this.bilanImport(r));
     if (r.consigne) { this.goTo('offres'); this.setState({ jug: { nombre: r.nouvelles, consigne: r.consigne } }); }
     else { this.goTo('tri'); this.refreshTri(); }

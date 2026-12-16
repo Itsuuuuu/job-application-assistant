@@ -164,7 +164,10 @@ def sans_adresse() -> list[Path]:
             continue
         if not fichier(dossier, "mail.txt").exists() or ADRESSE_VALIDE.match(lire_mail(dossier)[0]):
             continue
-        if not _infos(dossier).get("adresse_cherchee_le"):
+        infos = _infos(dossier)
+        if infos.get("canal") and "@" not in infos["canal"]:
+            continue  # on y candidate par un formulaire ou une page carrières, pas par mail : rien à chercher
+        if not infos.get("adresse_cherchee_le"):
             resultat.append(dossier)
     return resultat
 

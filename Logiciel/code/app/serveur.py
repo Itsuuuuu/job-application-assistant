@@ -21,6 +21,7 @@ from app.ia import ConfigIA, ErreurIA, charger_ia, enregistrer_cle, enregistrer_
 from app import jugement as _jugement
 from app.jugement import importer_jugement, preparer_jugement
 from app.import_offres import importer_offres, libelle_source
+from app.import_spontanees import importer_spontanees
 from app.lecture import ErreurLecture, lire_fichier, lire_lien
 from app.memoire import Memoire
 from app.profil import CODE
@@ -269,6 +270,24 @@ def offres_importer():
                             "Plafond d'offres jugées aujourd'hui atteint : elles seront jugées demain."})
 
 
+@app.post("/api/spontanees/importer")
+def spontanees_importer():
+    """Candidatures spontanées préparées à l'avance (argumentaires) copiées dans un fichier JSON
+    (format : app/import_spontanees.py) : les entreprises arrivent directement dans le tri « candidatures
+    spontanées », sans jugement. Rien n'est envoyé."""
+    fichier_envoye = request.files.get("fichier")
+    if fichier_envoye and fichier_envoye.filename:
+        contenu = fichier_envoye.read()
+    elif request.is_json:
+        contenu = request.get_json(silent=True)
+        if contenu is None:
+            raise ValueError("Donne le fichier JSON des candidatures spontanées.")
+    else:
+        raise ValueError("Donne le fichier JSON des candidatures spontanées.")
+    with Memoire() as m:
+        return jsonify(importer_spontanees(contenu, m))
+
+
 @app.post("/api/offre-manuelle")
 def offre_manuelle():
     titre, texte, lien = _offre_envoyee()
@@ -326,7 +345,8 @@ def tri_offres():
 
 @app.get("/api/tri/entreprises")
 def tri_entreprises():
-    champs = ("id", "nom", "activite", "adresse", "distance_km", "taille", "site", "url", "statut")
+    champs = ("id", "nom", "activite", "adresse", "distance_km", "taille", "site", "url", "statut",
+              "argumentaire", "poste_vise", "canal", "priorite")
     return jsonify([{k: e[k] for k in champs} for e in entreprises_a_trier()])
 
 

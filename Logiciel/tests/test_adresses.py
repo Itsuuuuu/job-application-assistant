@@ -9,7 +9,7 @@ from app import adresses
 from app.dossier import fichier, lire_mail
 from app.ia import ErreurIA, lancer_claude
 from app.reglages import Reglages, enregistrer_reglages
-from app.securite import lire_texte
+from app.securite import ecrire_texte, lire_texte
 from tests.test_envoi import copie, dossier_valide
 
 PAGES = {
@@ -137,3 +137,13 @@ def test_copier_coller_consigne_puis_import_verifie(web, spontanees):
     bilan = adresses.importer()
     assert bilan == {"trouvees": ["a : rh@acme.fr"], "refusees": ["b : invente@acme.fr"]}
     assert lire_mail(a)[0] == "rh@acme.fr" and not lire_mail(b)[0].startswith("invente")
+
+
+def test_canal_formulaire_pas_de_recherche_d_adresse(spontanees):
+    """Entreprise importée avec un argumentaire dont le canal est un formulaire : on n'y candidate pas par mail,
+    donc ni recherche d'adresse (35 000 tokens) ni envoi groupé. Un canal qui donne une adresse reste cherché."""
+    a, b, _ = spontanees
+    for dossier, canal in ((a, "Formulaire de candidature spontanée du site carrières"), (b, "recrutement@exemple.fr")):
+        infos = yaml.safe_load(lire_texte(fichier(dossier, "infos.yaml"))) | {"canal": canal}
+        ecrire_texte(fichier(dossier, "infos.yaml"), yaml.safe_dump(infos, allow_unicode=True))
+    assert [d.name for d in adresses.sans_adresse()] == ["b"]

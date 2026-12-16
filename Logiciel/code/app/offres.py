@@ -81,6 +81,11 @@ class Entreprise:
     lat: float | None = None
     lon: float | None = None
     distance_km: float | None = None
+    # Candidature spontanée préparée à l'avance (app/import_spontanees.py)
+    argumentaire: str = ""   # matière pré-écrite : pourquoi cette entreprise, pôle visé, accroche
+    poste_vise: str = ""
+    canal: str = ""          # formulaire spontané, page étudiants…
+    priorite: int | None = None  # 1 (d'abord) à 3 (en réserve)
 
     def __post_init__(self):
         self.url, self.site = lien_web(self.url), lien_web(self.site)

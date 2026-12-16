@@ -87,10 +87,16 @@ Réponse de `POST /api/recherche` :
   "distance_km": 50.3, "contrat": "alternance", "score": 14, "raison": "une phrase",
   "resume": "extrait de l'offre", "lien": "https://…", "statut": "retenue" }
 ```
-- `GET /api/tri/entreprises` → candidatures spontanées possibles :
+- `POST /api/spontanees/importer` (fichier JSON en multipart, champ `fichier`, ou corps JSON ; format
+  `app/import_spontanees.py`) → `{ "recues": 6, "nouvelles": 5, "deja_connues": 0, "completees": 1,
+  "entreprises": [ { "id": "spontanee:…", "nom": "…", "statut": "a_trier", "raison": "…", "priorite": 1 } ] }`.
+  Les entreprises arrivent directement dans le tri « candidatures spontanées », sans jugement ; une entreprise
+  déjà connue sans argumentaire est complétée sans changer de statut. Fichier invalide : 400, rien n'est importé.
+- `GET /api/tri/entreprises` → candidatures spontanées possibles, par priorité puis distance :
 ```json
 { "id": "siret:3515…", "nom": "…", "activite": "Programmation informatique (62.01Z)",
-  "adresse": "…", "distance_km": 0.6, "taille": "6-9", "site": "https://…", "url": "https://…", "statut": "a_trier" }
+  "adresse": "…", "distance_km": 0.6, "taille": "6-9", "site": "https://…", "url": "https://…", "statut": "a_trier",
+  "argumentaire": "…", "poste_vise": "…", "canal": "…", "priorite": 1 }
 ```
 - `POST /api/tri/decision` avec `{ "id": "…", "decision": "garder" | "peut_etre" | "rejeter" }` → `{ "messages": ["Dossier créé"] }`.
   - `garder` crée un dossier `attente_claude`, sauf si le plafond du jour `max_dossiers_par_jour` est atteint : l'élément est alors gardé pour le lendemain et le message vaut « Plafond du jour atteint, préparé demain ».
