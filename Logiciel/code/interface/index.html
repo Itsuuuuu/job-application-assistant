@@ -1103,6 +1103,10 @@ input[type=range]{accent-color:var(--btn)}
 .app .listbox .lhead:first-child{padding-top:6px}
 .app .nomedit{flex:none;border:0;background:transparent;color:var(--ink2);padding:5px;border-radius:8px;cursor:pointer;display:inline-flex}
 .app .nomedit:hover{background:rgba(60,60,67,.08);color:var(--ink)}
+.app .md li.ctrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.app .md .ctedit{display:inline-flex;gap:8px;align-items:center;flex:1 1 320px;max-width:520px}
+.app .md .ctedit .field{flex:1;min-width:0}
+.app .md .ctaide{flex-basis:100%;font-size:12.5px;color:var(--ink2)}
 /* Tri rapide : carte à taille raisonnable, ensemble centré */
 .app .page:has(.kbd-zone){align-items:center!important}
 .app .page:has(.kbd-zone) .kbd-zone{justify-content:center;max-height:100%}
@@ -1967,6 +1971,7 @@ input[type=range]{accent-color:var(--btn)}
                       <sc-if value="{{b.isH}}" hint-placeholder-val="{{ false }}"><h3>{{b.text}}</h3></sc-if>
                       <sc-if value="{{b.isLi}}" hint-placeholder-val="{{ true }}"><ul><li><b>{{b.label}}</b><sc-if value="{{b.noUrl}}" hint-placeholder-val="{{ true }}">{{b.text}}</sc-if><sc-if value="{{b.url}}" hint-placeholder-val="{{ false }}"><a class="mdurl" href="{{b.url}}" target="_blank" rel="noopener" title="Ouvrir l'offre dans un nouvel onglet">{{b.text}}</a></sc-if></li></ul></sc-if>
                       <sc-if value="{{b.isP}}" hint-placeholder-val="{{ false }}"><p>{{b.text}}</p></sc-if>
+                      <sc-if value="{{b.isContact}}" hint-placeholder-val="{{ false }}"><ul><li class="ctrow"><b>Contact : </b><span class="ctedit"><input class="field" type="email" placeholder="adresse@entreprise.fr" aria-label="Adresse mail du destinataire" value="{{ct.valeur}}" onInput="{{ct.set}}" onKeyDown="{{ct.key}}"><button class="btn" onClick="{{ct.enregistrer}}" disabled="{{ct.off}}">Enregistrer</button></span><sc-if value="{{ct.aide}}" hint-placeholder-val="{{ true }}"><span class="ctaide">{{ct.aide}}</span></sc-if></li></ul></sc-if>
                     </sc-for>
                   </div>
                   <div><a href="{{det.lien}}" target="_blank" rel="noopener">Voir l'offre</a></div>
@@ -3462,6 +3467,11 @@ class Component extends DCLogic {
     this.setState({ busy: false });
     if (r) { this.say('Lettre enregistrée · PDF régénéré'); this.refreshDossiers(); }
   }
+  async enregistrerContact(adresse) {
+    const mail = Object.assign({}, this.state.mail, { destinataire: adresse });
+    const r = await this.safe(() => API.dossiers.mail(this.state.sel, mail));
+    if (r) { this.setState({ mail, contactEdit: null }); this.say('Adresse enregistrée dans le mail'); this.refreshDossiers(); }
+  }
   async saveMail() {
     const r = await this.safe(() => API.dossiers.mail(this.state.sel, this.state.mail));
     if (r) { this.say('Mail enregistré'); this.refreshDossiers(); }
@@ -3958,6 +3968,18 @@ class Component extends DCLogic {
       key: (e) => { if (e.key === 'Enter') { e.preventDefault(); this.renommer(); } else if (e.key === 'Escape') this.setState({ nomEdit: null }); },
       enregistrer: () => this.renommer(), annuler: () => this.setState({ nomEdit: null })
     };
+    // Contact de la fiche = le champ « À » du mail : une adresse trouvée par toi s'écrit ici, et la candidature peut partir
+    const ADR = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const destSauve = dt && dt.mail && ADR.test((dt.mail.destinataire || '').trim()) ? dt.mail.destinataire.trim() : '';
+    const ctVal = s.contactEdit != null && s.contactEdit.id === s.sel ? s.contactEdit.v : destSauve;
+    const ctOk = ADR.test(ctVal.trim());
+    const ct = {
+      valeur: ctVal, off: !ctOk || ctVal.trim() === destSauve,
+      aide: ctVal.trim() && !ctOk ? "Ce n'est pas une adresse mail complète." : (!destSauve ? "Pas encore d'adresse : écris celle que tu as trouvée, elle va dans le champ « À » du mail." : ''),
+      set: (e) => this.setState({ contactEdit: { id: s.sel, v: e.target.value } }),
+      key: (e) => { if (e.key === 'Enter' && ctOk) { e.preventDefault(); this.enregistrerContact(ctVal.trim()); } },
+      enregistrer: () => this.enregistrerContact(ctVal.trim())
+    };
     const tabs = [['fiche', 'Fiche'], ['cv', 'CV'], ['cvats', 'CV ATS'], ['lettre', 'Lettre'], ['mail', 'Mail'], ['entretien', 'Entretien']].map(([k, label]) => ({
       label, cls: s.tab === k ? 'on' : '', pick: () => { this.setState({ tab: k }); if (k === 'entretien') this.loadEntretien(); }
     }));
@@ -3972,7 +3994,8 @@ class Component extends DCLogic {
           const t = line.slice(2); const mm = t.match(/^\*\*(.+?)\*\*\s*:?\s*(.*)$/);
           const texte = mm ? mm[2] : t;
           const url = /^https?:\/\/\S+$/i.test(texte) ? texte : '';  // seulement http(s) : jamais « javascript: »
-          ficheBlocs.push({ isH: false, isLi: true, isP: false, label: mm ? mm[1] + ' : ' : '', text: texte, url, noUrl: !url });
+          if (mm && mm[1] === 'Contact') ficheBlocs.push({ isH: false, isLi: false, isP: false, isContact: true });  // modifiable
+          else ficheBlocs.push({ isH: false, isLi: true, isP: false, label: mm ? mm[1] + ' : ' : '', text: texte, url, noUrl: !url });
         } else ficheBlocs.push({ isH: false, isLi: false, isP: true, text: line.replace(/\*\*/g, ''), label: '' });
       });
     }
@@ -4097,7 +4120,7 @@ class Component extends DCLogic {
       decide, busy: s.busy, annuler: () => this.annuler(), rejeterEntreprises: () => this.rejeterEntreprises(), rejeterLabel: 'Écarter les candidatures spontanées à trier (' + s.entreprises.filter((e) => e.statut !== 'peut_etre').length + ')',
       rejeterVisible: s.triMode === 'entreprises' && s.entreprises.some((e) => e.statut !== 'peut_etre'), onKey: (e) => this.onKey(e),
       /* dossiers */
-      nomEd, filtres, liD: liste.length <= 4 ? 'd1' : (liste.length <= 7 ? 'd2' : 'd3'), listeDossiers: listeAff, listeHas: liste.length > 0,
+      nomEd, ct, filtres, liD: liste.length <= 4 ? 'd1' : (liste.length <= 7 ? 'd2' : 'd3'), listeDossiers: listeAff, listeHas: liste.length > 0,
       consigneD: s.consigneD || {}, consigneTexte: nAttente + (nAttente > 1 ? ' candidatures à faire rédiger' : ' candidature à faire rédiger') + ' par ' + this.iaInfo(s).court,
       lancerRedaction: () => this.rediger(), redigeLabel: s.redige ? 'Rédaction en cours…' : 'Lancer la rédaction', copierConsigneD: () => s.consigneD && this.copy(s.consigneD.consigne, 'Copié'),
       det, noDet: !dt, tabs, tabFiche: s.tab === 'fiche', tabCv: s.tab === 'cv' || s.tab === 'cvats', tabLettre: s.tab === 'lettre', tabMail: s.tab === 'mail', tabEntretien: s.tab === 'entretien', ent: entretienVue,
