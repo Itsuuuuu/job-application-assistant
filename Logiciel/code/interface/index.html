@@ -1090,6 +1090,16 @@ input[type=range]{accent-color:var(--btn)}
 .app .cols>.listcol:has(>.notice)>*{flex-shrink:0}
 .app .cols>.listcol:has(>.notice)>.listbox{overflow:visible}
 .app .listcol .notice .btn{white-space:normal;line-height:1.25;padding-top:8px;padding-bottom:8px}
+.app .spbox .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start;align-self:stretch}
+.app .spbox .chips .pill{font-size:12px;padding:3px 10px;background:rgba(60,60,67,.08);color:var(--ink2);max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.app .spbox .sprows{display:flex;flex-direction:column}
+.app .spbox .sprow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 2px;border-bottom:.5px solid var(--line,rgba(60,60,67,.14))}
+.app .spbox .sprow:last-child{border-bottom:0}
+.app .spbox .sp-n{font-size:13.5px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
+.app .spbox .sp-a{font-size:12px;color:var(--ink2);overflow-wrap:anywhere}
+.app .spbox .sprow .pill{flex:none;font-size:11.5px;padding:2px 9px}
+.app .listbox .lhead{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2);padding:10px 12px 4px;display:flex;justify-content:space-between}
+.app .listbox .lhead:first-child{padding-top:6px}
 /* Tri rapide : carte à taille raisonnable, ensemble centré */
 .app .page:has(.kbd-zone){align-items:center!important}
 .app .page:has(.kbd-zone) .kbd-zone{justify-content:center;max-height:100%}
@@ -1806,9 +1816,10 @@ input[type=range]{accent-color:var(--btn)}
               </sc-if>
             </sc-if>
             <sc-if value="{{envBar.show}}" hint-placeholder-val="{{ false }}">
-              <div class="notice stack" style="gap:10px;margin-bottom:12px">
-                <b>Candidatures spontanées</b>
-                <div class="sub" style="font-size:13px">{{envBar.aide}}</div>
+              <div class="notice stack spbox" style="gap:10px;margin-bottom:12px">
+                <div class="row" style="justify-content:space-between;gap:8px;flex-wrap:nowrap"><b>Candidatures spontanées</b><span class="pill {{envBar.nCls}}" title="Les candidatures à une offre, tu les envoies toi-même.">{{envBar.nTxt}}</span></div>
+                <sc-if value="{{envBar.aide}}" hint-placeholder-val="{{ false }}"><div class="sub" style="font-size:13px">{{envBar.aide}}</div></sc-if>
+                <sc-if value="{{envBar.chipsHas}}" hint-placeholder-val="{{ true }}"><div class="chips"><sc-for list="{{envBar.chips}}" as="c" hint-placeholder-count="4"><span class="pill p-grey" title="{{c.title}}">{{c.t}}</span></sc-for></div></sc-if>
                 <sc-if value="{{envBar.demande}}" hint-placeholder-val="{{ false }}">
                   <div class="stack" style="gap:6px">
                     <b>{{envBar.question}}</b>
@@ -1821,16 +1832,22 @@ input[type=range]{accent-color:var(--btn)}
                   </div>
                 </sc-if>
                 <sc-if value="{{envBar.pasDemande}}" hint-placeholder-val="{{ true }}"><button class="btn btn-primary" onClick="{{envBar.envoyer}}" disabled="{{envBar.off}}">{{envBar.label}}</button></sc-if>
-                <sc-for list="{{envBar.bloquees}}" as="b" hint-placeholder-count="0"><div class="sub" style="font-size:12.5px">{{b.t}}</div></sc-for>
+                <sc-if value="{{envBar.bloqHas}}" hint-placeholder-val="{{ false }}">
+                  <div class="sprows"><sc-for list="{{envBar.bloquees}}" as="b" hint-placeholder-count="3"><div class="sprow" title="{{b.title}}"><span class="sp-n">{{b.entreprise}}</span><span class="pill {{b.cls}}">{{b.tag}}</span></div></sc-for></div>
+                </sc-if>
                 <sc-if value="{{adr.show}}" hint-placeholder-val="{{ false }}">
-                  <div class="stack" style="gap:6px;border-top:.5px solid var(--line);padding-top:10px">
-                    <div class="sub" style="font-size:13px">{{adr.texte}}</div>
-                    <button class="btn" onClick="{{adr.chercher}}" disabled="{{adr.off}}">{{adr.label}}</button>
+                  <div class="stack" style="gap:8px;border-top:.5px solid var(--line);padding-top:10px">
+                    <sc-if value="{{adr.btn}}" hint-placeholder-val="{{ true }}">
+                      <div class="chips"><sc-for list="{{adr.chips}}" as="c" hint-placeholder-count="3"><span class="pill p-grey" title="{{c.title}}">{{c.t}}</span></sc-for></div>
+                      <button class="btn" onClick="{{adr.chercher}}" disabled="{{adr.off}}" title="L'IA cherche l'adresse publiée par l'entreprise ; je relis la page citée et je refuse toute adresse qui n'y est pas écrite.">{{adr.label}}</button>
+                    </sc-if>
                     <sc-if value="{{adr.consigne}}" hint-placeholder-val="{{ false }}">
                       <div class="copybox">{{adr.consigne}}</div>
                       <div class="row" style="gap:8px"><button class="btn" onClick="{{adr.copier}}">Copier la demande</button><button class="btn btn-green" onClick="{{adr.importer}}">J'ai fini</button></div>
                     </sc-if>
-                    <sc-for list="{{adr.lignes}}" as="l" hint-placeholder-count="0"><div class="sub" style="font-size:12.5px">{{l.t}}</div></sc-for>
+                    <sc-if value="{{adr.lignesHas}}" hint-placeholder-val="{{ false }}">
+                      <div class="sprows"><sc-for list="{{adr.lignes}}" as="l" hint-placeholder-count="2"><div class="sprow"><span class="stack" style="gap:1px;min-width:0"><span class="sp-n">{{l.entreprise}}</span><sc-if value="{{l.adresse}}" hint-placeholder-val="{{ true }}"><span class="sp-a">{{l.adresse}}</span></sc-if></span><span class="pill {{l.cls}}">{{l.tag}}</span></div></sc-for></div>
+                    </sc-if>
                   </div>
                 </sc-if>
                 <sc-if value="{{envBar.progres}}" hint-placeholder-val="{{ false }}"><div class="sub" style="color:var(--ink)">{{envBar.progres}}</div></sc-if>
@@ -1840,6 +1857,8 @@ input[type=range]{accent-color:var(--btn)}
             <sc-if value="{{listeHas}}" hint-placeholder-val="{{ true }}">
             <div class="listbox {{liD}}">
               <sc-for list="{{listeDossiers}}" as="d" hint-placeholder-count="3">
+                <sc-if value="{{d.isHead}}" hint-placeholder-val="{{ false }}"><div class="lhead"><span>{{d.titre}}</span><span>{{d.n}}</span></div></sc-if>
+                <sc-if value="{{d.isItem}}" hint-placeholder-val="{{ true }}">
                 <button class="item {{d.cls}}" onClick="{{d.open}}">
                   <div class="row" style="justify-content:space-between;gap:8px;flex-wrap:nowrap">
                     <span class="t1">{{d.entreprise}}</span>
@@ -1850,6 +1869,7 @@ input[type=range]{accent-color:var(--btn)}
                   <span class="t2">{{d.poste}}</span>
                   <span style="margin-top:3px;display:flex;gap:6px;flex-wrap:wrap"><span class="pill {{d.pillCls}}">{{d.statutLabel}}</span><sc-if value="{{d.envoi}}" hint-placeholder-val="{{ false }}"><span class="pill p-peach" title="Dis-moi si tu l'as envoyée : elle ira dans le tableau de suivi">🔔 Envoyée ?</span></sc-if></span>
                 </button>
+                </sc-if>
               </sc-for>
             </div>
             </sc-if>
@@ -2914,29 +2934,40 @@ class Component extends DCLogic {
       adr: (() => {
         const a = s.adr; if (!a) return { show: false };
         const p = a.progres || {}; const enCours = !!p.en_cours;
-        const lignes = (p.trouvees || []).map((t) => ({ t: '✓ ' + t })).concat((p.non_trouvees || []).map((t) => ({ t: '✗ ' + t })))
-          .concat(s.adrBilan ? s.adrBilan.trouvees.map((t) => ({ t: '✓ ' + t })).concat(s.adrBilan.refusees.map((t) => ({ t: '✗ refusée : ' + t }))) : []);
+        const ligne = (t, tag, cls) => { const i = t.indexOf(' : '); return { entreprise: i > 0 ? t.slice(0, i) : t, adresse: i > 0 ? t.slice(i + 3) : '', tag, cls }; };
+        const lignes = (p.trouvees || []).map((t) => ligne(t, 'Adresse trouvée', 'p-green')).concat((p.non_trouvees || []).map((t) => ligne(t, 'Pas trouvée', 'p-rose')))
+          .concat(s.adrBilan ? s.adrBilan.trouvees.map((t) => ligne(t, 'Adresse trouvée', 'p-green')).concat(s.adrBilan.refusees.map((t) => ligne(t, 'Refusée', 'p-rose'))) : []);
         const reste = Math.max(a.max_par_jour - a.cherchees_aujourd_hui, 0);
+        const btn = a.sans_adresse > 0 || enCours || !!s.adrConsigne;
         return {
-          show: a.sans_adresse > 0 || enCours || lignes.length > 0,
-          texte: a.sans_adresse + " candidature(s) spontanée(s) sans adresse mail. L'IA cherche sur le web l'adresse publiée par chaque entreprise ; je relis la page citée et je refuse toute adresse qui n'y est pas écrite."
-            + (a.automatique ? ' Coût : environ 35 000 tokens par entreprise ; ' + reste + ' recherche(s) encore possible(s) aujourd\'hui.' : ''),
+          show: btn || lignes.length > 0, btn,
+          chips: [{ t: a.sans_adresse + ' sans adresse', title: "Candidatures spontanées sans adresse mail ni formulaire en ligne" }]
+            .concat(a.automatique ? [{ t: '≈ 35 000 tokens chacune', title: "Coût mesuré d'une recherche d'adresse" }, { t: reste + ' recherche(s) restante(s) aujourd\'hui', title: 'Plafond réglable : max_adresses_par_jour' }] : []),
           label: enCours ? 'Recherche en cours : ' + ((p.trouvees || []).length + (p.non_trouvees || []).length) + ' / ' + p.total + '…' : (a.automatique ? "Chercher les adresses avec l'IA" : "Préparer la demande pour mon IA"),
           off: enCours || a.sans_adresse === 0 || (a.automatique && reste === 0),
           chercher: () => this.chercherAdresses(),
           consigne: s.adrConsigne, copier: () => this.copy(s.adrConsigne, 'Copié'), importer: () => this.importerAdresses(),
-          lignes
+          lignes, lignesHas: lignes.length > 0
         };
       })(),
       envBar: (() => {
         const a = s.envApercu || { pretes: [], bloquees: [], reste_aujourd_hui: 0 };
         const e = s.env || {}; const p = s.envProg; const n = a.pretes.length;
         const enCours = !!(p && p.en_cours);
-        const bloq = a.bloquees.map((b) => ({ t: b.entreprise + ' : ' + b.raison }));
+        const TAG = (r) => (r.startsWith("pas d'adresse") ? 'Sans adresse' : r.startsWith('pas encore') ? 'À rédiger' : r.startsWith('CV et lettre') || r.includes('manquant') ? 'PDF à générer' : r === 'pas de mail' ? 'Mail à écrire' : 'Bloquée');
+        const bloq = a.bloquees.map((b) => b.formulaire
+          ? { entreprise: b.entreprise, tag: 'Formulaire en ligne', cls: 'p-accent', title: b.formulaire + ' : candidate toi-même avec « Télécharger CV + lettre et CV ATS »' }
+          : { entreprise: b.entreprise, tag: TAG(b.raison), cls: 'p-peach', title: b.raison });
         return {
           show: n > 0 || a.bloquees.length > 0 || !!p || !!(s.adr && s.adr.sans_adresse),
-          aide: !e.pret ? "Pour les envoyer d'un coup, configure d'abord ta boîte mail (Réglages > Configuration). Les candidatures à une offre, tu les envoies toi-même."
-            : 'Prêtes : ' + n + '. Elles partent depuis ' + e.adresse + ' avec deux pièces jointes (le CV et la lettre en un seul PDF, et le CV ATS), une copie pour toi, une pause entre deux mails (' + a.reste_aujourd_hui + ' encore possible(s) aujourd\'hui). Les candidatures à une offre, tu les envoies toi-même.',
+          chipsHas: !!e.pret, bloqHas: bloq.length > 0,
+          nTxt: n + ' prête' + (n > 1 ? 's' : ''), nCls: n > 0 ? 'p-green' : 'p-grey',
+          aide: !e.pret ? "Pour les envoyer d'un coup, configure d'abord ta boîte mail (Réglages > Configuration)." : '',
+          chips: !e.pret ? [] : [
+            { t: 'De : ' + e.adresse, title: "L'adresse d'où partent les mails" },
+            { t: '2 pièces jointes', title: 'Le CV et la lettre en un seul PDF, et le CV ATS' },
+          ].concat(e.copie_a_moi ? [{ t: 'Copie pour toi', title: 'Chaque mail t\'est aussi envoyé en copie cachée' }] : [])
+            .concat([{ t: 'Encore ' + a.reste_aujourd_hui + ' envoi' + (a.reste_aujourd_hui > 1 ? 's' : '') + ' aujourd\'hui', title: 'Une pause de ' + (e.pause_secondes || 30) + ' s entre deux mails' }]),
           demande: !!s.envAsk && n > 0, pasDemande: !(s.envAsk && n > 0),
           question: 'Envoyer maintenant ces ' + n + ' candidature(s) spontanée(s) ?',
           pretes: a.pretes.map((x) => ({ t: x.entreprise + ' → ' + x.destinataire })),
@@ -2944,7 +2975,7 @@ class Component extends DCLogic {
           label: !e.pret ? 'Configurer ma boîte mail' : (enCours ? 'Envoi en cours…' : 'Envoyer les ' + n + ' candidature(s) spontanée(s)'),
           off: e.pret ? (n === 0 || enCours) : false,
           envoyer: () => (e.pret ? this.demanderEnvoi() : this.ouvrirBoite()),
-          bloquees: bloq.length > 6 ? bloq.slice(0, 6).concat([{ t: '… et ' + (bloq.length - 6) + ' autre(s) pas encore prête(s).' }]) : bloq,
+          bloquees: bloq.length > 8 ? bloq.slice(0, 8).concat([{ entreprise: '… et ' + (bloq.length - 8) + ' autre(s)', tag: 'Pas prêtes', cls: 'p-grey', title: '' }]) : bloq,
           progres: p ? (p.en_cours ? 'Envoi en cours : ' + p.envoyes.length + ' / ' + p.total + ' (une pause entre deux mails)…' : (p.fin ? 'Terminé : ' + p.envoyes.length + ' / ' + p.total + ' envoyée(s).' : '')) : '',
           erreurs: ((p && p.erreurs) || []).map((t) => ({ t }))
         };
@@ -3873,8 +3904,12 @@ class Component extends DCLogic {
     /* dossiers */
     const liste = s.dossiers.filter((d) => FILT[s.filtre].includes(d.statut)).map((d) => ({
       id: d.id, entreprise: d.entreprise, poste: d.poste, statutLabel: LABELS[d.statut] || d.statut, pillCls: PILLS[d.statut] || 'p-grey',
-      hasEcarts: !!(d.ecarts && d.ecarts.length), envoi: !!d.envoi_a_confirmer && !(s.envoiIgnore || {})[d.id], cls: s.sel === d.id ? 'on' : '', open: () => this.openDossier(d.id)
+      hasEcarts: !!(d.ecarts && d.ecarts.length), envoi: !!d.envoi_a_confirmer && !(s.envoiIgnore || {})[d.id], cls: s.sel === d.id ? 'on' : '', open: () => this.openDossier(d.id),
+      spont: d.type === 'entreprise', isItem: true, isHead: false
     }));
+    // Deux groupes, les candidatures à une offre puis les spontanées, chacun sous son titre
+    const groupe = (titre, l) => (l.length ? [{ isHead: true, isItem: false, titre, n: l.length, id: 'h-' + titre }].concat(l) : []);
+    const listeAff = groupe('Offres', liste.filter((d) => !d.spont)).concat(groupe('Candidatures spontanées', liste.filter((d) => d.spont)));
     const filtres = [['traiter', 'À traiter'], ['valides', 'Validés'], ['envoyes', 'Envoyés'], ['supprimes', 'Supprimés']].map(([k, label]) => ({
       label, cls: s.filtre === k ? 'on' : '', pick: () => this.setState({ filtre: k })
     }));
@@ -4027,7 +4062,7 @@ class Component extends DCLogic {
       decide, busy: s.busy, annuler: () => this.annuler(), rejeterEntreprises: () => this.rejeterEntreprises(), rejeterLabel: 'Écarter les candidatures spontanées à trier (' + s.entreprises.filter((e) => e.statut !== 'peut_etre').length + ')',
       rejeterVisible: s.triMode === 'entreprises' && s.entreprises.some((e) => e.statut !== 'peut_etre'), onKey: (e) => this.onKey(e),
       /* dossiers */
-      filtres, liD: liste.length <= 4 ? 'd1' : (liste.length <= 7 ? 'd2' : 'd3'), listeDossiers: liste, listeHas: liste.length > 0,
+      filtres, liD: liste.length <= 4 ? 'd1' : (liste.length <= 7 ? 'd2' : 'd3'), listeDossiers: listeAff, listeHas: liste.length > 0,
       consigneD: s.consigneD || {}, consigneTexte: nAttente + (nAttente > 1 ? ' candidatures à faire rédiger' : ' candidature à faire rédiger') + ' par ' + this.iaInfo(s).court,
       lancerRedaction: () => this.rediger(), redigeLabel: s.redige ? 'Rédaction en cours…' : 'Lancer la rédaction', copierConsigneD: () => s.consigneD && this.copy(s.consigneD.consigne, 'Copié'),
       det, noDet: !dt, tabs, tabFiche: s.tab === 'fiche', tabCv: s.tab === 'cv' || s.tab === 'cvats', tabLettre: s.tab === 'lettre', tabMail: s.tab === 'mail', tabEntretien: s.tab === 'entretien', ent: entretienVue,

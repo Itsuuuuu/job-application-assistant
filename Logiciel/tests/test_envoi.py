@@ -137,6 +137,19 @@ def test_apercu_avant_le_oui(dossier_pret, tmp_path, monkeypatch):
     apercu = envoi.apercu()
     assert apercu["pretes"] == [{"id": "a", "entreprise": "Entreprise Test", "destinataire": "rh@entreprise.fr"}]
     assert [b["id"] for b in apercu["bloquees"]] == ["b"]  # l'offre n'apparaît pas du tout
+    assert apercu["bloquees"][0]["formulaire"] == ""
+
+
+def test_apercu_signale_le_formulaire(dossier_pret, tmp_path, monkeypatch):
+    """Entreprise qui demande son formulaire : l'interface le dit au lieu de « pas d'adresse »."""
+    from app.securite import ecrire_texte
+
+    monkeypatch.setattr("app.dossier.RACINE_CANDIDATURES", tmp_path / "candidatures")
+    b = dossier_valide(copie(dossier_pret, tmp_path, "../candidatures/candidatures_spontanees/b"), destinataire="")
+    chemin = fichier(b, "infos.yaml")
+    infos = yaml.safe_load(lire_texte(chemin)) | {"canal": "Page carrières de l'entreprise"}
+    ecrire_texte(chemin, yaml.safe_dump(infos, allow_unicode=True))
+    assert envoi.apercu()["bloquees"][0]["formulaire"] == "Page carrières de l'entreprise"
 
 
 def test_rien_sans_boite_configuree(dossier_pret):

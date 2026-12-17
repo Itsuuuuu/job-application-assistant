@@ -258,9 +258,13 @@ def apercu() -> dict:
         raison = probleme(dossier)
         if raison in ("déjà envoyée", "supprimée"):
             continue
-        ligne = {"id": dossier.name, "entreprise": _infos(dossier)["entreprise"]}
+        infos = _infos(dossier)
+        ligne = {"id": dossier.name, "entreprise": infos["entreprise"]}
         if raison:
-            bloquees.append(ligne | {"raison": raison})
+            # canal sans adresse mail (formulaire, page carrières) : tu candidates toi-même par ce canal
+            canal = infos.get("canal") or ""
+            formulaire = canal if canal and "@" not in canal and raison.startswith("pas d'adresse") else ""
+            bloquees.append(ligne | {"raison": raison, "formulaire": formulaire})
         else:
             pretes.append(ligne | {"destinataire": lire_mail(dossier)[0]})
     reste = max(charger_config().max_par_jour - envoyes_aujourd_hui(), 0)
