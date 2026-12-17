@@ -1084,6 +1084,12 @@ input[type=range]{accent-color:var(--btn)}
 .app .cols{grid-template-rows:minmax(0,1fr)!important;align-items:start!important;min-height:0}
 .app .cols>.listcol{display:flex;flex-direction:column;min-height:0;max-height:100%}
 .app .cols>.listcol>.listbox{flex:0 1 auto;min-height:0;overflow:auto}
+/* Un long panneau (envoi groupé, adresses) ne doit pas écraser la liste : toute la colonne défile d'un bloc,
+   chaque élément garde sa hauteur (avant, la liste devenait une bande illisible sous le panneau). */
+.app .cols>.listcol:has(>.notice){overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(60,80,120,.3) transparent;padding:2px 4px 12px;margin:-2px -4px 0}
+.app .cols>.listcol:has(>.notice)>*{flex-shrink:0}
+.app .cols>.listcol:has(>.notice)>.listbox{overflow:visible}
+.app .listcol .notice .btn{white-space:normal;line-height:1.25;padding-top:8px;padding-bottom:8px}
 /* Tri rapide : carte à taille raisonnable, ensemble centré */
 .app .page:has(.kbd-zone){align-items:center!important}
 .app .page:has(.kbd-zone) .kbd-zone{justify-content:center;max-height:100%}
