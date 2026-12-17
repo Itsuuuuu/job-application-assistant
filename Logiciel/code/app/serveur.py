@@ -30,7 +30,7 @@ from app.reglages import Reglages, charger_reglages, enregistrer_reglages
 from app.securite import lire_octets, lire_texte
 from app.tri import a_trier, annuler, decider, entreprises_a_trier, rejeter_toutes_entreprises
 from app.validation import (STATUTS_CHOISIS, consigne_dossiers_en_attente, dossiers_en_attente, lister_dossiers,
-                            marquer, tous_les_dossiers)
+                            marquer, renommer, tous_les_dossiers)
 from app.villes import suggerer
 
 INTERFACE = CODE / "interface"
@@ -592,6 +592,13 @@ def dossier_mailto(id_):
         raise ValueError("Pas encore de mail : génère-le d'abord.")
     automatique.remarquer_ouverture_mail(dossier)
     return jsonify(lien=lien_mailto(dossier))
+
+
+@app.put("/api/dossiers/<id_>/nom")
+def dossier_nom(id_):
+    d = corps()
+    renommer(_dossier(id_), str(d.get("entreprise", "")), str(d.get("poste", "")))
+    return jsonify(ok=True)
 
 
 @app.post("/api/dossiers/<id_>/statut")

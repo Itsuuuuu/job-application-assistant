@@ -256,3 +256,39 @@ def test_sans_cv_ats_pas_d_envoi(boite, dossier_pret):
     a = dossier_valide(dossier_pret)
     fichier(a, "cv_ats.pdf").unlink()
     assert envoi.probleme(a) == "cv_ats.pdf manquant (génère les documents)"
+
+
+def test_corriger_le_nom_d_un_dossier(dossier_pret, monkeypatch):
+    """Dossier « À identifier » : le nom corrigé va dans les infos, la fiche et le suivi ; les documents ne bougent pas."""
+    from app.dossier import A_IDENTIFIER
+    from app.serveur import app
+    from app.validation import _infos, lister_dossiers, renommer
+
+    monkeypatch.setattr("app.dossier.RACINE_CANDIDATURES", dossier_pret.parent.parent)
+    monkeypatch.setattr("app.validation.tous_les_dossiers", lambda racine=None: [dossier_pret])
+    from app.securite import ecrire_texte
+
+    dossier_valide(dossier_pret, spontanee=False)
+    ecrire_texte(fichier(dossier_pret, "fiche.md"), "## Poste\n\n- **Entreprise** : À identifier\n- **Poste** : Stage\n"
+                 "\n## Entreprise\n\n- Une entreprise.\n")
+    suivi.ajouter_depuis_dossier(dossier_pret)
+    mail_avant = lire_texte(fichier(dossier_pret, "mail.txt"))
+
+    for vide in ("", "   ", A_IDENTIFIER):
+        with pytest.raises(ValueError, match="nom de l'entreprise"):
+            renommer(dossier_pret, vide)
+    renommer(dossier_pret, "  Entreprise   Corrigée ", "Stage développeur")
+    infos = _infos(dossier_pret)
+    assert (infos["entreprise"], infos["poste"]) == ("Entreprise Corrigée", "Stage développeur")
+    fiche = lire_texte(fichier(dossier_pret, "fiche.md"))
+    assert "- **Entreprise** : Entreprise Corrigée\n- **Poste** : Stage développeur\n" in fiche
+    assert "- Une entreprise." in fiche
+    assert [(l["entreprise"], l["poste"]) for l in suivi.lister()] == [("Entreprise Corrigée", "Stage développeur")]
+    assert lire_texte(fichier(dossier_pret, "mail.txt")) == mail_avant
+
+    renommer(dossier_pret, "Autre Nom")  # poste vide : on garde l'ancien
+    assert _infos(dossier_pret)["poste"] == "Stage développeur"
+
+    r = app.test_client().put(f"/api/dossiers/{dossier_pret.name}/nom", json={"entreprise": "Par la route", "poste": ""})
+    assert r.status_code == 200 and lister_dossiers()[0]["entreprise"] == "Par la route"
+    assert app.test_client().put(f"/api/dossiers/{dossier_pret.name}/nom", json={"entreprise": ""}).status_code == 400

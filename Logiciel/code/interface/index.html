@@ -1100,6 +1100,8 @@ input[type=range]{accent-color:var(--btn)}
 .app .spbox .sprow .pill{flex:none;font-size:11.5px;padding:2px 9px}
 .app .listbox .lhead{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2);padding:10px 12px 4px;display:flex;justify-content:space-between}
 .app .listbox .lhead:first-child{padding-top:6px}
+.app .nomedit{flex:none;border:0;background:transparent;color:var(--ink2);padding:5px;border-radius:8px;cursor:pointer;display:inline-flex}
+.app .nomedit:hover{background:rgba(60,60,67,.08);color:var(--ink)}
 /* Tri rapide : carte à taille raisonnable, ensemble centré */
 .app .page:has(.kbd-zone){align-items:center!important}
 .app .page:has(.kbd-zone) .kbd-zone{justify-content:center;max-height:100%}
@@ -1884,8 +1886,21 @@ input[type=range]{accent-color:var(--btn)}
             <div class="card">
               <div class="row" style="justify-content:space-between;align-items:flex-start;margin-bottom:20px">
                 <div>
-                  <h2 style="font-size:21px;letter-spacing:-.022em">{{det.entreprise}}</h2>
-                  <div class="sub" style="font-size:14px">{{det.poste}}</div>
+                  <sc-if value="{{nomEd.off}}" hint-placeholder-val="{{ true }}">
+                    <div class="row" style="gap:8px;flex-wrap:nowrap;align-items:center">
+                      <h2 style="font-size:21px;letter-spacing:-.022em">{{det.entreprise}}</h2>
+                      <button class="nomedit" onClick="{{nomEd.ouvrir}}" title="Corriger le nom de l'entreprise ou le poste" aria-label="Modifier le nom"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>
+                    </div>
+                    <div class="sub" style="font-size:14px">{{det.poste}}</div>
+                  </sc-if>
+                  <sc-if value="{{nomEd.on}}" hint-placeholder-val="{{ false }}">
+                    <div class="stack" style="gap:8px;width:340px;max-width:100%">
+                      <input class="field" type="text" placeholder="Entreprise" aria-label="Entreprise" value="{{nomEd.entreprise}}" onInput="{{nomEd.setEntreprise}}" onKeyDown="{{nomEd.key}}">
+                      <input class="field" type="text" placeholder="Poste" aria-label="Poste" value="{{nomEd.poste}}" onInput="{{nomEd.setPoste}}" onKeyDown="{{nomEd.key}}">
+                      <div class="sub" style="font-size:12.5px">La fiche et le tableau de suivi prennent ce nom. La lettre, le mail et les PDF ne changent pas.</div>
+                      <div class="row" style="gap:8px"><button class="btn btn-green" onClick="{{nomEd.enregistrer}}">Enregistrer</button><button class="btn btn-rose" onClick="{{nomEd.annuler}}">Annuler</button></div>
+                    </div>
+                  </sc-if>
                   <div style="margin-top:8px"><span class="pill {{det.pillCls}}">{{det.statutLabel}}</span></div>
                 </div>
                 <div class="tools">
@@ -3411,6 +3426,11 @@ class Component extends DCLogic {
   }
 
   /* ---------- dossiers ---------- */
+  async renommer() {
+    const n = this.state.nomEdit; if (!n) return;
+    const r = await this.safe(() => API.dossiers.nom(n.id, { entreprise: n.entreprise, poste: n.poste }));
+    if (r) { this.setState({ nomEdit: null }); this.say('Nom enregistré'); this.refreshDossiers(); }
+  }
   async statut(s, msg) {
     const id = this.state.sel;
     const r = await this.safe(() => API.dossiers.statut(id, s));
@@ -3923,6 +3943,15 @@ class Component extends DCLogic {
       noEnvoye: dt.statut === 'envoye' || dt.statut === 'supprime' || dt.statut === 'attente_claude',
       noSupprimer: dt.statut === 'supprime'
     }) : null;
+    const ne = s.nomEdit && det && s.nomEdit.id === s.sel ? s.nomEdit : null;
+    const majNom = (patch) => this.setState({ nomEdit: Object.assign({}, this.state.nomEdit, patch) });
+    const nomEd = {
+      on: !!ne, off: !ne, entreprise: ne ? ne.entreprise : '', poste: ne ? ne.poste : '',
+      ouvrir: () => this.setState({ nomEdit: { id: s.sel, entreprise: det.entreprise === 'À identifier' ? '' : det.entreprise, poste: det.poste === 'À identifier' ? '' : det.poste } }),
+      setEntreprise: (e) => majNom({ entreprise: e.target.value }), setPoste: (e) => majNom({ poste: e.target.value }),
+      key: (e) => { if (e.key === 'Enter') { e.preventDefault(); this.renommer(); } else if (e.key === 'Escape') this.setState({ nomEdit: null }); },
+      enregistrer: () => this.renommer(), annuler: () => this.setState({ nomEdit: null })
+    };
     const tabs = [['fiche', 'Fiche'], ['cv', 'CV'], ['cvats', 'CV ATS'], ['lettre', 'Lettre'], ['mail', 'Mail'], ['entretien', 'Entretien']].map(([k, label]) => ({
       label, cls: s.tab === k ? 'on' : '', pick: () => { this.setState({ tab: k }); if (k === 'entretien') this.loadEntretien(); }
     }));
@@ -4062,7 +4091,7 @@ class Component extends DCLogic {
       decide, busy: s.busy, annuler: () => this.annuler(), rejeterEntreprises: () => this.rejeterEntreprises(), rejeterLabel: 'Écarter les candidatures spontanées à trier (' + s.entreprises.filter((e) => e.statut !== 'peut_etre').length + ')',
       rejeterVisible: s.triMode === 'entreprises' && s.entreprises.some((e) => e.statut !== 'peut_etre'), onKey: (e) => this.onKey(e),
       /* dossiers */
-      filtres, liD: liste.length <= 4 ? 'd1' : (liste.length <= 7 ? 'd2' : 'd3'), listeDossiers: listeAff, listeHas: liste.length > 0,
+      nomEd, filtres, liD: liste.length <= 4 ? 'd1' : (liste.length <= 7 ? 'd2' : 'd3'), listeDossiers: listeAff, listeHas: liste.length > 0,
       consigneD: s.consigneD || {}, consigneTexte: nAttente + (nAttente > 1 ? ' candidatures à faire rédiger' : ' candidature à faire rédiger') + ' par ' + this.iaInfo(s).court,
       lancerRedaction: () => this.rediger(), redigeLabel: s.redige ? 'Rédaction en cours…' : 'Lancer la rédaction', copierConsigneD: () => s.consigneD && this.copy(s.consigneD.consigne, 'Copié'),
       det, noDet: !dt, tabs, tabFiche: s.tab === 'fiche', tabCv: s.tab === 'cv' || s.tab === 'cvats', tabLettre: s.tab === 'lettre', tabMail: s.tab === 'mail', tabEntretien: s.tab === 'entretien', ent: entretienVue,

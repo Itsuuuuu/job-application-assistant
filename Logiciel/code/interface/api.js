@@ -526,6 +526,12 @@
       const mail = detailDe(d).mail;
       return { lien: 'mailto:' + encodeURIComponent(mail.destinataire) + '?subject=' + encodeURIComponent(mail.objet) + '&body=' + encodeURIComponent(mail.corps) };
     }
+    if ((m = path.match(/^\/api\/dossiers\/([^/]+)\/nom$/))) {
+      const d = trouveDossier(decodeURIComponent(m[1]));
+      if (!(body.entreprise || '').trim()) throw new Error("Écris le nom de l'entreprise.");
+      d.entreprise = body.entreprise.trim(); if ((body.poste || '').trim()) d.poste = body.poste.trim();
+      return { ok: true };
+    }
     if ((m = path.match(/^\/api\/dossiers\/([^/]+)\/statut$/))) {
       const d = trouveDossier(decodeURIComponent(m[1]));
       d.statut = body.statut;
@@ -720,6 +726,7 @@
       entretien: (id) => request('GET', '/api/dossiers/' + enc(id) + '/entretien'),
       preparerEntretien: (id) => request('POST', '/api/dossiers/' + enc(id) + '/entretien'),
       statut: (id, statut) => request('POST', '/api/dossiers/' + enc(id) + '/statut', { statut }),
+      nom: (id, corps) => request('PUT', '/api/dossiers/' + enc(id) + '/nom', corps),
     },
     reglages: {
       get: () => request('GET', '/api/reglages'),

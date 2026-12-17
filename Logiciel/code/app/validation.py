@@ -75,6 +75,37 @@ def marquer(dossier: Path, nouveau: str) -> None:
     ecrire_texte(chemin, yaml.safe_dump(infos, allow_unicode=True, sort_keys=False))
 
 
+def renommer(dossier: Path, entreprise: str, poste: str = "", memoire=None) -> None:
+    """Corrige le nom de l'entreprise (et le poste) écrits dans le dossier : infos, fiche et ligne du suivi.
+    Les documents déjà générés (lettre, mail, PDF) ne changent pas : à toi de les régénérer s'il le faut."""
+    from app.memoire import Memoire
+
+    entreprise, poste = " ".join(entreprise.split()), " ".join(poste.split())
+    if not entreprise or entreprise == _dossier.A_IDENTIFIER:
+        raise ValueError("Écris le nom de l'entreprise.")
+    if len(entreprise) > 80 or len(poste) > 160:
+        raise ValueError("Nom trop long (80 caractères pour l'entreprise, 160 pour le poste).")
+    dossier = Path(dossier)
+    infos = _infos(dossier)
+    infos["entreprise"] = entreprise
+    if poste:
+        infos["poste"] = poste
+    ecrire_texte(fichier(dossier, "infos.yaml"), yaml.safe_dump(infos, allow_unicode=True, sort_keys=False))
+    fiche = fichier(dossier, "fiche.md")
+    if fiche.exists():  # les deux lignes du haut de la fiche, rien d'autre
+        lignes = lire_texte(fiche).split("\n")
+        for etiquette, valeur in (("- **Entreprise** : ", entreprise), ("- **Poste** : ", infos["poste"])):
+            i = next((n for n, l in enumerate(lignes) if l.startswith(etiquette)), None)
+            if i is not None:
+                lignes[i] = etiquette + valeur
+        ecrire_texte(fiche, "\n".join(lignes))
+    memoire = memoire or Memoire()
+    spontanee = infos.get("type") == "candidature_spontanee"
+    with memoire.connexion:  # déjà dans le tableau de suivi : même nom partout
+        memoire.connexion.execute("UPDATE suivi SET entreprise = ?, poste = ? WHERE dossier = ?",
+                                  (entreprise, "" if spontanee else infos["poste"], dossier.name))
+
+
 def dossiers_en_attente(racine: Path | None = None) -> list[Path]:
     """Dossiers créés par le tri qui attendent la rédaction par Claude (pas encore de contenu.yaml)."""
     return [d for d in tous_les_dossiers(racine) if statut(d) == "attente_claude"]
