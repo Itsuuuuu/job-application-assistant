@@ -21,6 +21,7 @@ from datetime import datetime
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
 from pathlib import Path
+from urllib.parse import urlparse
 
 import keyring
 import yaml
@@ -266,7 +267,11 @@ def apercu() -> dict:
             formulaire = canal if canal and "@" not in canal and raison.startswith("pas d'adresse") else ""
             bloquees.append(ligne | {"raison": raison, "formulaire": formulaire})
         else:
-            pretes.append(ligne | {"destinataire": lire_mail(dossier)[0]})
+            destinataire = lire_mail(dossier)[0]
+            trouvee = infos.get("adresse_trouvee") or {}  # d'où vient l'adresse, si c'est la recherche qui l'a mise
+            page = trouvee.get("page", "") if str(trouvee.get("email", "")).lower() == destinataire.lower() else ""
+            pretes.append(ligne | {"destinataire": destinataire, "page": page,
+                                   "source": urlparse(page).netloc.removeprefix("www.") if page else ""})
     reste = max(charger_config().max_par_jour - envoyes_aujourd_hui(), 0)
     return {"pretes": pretes, "bloquees": bloquees, "reste_aujourd_hui": reste}
 

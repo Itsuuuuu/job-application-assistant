@@ -58,9 +58,30 @@ def emails_de(texte: str) -> list[str]:
     return list(dict.fromkeys(e.lower().rstrip(".") for e in EMAIL.findall(texte) if not EXCLUS.search(e)))
 
 
+# Mots d'une adresse de service (dgrh.relations_ecoles@...) : avec eux, plusieurs mots ne sont pas un nom de personne
+SERVICES = set(PREFERES) | {"dgrh", "drh", "grh", "relations", "relation", "ecole", "ecoles", "stage", "stages",
+                            "alternance", "alternances", "apprentissage", "service", "services", "equipe", "team",
+                            "admin", "administration", "candidat", "candidats", "jeunes", "diplomes", "campus"}
+
+
 def _personnelle(email: str) -> bool:
-    """prenom.nom@... : adresse d'une personne, pas de l'entreprise (on ne s'en sert pas)."""
-    return bool(re.fullmatch(r"[a-z]+[._-][a-z]+", email.split("@")[0])) and email.split("@")[0] not in PREFERES
+    """prenom.nom@, prenom.nom-compose@... : adresse d'une personne, pas de l'entreprise (on ne s'en sert pas)."""
+    local = email.split("@")[0]
+    if local in PREFERES or not re.fullmatch(r"[a-z]+(?:[._-][a-z]+)+", local):
+        return False
+    return not any(mot in SERVICES or any(mot.startswith(p) for p in PREFERES if len(p) > 3)
+                   for mot in re.split(r"[._-]", local))
+
+
+def _base(domaine: str) -> str:
+    """recrutement.exemple.fr -> exemple.fr (les deux derniers morceaux du nom de domaine)."""
+    return ".".join(domaine.lower().split(":")[0].removeprefix("www.").split(".")[-2:])
+
+
+def meme_domaine(email: str, url: str) -> bool:
+    """L'adresse est-elle sur le domaine du site qui la publie ? Un annuaire d'entreprises, un
+    communiqué de presse ou le site d'un tiers recopient des adresses parfois périmées : on ne les garde pas."""
+    return bool(email and url) and _base(email.split("@")[-1]) == _base(urlparse(url).netloc)
 
 
 def meilleure(emails: list[str], domaine: str = "") -> str | None:
@@ -109,7 +130,8 @@ CONSIGNE = """Trouve l'adresse e-mail publiée par l'entreprise elle-même pour 
 Entreprise : {nom}
 Adresse : {adresse}
 SIRET : {siret}
-Cherche sur son site officiel (pages contact, mentions légales, recrutement) ou une page officielle qui la cite.
+Cherche sur son site officiel (pages contact, mentions légales, recrutement) : l'adresse doit être sur le même domaine
+que la page (pas d'annuaire d'entreprises, ni de communiqué de presse, ni d'adresse d'une personne nommée).
 N'invente jamais d'adresse et ne la déduis pas d'un format (pas de prenom.nom@...) : elle doit être écrite sur la page.
 Réponds uniquement par un JSON, sans texte autour :
 {{"email": "adresse trouvée", "url": "adresse exacte de la page où elle est écrite"}} ou {{"email": null}}"""
@@ -139,14 +161,17 @@ def trouver(entreprise: dict, lancer=None, ia: bool = True) -> dict:
     if not propose:
         return {"email": None, "raison": "aucune adresse publiée trouvée"}
     email, url = propose
-    if not _personnelle(email) and verifier(email, url, entreprise):
+    if not _personnelle(email) and meme_domaine(email, url) and verifier(email, url, entreprise):
         return {"email": email, "page": url, "methode": "recherche web (vérifiée)"}
     # L'adresse proposée n'est pas sur la page ; si la page est bien celle de l'entreprise, on prend une adresse qui y est
     page = lire_page(url)
     if page and cite_l_entreprise(page, entreprise):
         autre = meilleure(emails_de(page), urlparse(url).netloc.removeprefix("www."))
-        if autre:
+        if autre and meme_domaine(autre, url):
             return {"email": autre, "page": url, "methode": "page trouvée par la recherche web (vérifiée)"}
+        if not meme_domaine(email, url) and email in emails_de(page):
+            return {"email": None, "raison": f"adresse proposée ({email}) lue sur un autre site que celui de "
+                                             f"l'entreprise ({urlparse(url).netloc}, annuaire ou tiers, parfois périmé) : refusée"}
     return {"email": None, "raison": f"adresse proposée ({email}) introuvable sur la page citée, ou page d'une autre "
                                      "entreprise : refusée"}
 
@@ -241,7 +266,8 @@ def consigne_copier_coller() -> str:
     lignes = [f'- "{d.name}" : {e["nom"]}, {e.get("adresse") or "adresse non précisée"}'
               for d in sans_adresse() for e in [_entreprise(d)]]
     return ("Pour chaque entreprise ci-dessous, trouve sur le web l'adresse e-mail publiée par l'entreprise elle-même "
-            "(contact, recrutement). N'invente rien, pas de prenom.nom@ deviné : l'adresse doit être écrite sur la page. "
+            "(contact, recrutement), sur son propre site : pas d'annuaire d'entreprises ni de communiqué de presse. "
+            "N'invente rien, pas de prenom.nom@ deviné : l'adresse doit être écrite sur la page, sur le même domaine. "
             "Écris le résultat dans code/donnees/adresses.json au format "
             '{"<dossier>": {"email": "...", "url": "page où elle est écrite"}} (null si rien).\n' + "\n".join(lignes))
 
@@ -257,7 +283,7 @@ def importer() -> dict:
         email, page = str(propose.get("email") or "").lower(), str(propose.get("url") or "")
         if not email:
             continue
-        ok = not _personnelle(email) and verifier(email, page, _entreprise(dossier))
+        ok = not _personnelle(email) and meme_domaine(email, page) and verifier(email, page, _entreprise(dossier))
         appliquer(dossier, {"email": email, "page": page, "methode": "copier-coller (vérifiée)"} if ok else
                   {"email": None, "raison": f"{email} introuvable sur la page citée : refusée"})
         bilan["trouvees" if ok else "refusees"].append(f"{dossier.name} : {email}")

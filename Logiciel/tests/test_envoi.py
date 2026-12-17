@@ -135,9 +135,24 @@ def test_apercu_avant_le_oui(dossier_pret, tmp_path, monkeypatch):
     dossier_valide(copie(a, tmp_path, "../candidatures/candidatures_spontanees/b"), destinataire="")
     dossier_valide(copie(a, tmp_path, "../candidatures/candidatures/offre"), spontanee=False)
     apercu = envoi.apercu()
-    assert apercu["pretes"] == [{"id": "a", "entreprise": "Entreprise Test", "destinataire": "rh@entreprise.fr"}]
+    assert apercu["pretes"] == [{"id": "a", "entreprise": "Entreprise Test", "destinataire": "rh@entreprise.fr",
+                                 "page": "", "source": ""}]  # adresse écrite à la main : pas de source
     assert [b["id"] for b in apercu["bloquees"]] == ["b"]  # l'offre n'apparaît pas du tout
     assert apercu["bloquees"][0]["formulaire"] == ""
+
+
+def test_apercu_donne_la_source_de_l_adresse(dossier_pret, tmp_path, monkeypatch):
+    """Adresse trouvée par la recherche : le panneau montre le site d'où elle vient, pour que tu en juges."""
+    from app.securite import ecrire_texte
+
+    monkeypatch.setattr("app.dossier.RACINE_CANDIDATURES", tmp_path / "candidatures")
+    a = dossier_valide(copie(dossier_pret, tmp_path, "../candidatures/candidatures_spontanees/a"))
+    chemin = fichier(a, "infos.yaml")
+    infos = yaml.safe_load(lire_texte(chemin)) | {"adresse_trouvee": {"email": "rh@entreprise.fr",
+                                                                       "page": "https://www.entreprise.fr/contact"}}
+    ecrire_texte(chemin, yaml.safe_dump(infos, allow_unicode=True))
+    pretes = envoi.apercu()["pretes"]
+    assert (pretes[0]["source"], pretes[0]["page"]) == ("entreprise.fr", "https://www.entreprise.fr/contact")
 
 
 def test_apercu_signale_le_formulaire(dossier_pret, tmp_path, monkeypatch):

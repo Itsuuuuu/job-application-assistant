@@ -203,7 +203,10 @@ sans « H/F », même contrat) n'est gardée qu'une fois, depuis la première so
 ## Adresses des candidatures spontanées (`code/app/adresses.py`)
 Les sources n'en donnent pas. Code d'abord (pages contact / mentions légales du site connu, 0 token), sinon Claude (Haiku)
 avec la recherche web pour seul outil donne une adresse ET la page où elle est écrite ; le code relit la page : l'adresse
-doit y être écrite et la page doit citer l'entreprise (nom ou SIREN), sinon refus. Jamais d'adresse personnelle devinée.
+doit y être écrite, la page doit citer l'entreprise (nom ou SIREN) et l'adresse doit être sur le domaine de la page
+(`adresses.meme_domaine` : un annuaire d'entreprises avait donné une adresse périmée, mail refusé le 2026-12-16),
+sinon refus. Jamais d'adresse de personne (`_personnelle`, noms composés compris), devinée ou non. Le panneau d'envoi
+montre la page source de chaque adresse trouvée.
 ≈ 35 000 tokens par entreprise (mesuré) : plafond `max_adresses_par_jour` (3 par défaut).
 
 ## Imports (`code/app/imports.py`), proposés à la première utilisation (fenêtre « Bienvenue »)

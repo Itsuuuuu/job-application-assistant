@@ -15,8 +15,10 @@ from tests.test_envoi import copie, dossier_valide
 PAGES = {
     "https://www.acme.fr/": "<p>Bienvenue</p>",
     "https://www.acme.fr/contact": "Écrivez-nous : contact [at] acme.fr ou recrutement@acme.fr. Photo : logo@2x.png",
-    "https://annuaire.exemple/acme": "ACME (Entreprise Test) — RH : rh@acme.fr",
-    "https://autre.exemple/mentions": "Éditeur : SIREN 123 456 789. Écrire à support@data-concept.fr",
+    "https://www.acme.fr/recrutement": "ACME (Entreprise Test) — RH : rh@acme.fr",
+    "https://annuaire.exemple/acme": "Annuaire : ACME (Entreprise Test), contact rh@acme.fr",
+    "https://presse.exemple/communique": "ACME (Entreprise Test) : contact presse marie.durand-petit@acme.fr",
+    "https://www.data-concept.fr/mentions": "Éditeur : SIREN 123 456 789. Écrire à support@data-concept.fr",
     "https://pasla.exemple/": "Société Bidule — contact@bidule.fr",
     "https://annuaire.exemple/vide": "Rien ici",
 }
@@ -54,7 +56,7 @@ def test_site_connu_sans_ia(web):
 
 
 def test_ia_recherche_web_puis_verification(web):
-    lancer = ia('Voici : {"email": "rh@acme.fr", "url": "https://annuaire.exemple/acme"}')
+    lancer = ia('Voici : {"email": "rh@acme.fr", "url": "https://www.acme.fr/recrutement"}')
     resultat = adresses.trouver({"nom": "Acme", "adresse": "Le Havre", "id": "siret:123", "site": ""}, lancer)
     assert resultat["email"] == "rh@acme.fr" and resultat["methode"] == "recherche web (vérifiée)"
     consigne, options = lancer.appels[0]
@@ -65,8 +67,8 @@ def test_ia_recherche_web_puis_verification(web):
 def test_page_de_l_entreprise_mais_adresse_proposee_absente(web):
     """L'IA a trouvé la bonne page (SIREN cité) mais une adresse qui n'y est pas : on prend celle qui y est écrite."""
     resultat = adresses.trouver({"nom": "Data Concept", "id": "siret:12345678900011", "site": ""},
-                                ia('{"email": "invente@autre.exemple", "url": "https://autre.exemple/mentions"}'))
-    assert resultat == {"email": "support@data-concept.fr", "page": "https://autre.exemple/mentions",
+                                ia('{"email": "invente@autre.exemple", "url": "https://www.data-concept.fr/mentions"}'))
+    assert resultat == {"email": "support@data-concept.fr", "page": "https://www.data-concept.fr/mentions",
                         "methode": "page trouvée par la recherche web (vérifiée)"}
 
 
@@ -89,8 +91,41 @@ def test_adresse_inventee_ou_personnelle_refusee(web, reponse, raison):
 def test_adresse_personnelle_jamais_gardee(web):
     """L'IA propose prenom.nom@ : refusée ; la page est bien celle de l'entreprise, on prend l'adresse RH qui y est."""
     resultat = adresses.trouver({"nom": "Acme", "site": ""},
-                                ia('{"email": "marie.durand@acme.fr", "url": "https://annuaire.exemple/acme"}'))
+                                ia('{"email": "marie.durand@acme.fr", "url": "https://www.acme.fr/recrutement"}'))
     assert resultat["email"] == "rh@acme.fr"
+
+
+def test_adresse_d_un_annuaire_refusee(web):
+    """Annuaire d'entreprises : l'adresse y est écrite et la page cite l'entreprise, mais ce n'est pas son site
+    (une adresse ainsi recopiée était périmée : « 550 Recipient not found »)."""
+    resultat = adresses.trouver({"nom": "Acme", "site": ""},
+                                ia('{"email": "rh@acme.fr", "url": "https://annuaire.exemple/acme"}'))
+    assert resultat["email"] is None and "annuaire ou tiers" in resultat["raison"]
+
+
+def test_personne_nommee_dans_un_communique_refusee(web):
+    resultat = adresses.trouver({"nom": "Acme", "site": ""},
+                                ia('{"email": "marie.durand-petit@acme.fr", "url": "https://presse.exemple/communique"}'))
+    assert resultat["email"] is None
+
+
+@pytest.mark.parametrize("email, personnelle", [
+    ("jean.dupont@acme.fr", True), ("marie.durand-petit@acme.fr", True), ("anne-marie.de-la-tour@acme.fr", True),
+    ("dgrh.relations_ecoles@acme.fr", False), ("recrutement.normandie@acme.fr", False), ("contact-rh@acme.fr", False),
+    ("rh@acme.fr", False), ("contact@acme.fr", False),
+])
+def test_adresses_de_personnes_et_de_services(email, personnelle):
+    assert adresses._personnelle(email) is personnelle
+
+
+@pytest.mark.parametrize("email, url, ok", [
+    ("dgrh@banque.fr", "https://www.recrutement.banque.fr/nous-contacter/", True),
+    ("rh@acme.fr", "https://acme.fr/contact", True),
+    ("dn@groupe.com", "https://www.annuaire.fr/entreprise", False),
+    ("presse@chaine.fr", "https://www.chainepro.fr/contenu-de-presse/1", False),
+])
+def test_meme_domaine(email, url, ok):
+    assert adresses.meme_domaine(email, url) is ok
 
 
 def test_seuls_la_recherche_web_et_la_lecture_de_pages_sont_permises():
@@ -112,10 +147,10 @@ def test_completer_met_l_adresse_dans_le_mail_et_respecte_le_plafond(web, sponta
     a, b, deja = spontanees
     assert [d.name for d in adresses.sans_adresse()] == ["a", "b"]  # c a déjà une adresse
     enregistrer_reglages(Reglages(max_adresses_par_jour=1))
-    adresses.completer(ia('{"email": "rh@acme.fr", "url": "https://annuaire.exemple/acme"}'))
+    adresses.completer(ia('{"email": "rh@acme.fr", "url": "https://www.acme.fr/recrutement"}'))
     assert lire_mail(a)[0] == "rh@acme.fr"
     infos = yaml.safe_load(lire_texte(fichier(a, "infos.yaml")))
-    assert infos["adresse_trouvee"] == {"email": "rh@acme.fr", "page": "https://annuaire.exemple/acme",
+    assert infos["adresse_trouvee"] == {"email": "rh@acme.fr", "page": "https://www.acme.fr/recrutement",
                                         "methode": "recherche web (vérifiée)"}
     assert lire_mail(b)[0] == ""  # plafond du jour : 1
     enregistrer_reglages(Reglages(max_adresses_par_jour=5))
@@ -132,11 +167,11 @@ def test_copier_coller_consigne_puis_import_verifie(web, spontanees):
     assert '"a"' in consigne and '"b"' in consigne and "adresses.json" in consigne
     adresses.FICHIER_MANUEL.parent.mkdir(parents=True, exist_ok=True)
     adresses.FICHIER_MANUEL.write_text(json.dumps({
-        "a": {"email": "rh@acme.fr", "url": "https://annuaire.exemple/acme"},
-        "b": {"email": "invente@acme.fr", "url": "https://annuaire.exemple/acme"}}), encoding="utf-8")
+        "a": {"email": "rh@acme.fr", "url": "https://www.acme.fr/recrutement"},
+        "b": {"email": "rh@acme.fr", "url": "https://annuaire.exemple/acme"}}), encoding="utf-8")
     bilan = adresses.importer()
-    assert bilan == {"trouvees": ["a : rh@acme.fr"], "refusees": ["b : invente@acme.fr"]}
-    assert lire_mail(a)[0] == "rh@acme.fr" and not lire_mail(b)[0].startswith("invente")
+    assert bilan == {"trouvees": ["a : rh@acme.fr"], "refusees": ["b : rh@acme.fr"]}  # b : lue sur un annuaire
+    assert lire_mail(a)[0] == "rh@acme.fr" and lire_mail(b)[0] == ""
 
 
 def test_canal_formulaire_pas_de_recherche_d_adresse(spontanees):

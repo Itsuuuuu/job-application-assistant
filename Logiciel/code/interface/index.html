@@ -1098,6 +1098,7 @@ input[type=range]{accent-color:var(--btn)}
 .app .spbox .sp-n{font-size:13.5px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
 .app .spbox .sp-a{font-size:12px;color:var(--ink2);overflow-wrap:anywhere}
 .app .spbox .sprow .pill{flex:none;font-size:11.5px;padding:2px 9px}
+.app .spbox a.sp-src{color:var(--tint,#2F7CF6);text-decoration:none}.app .spbox a.sp-src:hover{text-decoration:underline}
 .app .listbox .lhead{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2);padding:10px 12px 4px;display:flex;justify-content:space-between}
 .app .listbox .lhead:first-child{padding-top:6px}
 .app .nomedit{flex:none;border:0;background:transparent;color:var(--ink2);padding:5px;border-radius:8px;cursor:pointer;display:inline-flex}
@@ -1834,6 +1835,9 @@ input[type=range]{accent-color:var(--btn)}
                   </div>
                 </sc-if>
                 <sc-if value="{{envBar.pasDemande}}" hint-placeholder-val="{{ true }}"><button class="btn btn-primary" onClick="{{envBar.envoyer}}" disabled="{{envBar.off}}">{{envBar.label}}</button></sc-if>
+                <sc-if value="{{envBar.pretesHas}}" hint-placeholder-val="{{ false }}">
+                  <div class="sprows"><sc-for list="{{envBar.pretesL}}" as="p" hint-placeholder-count="2"><div class="sprow"><span class="stack" style="gap:1px;min-width:0"><span class="sp-n">{{p.entreprise}}</span><span class="sp-a">{{p.dest}}</span><sc-if value="{{p.lien}}" hint-placeholder-val="{{ true }}"><a class="sp-a sp-src" href="{{p.lien}}" target="_blank" rel="noopener" title="La page où l'adresse est écrite : vérifie-la avant d'envoyer">source : {{p.source}} ↗</a></sc-if><sc-if value="{{p.main}}" hint-placeholder-val="{{ false }}"><span class="sp-a">adresse écrite par toi</span></sc-if></span><span class="pill p-green">Prête</span></div></sc-for></div>
+                </sc-if>
                 <sc-if value="{{envBar.bloqHas}}" hint-placeholder-val="{{ false }}">
                   <div class="sprows"><sc-for list="{{envBar.bloquees}}" as="b" hint-placeholder-count="3"><div class="sprow" title="{{b.title}}"><span class="sp-n">{{b.entreprise}}</span><span class="pill {{b.cls}}">{{b.tag}}</span></div></sc-for></div>
                 </sc-if>
@@ -2950,8 +2954,8 @@ class Component extends DCLogic {
         const a = s.adr; if (!a) return { show: false };
         const p = a.progres || {}; const enCours = !!p.en_cours;
         const ligne = (t, tag, cls) => { const i = t.indexOf(' : '); return { entreprise: i > 0 ? t.slice(0, i) : t, adresse: i > 0 ? t.slice(i + 3) : '', tag, cls }; };
-        const lignes = (p.trouvees || []).map((t) => ligne(t, 'Adresse trouvée', 'p-green')).concat((p.non_trouvees || []).map((t) => ligne(t, 'Pas trouvée', 'p-rose')))
-          .concat(s.adrBilan ? s.adrBilan.trouvees.map((t) => ligne(t, 'Adresse trouvée', 'p-green')).concat(s.adrBilan.refusees.map((t) => ligne(t, 'Refusée', 'p-rose'))) : []);
+        const lignes = (p.non_trouvees || []).map((t) => ligne(t, 'Pas trouvée', 'p-rose'))
+          .concat(s.adrBilan ? s.adrBilan.refusees.map((t) => ligne(t, 'Refusée', 'p-rose')) : []);
         const reste = Math.max(a.max_par_jour - a.cherchees_aujourd_hui, 0);
         const btn = a.sans_adresse > 0 || enCours || !!s.adrConsigne;
         return {
@@ -2975,7 +2979,9 @@ class Component extends DCLogic {
           : { entreprise: b.entreprise, tag: TAG(b.raison), cls: 'p-peach', title: b.raison });
         return {
           show: n > 0 || a.bloquees.length > 0 || !!p || !!(s.adr && s.adr.sans_adresse),
-          chipsHas: !!e.pret, bloqHas: bloq.length > 0,
+          chipsHas: !!e.pret, bloqHas: bloq.length > 0, pretesHas: n > 0,
+          pretesL: a.pretes.map((x) => { const lien = /^https?:\/\//i.test(x.page || '') ? x.page : '';
+            return { entreprise: x.entreprise, dest: x.destinataire, lien, source: x.source || '', main: !lien }; }),
           nTxt: n + ' prête' + (n > 1 ? 's' : ''), nCls: n > 0 ? 'p-green' : 'p-grey',
           aide: !e.pret ? "Pour les envoyer d'un coup, configure d'abord ta boîte mail (Réglages > Configuration)." : '',
           chips: !e.pret ? [] : [
