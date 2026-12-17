@@ -1270,7 +1270,7 @@ input[type=range]{accent-color:var(--btn)}
 .app .svc .relance{align-self:flex-start;margin-top:3px;font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:999px;background:rgba(255,149,0,.15);color:#A85A00}
 
 /* V109 : Configuration plus grande et centrée verticalement */
-.app .cfgpage{justify-content:center}
+.app .cfgpage{justify-content:safe center}
 .app .cfgwrap{max-width:960px;margin:auto;gap:18px;padding-bottom:3vh}
 .app .cfgtitle{font-size:30px}
 .app .cfghead .sub{font-size:16px}
@@ -1283,8 +1283,9 @@ input[type=range]{accent-color:var(--btn)}
 .app .cfgwrap>.row .btn{min-height:42px;padding:0 22px;font-size:15px}
 .app .cfgcle{padding:22px 26px}
 
-/* V110 : bloc Configuration centré dans la page (horizontalement et verticalement) */
-.app .page.cfgpage{display:flex!important;flex-direction:column!important;justify-content:center!important;align-items:center!important;padding-bottom:6vh!important}
+/* V110 : bloc Configuration centré dans la page (horizontalement et verticalement). « safe » : plus haut que la
+   fenêtre, il part du haut ; sinon son haut dépasse au-dessus de la zone de défilement et devient inaccessible. */
+.app .page.cfgpage{display:flex!important;flex-direction:column!important;justify-content:safe center!important;align-items:center!important;padding-bottom:6vh!important}
 .app .page.cfgpage>.cfgwrap{margin:0 auto!important;padding-bottom:0;flex:0 0 auto}
 </style>
 </helmet>
