@@ -182,3 +182,15 @@ def test_canal_formulaire_pas_de_recherche_d_adresse(spontanees):
         infos = yaml.safe_load(lire_texte(fichier(dossier, "infos.yaml"))) | {"canal": canal}
         ecrire_texte(fichier(dossier, "infos.yaml"), yaml.safe_dump(infos, allow_unicode=True))
     assert [d.name for d in adresses.sans_adresse()] == ["b"]
+
+
+def test_adresse_deja_refusee_jamais_reprise(web, spontanees):
+    """Un mail revenu « adresse inexistante » : la même adresse retrouvée plus tard n'est pas remise dans « À »."""
+    a, b, _ = spontanees
+    chemin = fichier(a, "infos.yaml")
+    infos = yaml.safe_load(lire_texte(chemin)) | {"adresses_refusees": [{"email": "rh@acme.fr", "raison": "550"}]}
+    ecrire_texte(chemin, yaml.safe_dump(infos, allow_unicode=True))
+    enregistrer_reglages(Reglages(max_adresses_par_jour=1))
+    adresses.completer(ia('{"email": "rh@acme.fr", "url": "https://www.acme.fr/recrutement"}'))
+    assert not lire_mail(a)[0].startswith("rh@")
+    assert "déjà refusée" in adresses.progres()["non_trouvees"][0]

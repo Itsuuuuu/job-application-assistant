@@ -206,6 +206,14 @@ def _entreprise(dossier: Path) -> dict:
     return dict(ligne) if ligne else {"nom": infos["entreprise"], "adresse": "", "site": "", "id": ""}
 
 
+def deja_refusee(dossier: Path, email: str) -> bool:
+    """Adresse déjà refusée pour ce dossier (mail revenu « adresse inexistante », personne nommée…) : jamais reprise."""
+    from app.validation import _infos
+
+    return bool(email) and email.lower() in {str(r.get("email", "")).lower()
+                                             for r in _infos(dossier).get("adresses_refusees") or []}
+
+
 def appliquer(dossier: Path, resultat: dict) -> None:
     """Met l'adresse trouvée dans le champ « À » de mail.txt et note d'où elle vient dans infos.yaml."""
     from app.validation import _infos
@@ -237,6 +245,8 @@ def completer(lancer=None, attendre: bool = True) -> dict:
             for dossier in dossiers:
                 try:
                     resultat = trouver(_entreprise(dossier), lancer)
+                    if deja_refusee(dossier, resultat.get("email") or ""):
+                        resultat = {"email": None, "raison": f"{resultat['email']} déjà refusée pour cette candidature"}
                 except ErreurIA as e:  # limite d'usage, Claude absent... : on s'arrête proprement
                     _progres["non_trouvees"].append(f"{dossier.name} : {e}")
                     break
@@ -283,7 +293,8 @@ def importer() -> dict:
         email, page = str(propose.get("email") or "").lower(), str(propose.get("url") or "")
         if not email:
             continue
-        ok = not _personnelle(email) and meme_domaine(email, page) and verifier(email, page, _entreprise(dossier))
+        ok = (not _personnelle(email) and not deja_refusee(dossier, email) and meme_domaine(email, page)
+              and verifier(email, page, _entreprise(dossier)))
         appliquer(dossier, {"email": email, "page": page, "methode": "copier-coller (vérifiée)"} if ok else
                   {"email": None, "raison": f"{email} introuvable sur la page citée : refusée"})
         bilan["trouvees" if ok else "refusees"].append(f"{dossier.name} : {email}")
