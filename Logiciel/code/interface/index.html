@@ -2477,6 +2477,7 @@ input[type=range]{accent-color:var(--btn)}
         <div class="notice stack" style="gap:6px">
           <b>{{m.avisTitre}}</b>
           <sc-if value="{{m.avisRaison}}" hint-placeholder-val="{{ true }}"><span class="sub" style="font-size:14px">{{m.avisRaison}}</span></sc-if>
+          <sc-if value="{{m.hasLignes}}" hint-placeholder-val="{{ false }}"><ul class="sub" style="margin:0;padding-left:18px;font-size:14px;max-height:180px;overflow:auto"><sc-for list="{{m.avisLignes}}" as="l" hint-placeholder-count="2"><li>{{l.t}}</li></sc-for></ul></sc-if>
           <sc-if value="{{m.avisConsigne}}" hint-placeholder-val="{{ false }}">
             <div class="copybox" style="max-height:140px;overflow:auto">{{m.avisConsigne}}</div>
             <button class="btn" onClick="{{m.copierAvis}}">Copier la demande</button>
@@ -3294,11 +3295,13 @@ class Component extends DCLogic {
     return true;
   }
   /* « Avoir l'avis de Claude » : l'offre est jugée comme celles de la recherche, puis va au tri (ou aux écartées). */
-  async demanderAvis() {
+  async demanderAvis(m0) {
     if (this.state.busy) return;
-    this.setState({ busy: true, m: Object.assign({}, this.state.m, { avis: { attente: true } }) });
-    const f = this.state.m.fichier;
-    const r = await this.safe(() => (f && /\.json$/i.test(f.name) ? API.offresImporter(this.state.m) : API.offreAvis(this.state.m)));
+    const m = m0 || this.state.m;  // m0 : fichier glissé sur « Mes candidatures », fenêtre ouverte à l'instant
+    const f = m.fichier;
+    const json = !!(f && /\.json$/i.test(f.name));
+    this.setState({ busy: true, m: Object.assign({}, m, { avis: { attente: true, json } }) });
+    const r = await this.safe(() => (json ? API.offresImporter(m) : API.offreAvis(m)));
     this.setState({ busy: false, m: Object.assign({}, this.state.m, { avis: r || null }) });
   }
   /* « 3 offre(s) importée(s) · 2 nouvelle(s) à juger · 1 écartée(s) d'emblée (hors rayon…) » : les zéros sont omis. */
@@ -3308,14 +3311,22 @@ class Component extends DCLogic {
     return a.recues + ' offre(s) importée(s) · ' + (bouts.join(' · ') || 'rien de nouveau');
   }
   avisView(a) {
-    const vide = { hasAvis: false, avisTitre: '', avisRaison: '', avisConsigne: '', avisTri: false, avisGarder: false, allerTriLabel: '', fermerLabel: 'Annuler', demanderAvis: () => this.demanderAvis() };
+    const vide = { hasAvis: false, avisTitre: '', avisRaison: '', avisLignes: [], hasLignes: false, avisConsigne: '', avisTri: false, avisGarder: false, allerTriLabel: '', fermerLabel: 'Annuler', demanderAvis: () => this.demanderAvis() };
     if (!a) return vide;
+    if (a.attente && a.json) return Object.assign(vide, { hasAvis: true, avisTitre: "Import du fichier, puis Claude note chaque nouvelle offre sur 20…",
+      avisRaison: "Souvent une à trois minutes pour plusieurs offres. Ne ferme pas cette fenêtre : le sort de chaque offre s'affichera ici." });
     if (a.attente) return Object.assign(vide, { hasAvis: true, avisTitre: "Claude lit l'offre et la note sur 20…",
       avisRaison: "En général 10 à 30 secondes (plus s'il y a d'autres offres à juger). Ne ferme pas cette fenêtre : la note s'affichera ici." });
-    if (Array.isArray(a.offres)) {  // import d'un fichier JSON : le bilan, pas une seule note
+    if (Array.isArray(a.offres)) {  // import d'un fichier JSON : le bilan, puis une ligne par offre avec sa raison
       const retenues = a.offres.filter((o) => o.statut === 'retenue').length;
+      const note = (o) => (o.score != null ? ' ' + String(o.score).replace('.', ',') + '/20' : '');
+      const sorts = { retenue: (o) => 'retenue dans ton tri' + note(o), peut_etre: () => 'déjà dans ton tri',
+        ecartee: (o) => 'écartée par Claude' + note(o), ecartee_prefiltre: () => "écartée d'emblée", a_juger: () => 'en attente du jugement',
+        doublon: () => 'doublon', gardee: () => 'déjà gardée', rejetee: () => 'déjà rejetée' };
+      const lignes = a.offres.map((o) => ({ t: [o.titre, o.entreprise].filter(Boolean).join(' · ') + ' : '
+        + (sorts[o.statut] || (() => o.statut))(o) + (o.raison ? ' (' + o.raison + ')' : '') }));
       return Object.assign(vide, {
-        hasAvis: true,
+        hasAvis: true, avisLignes: lignes, hasLignes: lignes.length > 0,
         avisTitre: a.recues + ' offre(s) importée(s)' + (retenues ? ' · ' + retenues + ' retenue(s) dans ton tri' : ''),
         avisRaison: this.bilanImport(a).split(' · ').slice(1).join(' · ').replace(/^r/, 'R') + '. Les retenues passeront par ton tri : un dossier (CV, lettre) n\'est préparé que pour celles que tu gardes.',
         avisConsigne: a.consigne || '', avisTri: true, avisGarder: false,
@@ -3365,6 +3376,9 @@ class Component extends DCLogic {
        arrivent directement dans le tri, avec leur argumentaire. Sinon, c'est un fichier d'offres. */
     let spontanees = false;
     try { spontanees = !!JSON.parse(await f.text()).candidatures_spontanees; } catch (e) { /* le serveur dira l'erreur */ }
+    /* Offres : la fenêtre « Ajouter une offre » montre l'attente (le jugement prend souvent une à trois minutes),
+       puis le sort de chaque offre avec sa raison. Avant, un message de 3 secondes, et plus rien pendant le jugement. */
+    if (!spontanees) { this.setState({ manual: true }); this.demanderAvis({ lien: '', fichier: f, drag: false, avis: null }); return; }
     this.setState({ busy: true });
     this.say(spontanees ? "Import des candidatures spontanées…" : "Import des offres…");
     const r = await this.safe(() => (spontanees ? API.spontaneesImporter : API.offresImporter)({ fichier: f, lien: '' }));
