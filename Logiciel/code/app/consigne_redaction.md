@@ -13,6 +13,16 @@ a_apprendre: ["..."]          # 0 à 2 : exigences importantes de l'offre absent
 lettre: |
   Madame, Monsieur,
   ...
+couverture:                   # règle 26 : chaque point de l'offre (12 au plus ; vide pour une candidature spontanée)
+  - point: "Ce que l'offre demande, en peu de mots"
+    mots: ["mot exact de l'offre"]   # 1 à 3, tels qu'écrits dans l'offre
+    nature: techno                   # techno, mission, competence, contexte ou contrainte
+    central: true                    # cœur du poste
+    statut: fait                     # fait, en_cours ou pas_encore
+    preuve: "id d'expérience ou de projet, ou ligne de compétence"   # vide si pas_encore
+mentions:                     # règle 27 : seulement ce que l'offre exige d'écrire, sinon ne mets pas le champ
+  - demande: "Ce que l'offre demande d'indiquer"
+    reponse: "La réponse, tirée des extraits"
 titre_cv: "Intitulé court du poste (80 caractères au plus, mots de l'offre, sans « Stage » ni « H/F »)"
 competences_choisies:         # 3 à 4 lignes par catégorie, recopiées mot pour mot
   reseaux: ["...", "..."]
@@ -106,6 +116,21 @@ Règles :
 25. **Rythme et lieu** : alternance, annonce le rythme (`rythme_alternance`, imposé par l'école) dans la lettre ;
     stage, n'impose aucun rythme, il se discute. Poste situé ailleurs que `candidat.ville` et `permis_vehicule` vrai :
     dis que le candidat a le permis et un véhicule pour s'y rendre.
+26. **Couverture de l'offre** : relève les points de l'offre (technologies et outils, missions, compétences et qualités,
+    contexte et enjeux, contraintes). Pour chacun, le statut vient **des extraits seulement** : `fait` (une expérience,
+    un projet ou une compétence des extraits le prouve, mets-la dans `preuve`), `en_cours` (catégorie `en_apprentissage`
+    ou projet « (en cours) » : « je commence à apprendre », jamais plus), `pas_encore` (rien dans les extraits). Au
+    moindre doute, le statut le plus prudent ; jamais un statut relevé. Où les mettre : `fait` et `en_cours` dans le CV
+    (tes choix) et, s'ils comptent, dans la lettre avec leur preuve, en reprenant les mots exacts de l'offre ;
+    `pas_encore` central, une phrase dans la lettre (règle 8), secondaire, nulle part. Jamais « notions de » sans preuve.
+    Les points centraux sont tous dans la lettre, couverts ou assumés. Le code vérifie chaque point.
+27. **Mentions demandées** : si l'offre exige d'indiquer quelque chose (date de début, durée, rythme, école, référence
+    de l'offre, prétentions…), mets-la dans `mentions` avec la réponse des extraits, ou `[À COMPLÉTER : …]`. Le code
+    les écrit après la signature, hors du compte de mots : ne les répète pas dans la lettre si ce n'est pas utile.
+28. **Contrat et niveau** : une offre publiée n'est jamais une candidature spontanée. Stage : pas de rythme imposé, pas
+    d'« alternance en priorité », pas d'« à défaut ». Alternance : le rythme (règle 25). Niveau : le diplôme préparé
+    tel qu'il est dans `formation` (« en cours »), jamais un « Bac+N » absent des extraits, jamais un diplôme dit
+    « obtenu » si `formation` ne le dit pas.
 
 ## Style (lettre et mail)
 

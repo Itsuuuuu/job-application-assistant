@@ -40,6 +40,8 @@ body { font-family: "Glacial", "Questrial"; color: var(--texte); /* « - » et �
 .texte p { white-space: pre-line; font-size: 18.5px; line-height: 28px; text-align: justify; hyphens: auto; }
 .texte p + p { margin-top: 16px; }
 .texte p.signature { margin-top: 30px; text-align: right; font-weight: 700; color: var(--bandeau); }
+.mentions { margin-top: 26px; padding-top: 10px; border-top: 1px solid #E6E8EB; font-size: 15px; line-height: 22px; }
+.mentions b { color: var(--bandeau); }
 </style>
 </head>
 <body>
@@ -63,6 +65,7 @@ body { font-family: "Glacial", "Questrial"; color: var(--texte); /* « - » et �
   <div class="texte">
     {% for p in paragraphes %}<p{% if loop.last and p == signature %} class="signature"{% endif %}>{{ p }}</p>{% endfor %}
   </div>
+  {% if mentions %}<div class="mentions"><b>Mentions demandées par l'offre</b>{% for m in mentions %}<div>{{ m }}</div>{% endfor %}</div>{% endif %}
 </div>
 </body>
 </html>

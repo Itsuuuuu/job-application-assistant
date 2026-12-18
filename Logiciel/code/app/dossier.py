@@ -14,6 +14,7 @@ from pathlib import Path
 import yaml
 
 from app.cv import Contenu, construire_cv, rendre_cv_ats, rendre_cv_humain, rendre_lettre
+from app.couverture import bilan as bilan_couverture, bloc_mentions, sans_mentions, texte_du_cv
 from app.memoire import Memoire
 from app.offres import lien_web
 from app.profil import MARQUEURS, RACINE, Profil, charger_profil, textes_du_profil
@@ -361,11 +362,29 @@ def verifier_citations(texte: str, profil: Profil, entreprise: str) -> list[str]
     return avertissements
 
 
+AUTRE_CONTRAT = {"stage": r"\balternance\b|\bapprentissage\b|\bcontrat pro", "alternance": r"\bstage\b(?!\s+(?:de|d'|en|à|chez|au|dans))"}
+
+
+def contrat_de_l_offre(texte: str, infos: dict, nom: str = "lettre") -> list[str]:
+    """Offre publiée (décision du 2026-12-18) : on répond au contrat de l'offre, jamais en spontanée, sans proposer
+    l'autre contrat (« en priorité une alternance », « à défaut »). Un stage passé (« mon stage chez… ») reste permis."""
+    contrat = infos.get("contrat")
+    bas = " ".join(texte.lower().replace("\u2019", "'").split())
+    a = []
+    if re.search(r"candidature spontanée", bas):
+        a.append(f"{'Le mail' if nom == 'mail' else 'La lettre'} parle de candidature spontanée, alors que tu réponds à une offre.")
+    if contrat in AUTRE_CONTRAT and (re.search(r"à défaut|en priorité", bas)
+                                     or re.search(rf"(?:un|une|en|d'un|d'une) (?:{AUTRE_CONTRAT[contrat]})", bas)):
+        a.append(f"L'offre est en {contrat} : {'le mail' if nom == 'mail' else 'la lettre'} ne doit pas proposer un autre "
+                 "contrat (ni « en priorité », ni « à défaut »).")
+    return a
+
+
 def contrat_oublie(texte: str, profil: Profil, infos: dict, nom: str = "lettre") -> list[str]:
     """Candidature spontanée : la conclusion de la lettre et le début du mail nomment chaque contrat du profil (le
     préféré d'abord). Seulement là : « pendant mon stage à… », plus haut, parle d'un stage passé. Signalé, jamais corrigé."""
     if infos.get("type") != "candidature_spontanee":
-        return []
+        return contrat_de_l_offre(texte, infos, nom)
     from app.cv_modele import contrats_spontanee
 
     contrats = contrats_spontanee(profil)
@@ -641,6 +660,16 @@ def _ecrire_fiche(chemin: Path, infos: dict, contenu: Contenu, ecarts: list[str]
     ecrire_texte(chemin, "\n".join(lignes) + "\n")
 
 
+def _ecrire_couverture(chemin: Path, lignes: list[str], contenu: Contenu) -> None:
+    """Ajoute à fiche.md le bilan de couverture de l'offre (refait à chaque génération, avec la fiche)."""
+    texte = lire_texte(chemin).rstrip()
+    texte += "\n\n## Couverture de l'offre\n\n" + "\n".join(f"- {l}" for l in lignes or ["Aucun point relevé."])
+    if contenu.mentions:
+        texte += "\n\n## Mentions demandées (fin de la lettre)\n\n" + "\n".join(
+            f"- **{m.demande}** : {m.reponse}" for m in contenu.mentions)
+    ecrire_texte(chemin, texte + "\n")
+
+
 def _ecrire_mail(chemin: Path, contenu: Contenu, contacts: list[str], infos: dict | None = None,
                  profil: Profil | None = None) -> None:
     destinataire = contacts[0] if contacts else "[À COMPLÉTER : pas d'adresse dans l'offre, candidater par le lien]"
@@ -792,7 +821,7 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
     lettre = fichier(dossier, "lettre.md")
     if "lettre" in elements:
         if not lettre.exists():
-            ecrire_texte(lettre, contenu.lettre.strip() + "\n")
+            ecrire_texte(lettre, contenu.lettre.strip() + bloc_mentions(contenu) + "\n")
         _rendre_lettre(dossier, lire_texte(lettre), profil, infos, contenu)
         fichiers += [lettre, fichier(dossier, "lettre.pdf")]
 
@@ -804,16 +833,22 @@ def generer_documents(dossier: Path, profil: Profil | None = None, elements: lis
     avertissements = [f"Écart : {e}" for e in ecarts]
     avertissements += cv.avertissements + avertissements_cv
     if lettre.exists():
+        texte_lettre = lire_texte(lettre)
+        if contenu.couverture or contenu.mentions:  # décision du 2026-12-18 : chaque point de l'offre est vérifié
+            lignes, alertes = bilan_couverture(contenu, profil, texte_du_cv(cv, contenu.titre_cv or ""), texte_lettre)
+            avertissements += alertes
+            _ecrire_couverture(fichier(dossier, "fiche.md"), lignes, contenu)
+        lettre_seule = sans_mentions(texte_lettre)  # le bloc des mentions n'est ni compté ni contrôlé comme du texte
         # longueur : comptée sur le corps par controler_lettre
-        avertissements += verifier_lettre(lire_texte(lettre), profil, max_mots=10**6, a_apprendre=contenu.a_apprendre)
-        avertissements += controler_lettre(lire_texte(lettre), profil, infos, texte_offre)
+        avertissements += verifier_lettre(lettre_seule, profil, max_mots=10**6, a_apprendre=contenu.a_apprendre)
+        avertissements += controler_lettre(lettre_seule, profil, infos, texte_offre)
         if contenu.a_apprendre:
             avertissements.append(f"La lettre annonce que tu vas te former à : {', '.join(contenu.a_apprendre)}. "
                                   "Vérifie que tu es d'accord, et renseigne-toi avant l'entretien.")
         extraits = yaml.safe_load(lire_texte(fichier(dossier, "extraits_profil.yaml"))) or {}
-        avertissements += motivation_inventee(lire_texte(lettre), profil, extraits.get("angles") or [])
-        avertissements += lecons_pretees(lire_texte(lettre)) + verifier_citations(lire_texte(lettre), profil, infos["entreprise"])
-        avertissements += contrat_oublie(lire_texte(lettre), profil, infos)
+        avertissements += motivation_inventee(lettre_seule, profil, extraits.get("angles") or [])
+        avertissements += lecons_pretees(lettre_seule) + verifier_citations(lettre_seule, profil, infos["entreprise"])
+        avertissements += contrat_oublie(lettre_seule, profil, infos)
 
     mail = fichier(dossier, "mail.txt")
     if "mail" in elements and not mail.exists() and contenu.mail:

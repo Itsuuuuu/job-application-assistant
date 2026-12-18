@@ -150,6 +150,14 @@ la rédaction dans `code/app/redaction.py`. Deux modes, choisis dans les Réglag
   Contrôles du code (`dossier.controler_lettre`, plus `verifier_lettre`) ; en mode automatique, une seule correction
   courte (la lettre et ses problèmes, `redaction.corriger_lettre`) avant le PDF, gardée seulement si elle est meilleure ;
   ce qui reste est signalé dans « À relire », jamais livré en silence.
+- Couverture de l'offre (décision de l'utilisateur du 2026-12-18, `app/couverture.py`, 0 token) : dans le même appel de
+  rédaction, l'IA rend `couverture` (chaque point de l'offre, statut fait / en cours / pas encore d'après les extraits,
+  preuve, central ou non) et `mentions` (ce que l'offre exige d'écrire). Le code vérifie : statut sans preuve dans le
+  profil, « fait » alors qu'en apprentissage, « pas encore » présenté comme acquis, point central absent de la lettre,
+  techno du profil absente du CV, mention à compléter, niveau (« Bac+N » ou diplôme « obtenu » absents du profil),
+  contrat de l'offre (`dossier.contrat_de_l_offre` : ni spontanée, ni « en priorité », ni « à défaut »). Bilan dans
+  `fiche.md` (« Couverture de l'offre »), problèmes dans « À relire ». Les mentions vont après la signature de
+  `lettre.md` (et du PDF), hors du compte de mots et des contrôles de style.
 - Tics d'écriture d'IA (demande de l'utilisateur du 2026-12-16, d'après Wikipédia « Signs of AI writing ») : règles
   dans la consigne (« Sans tics d'écriture d'IA ») ; `dossier.TICS_TOURNURES` signalées dès la première,
   `dossier.TICS_MOTS` seulement à partir de deux (un mot isolé n'est pas grave). Une même formule d'un dossier à

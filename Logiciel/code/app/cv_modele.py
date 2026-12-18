@@ -280,8 +280,11 @@ def donnees_lettre(texte: str, profil: Profil, infos: dict, objet: str, couleurs
     """En-tête, destinataire, date, objet ajoutés autour du texte de lettre.md, repris tel quel (règle n°1)."""
     from datetime import date
 
+    from app.couverture import mentions_de, sans_mentions
+
     ident = profil.identite
-    texte, objet = sans_tiret_long(texte, ", "), sans_tiret_long(objet)
+    mentions = mentions_de(texte)  # bloc « Mentions demandées par l'offre », après la signature, en plus petit
+    texte, objet = sans_tiret_long(sans_mentions(texte), ", "), sans_tiret_long(objet)
     jour = jour or date.today()
     prenom, _, nom = ident.nom.partition(" ")
     for avant, apres in (("« ", "«\u00a0"), (" »", "\u00a0»"), (" :", "\u00a0:"), (" ;", "\u00a0;"),
@@ -295,7 +298,8 @@ def donnees_lettre(texte: str, profil: Profil, infos: dict, objet: str, couleurs
     return typographie({"prenom": prenom, "nom": nom, "coordonnees": [x for x in (ident.ville, ident.telephone, ident.email) if x],
             "entreprise": entreprise if entreprise != "À identifier" else "",
             "lieu_date": f"{ident.ville}, le {jour.day} {MOIS[jour.month - 1]} {jour.year}",
-            "objet": objet, "paragraphes": paragraphes, "signature": ident.nom, "couleurs": couleurs})
+            "objet": objet, "paragraphes": paragraphes, "signature": ident.nom, "couleurs": couleurs,
+            "mentions": [sans_tiret_long(m, ", ") for m in mentions]})
 
 
 def rendre_lettre_modele(texte: str, profil: Profil, infos: dict, objet: str, couleurs: dict, chemin: Path) -> None:

@@ -8,6 +8,7 @@ Un identifiant inconnu est refusé : un CV ne peut rien contenir d'inventé.
 import re
 from dataclasses import dataclass, field, fields, is_dataclass, replace
 from pathlib import Path
+from typing import Literal
 from xml.sax.saxutils import escape
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -89,6 +90,29 @@ class Mail(BaseModel):
     _corps = field_validator("corps")(lambda v: sans_tiret_long(v, ", "))
 
 
+class PointOffre(BaseModel):
+    """Un point de l'offre (techno, mission, compétence, enjeu, contrainte) et le statut honnête du candidat, d'après
+    ses extraits seulement (consigne, règle 26). Le code vérifie ensuite où il apparaît (app/couverture.py)."""
+
+    model_config = ConfigDict(extra="forbid")
+    point: str = Field(max_length=160)  # tel que l'offre le dit, en peu de mots
+    mots: list[str] = Field(default=[], max_length=4)  # mots exacts de l'offre qu'un recruteur ou un ATS chercherait
+    nature: Literal["techno", "mission", "competence", "contexte", "contrainte"] = "competence"
+    central: bool = False  # cœur du poste : il doit être dans la lettre, couvert ou assumé
+    statut: Literal["fait", "en_cours", "pas_encore"]
+    preuve: str = ""  # identifiant d'expérience ou de projet des extraits, ou ligne de compétence recopiée
+
+
+class Mention(BaseModel):
+    """Mention que l'offre impose dans le CV ou la lettre (date de début, durée, école…) et sa réponse, tirée des
+    extraits ; `[À COMPLÉTER : …]` si les extraits ne la donnent pas. Le code l'écrit à la fin de la lettre."""
+
+    model_config = ConfigDict(extra="forbid")
+    demande: str = Field(max_length=160)
+    reponse: str = Field(max_length=240)
+    _reponse = field_validator("reponse")(lambda v: sans_tiret_long(v, ", "))
+
+
 class Contenu(BaseModel):
     """Ce que Claude écrit dans contenu.yaml (Mode A). Tout champ en trop est refusé."""
 
@@ -111,6 +135,9 @@ class Contenu(BaseModel):
     _lettre = field_validator("lettre")(lambda v: sans_tiret_long(v, ", "))
     _titre = field_validator("titre_cv")(lambda v: sans_tiret_long(v) if v else v)
     competences_choisies: dict[str, list[str]] = {}  # par catégorie, les lignes du profil les plus utiles, mot pour mot
+    # Décision de l'utilisateur du 2026-12-18 : chaque point de l'offre est dit en clair (fait, en cours, pas encore)
+    couverture: list[PointOffre] = Field(default=[], max_length=20)
+    mentions: list[Mention] = Field(default=[], max_length=8)
 
 
 @dataclass
