@@ -95,3 +95,14 @@ def test_ancien_contenu_sans_couverture(tmp_path, profil, monkeypatch):
     dossier, res = _dossier(tmp_path, profil, monkeypatch, points=[], mentions=[])
     assert "Couverture de l'offre" not in lire_texte(fichier(dossier, "fiche.md"))
     assert "Mentions demandées" not in lire_texte(fichier(dossier, "lettre.md"))
+
+
+def test_ecole_jamais_deplacee_dans_la_ville_de_l_offre(profil):
+    from app.dossier import ecole_deformee
+    from app.redaction import consigne_automatique
+
+    profil.formation[0].ecole = "42 Testville"
+    assert ecole_deformee("Étudiant à 42 Paris, je prépare un RNCP 7.", profil) == [
+        "La lettre écrit « 42 Paris » : ton école est « 42 Testville »."]
+    assert ecole_deformee("Étudiant à 42 Testville, admis à 42. Je code.", profil) == []
+    assert "recopie-les tels quels" in consigne_automatique.__code__.co_consts.__repr__()

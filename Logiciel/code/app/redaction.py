@@ -32,6 +32,8 @@ def consigne_automatique(dossier: Path) -> str:
     """Tout le nécessaire en un seul message : consigne + offre + extraits ciblés (jamais le profil entier)."""
     return (f"{CONSIGNE.read_text(encoding='utf-8')}\n\n"
             "Ici, tu n'as accès à aucun fichier : les deux fichiers sont recopiés ci-dessous. "
+            "Les repères entre crochets ([CANDIDAT], [VILLE]…) remplacent des informations personnelles : recopie-les "
+            "tels quels, ne les remplace jamais par un autre nom ou une autre ville (« 42 [VILLE] » reste « 42 [VILLE] »). "
             "Réponds UNIQUEMENT par le contenu YAML de contenu.yaml, sans bloc de code ni texte autour.\n\n"
             f"{entrees_pour_ia(dossier)}")
 

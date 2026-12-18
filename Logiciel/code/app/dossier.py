@@ -541,11 +541,27 @@ def controler_lettre(texte: str, profil: Profil, infos: dict, texte_offre: str =
         a.append(f"{le} contient une anecdote d'enfance : commence par le poste et ce qui te relie à l'offre.")
     if "anglais" in bas and re.search(SOURCES_ANGLAIS, bas):
         a.append(f"{le} cite les films, séries, jeux ou la VO pour ton anglais : dis ton niveau et ta pratique.")
+    a += ecole_deformee(texte, profil, le)
     autres = sorted({m for m in re.findall(r"[\w.+-]+@[\w-]+\.[\w.-]+", texte)
                      if m.lower() != profil.identite.email.lower()})
     if autres or "gmail" in profil.identite.email.lower():
         a.append(f"{le} : adresse mail à vérifier ({', '.join(autres) or profil.identite.email}), "
                  "seule ton adresse professionnelle, celle du CV, doit apparaître.")
+    return a
+
+
+def ecole_deformee(texte: str, profil: Profil, le: str = "La lettre") -> list[str]:
+    """Une école dont le nom contient ta ville (« 42 Le Havre ») : la ville est masquée avant l'IA, qui l'avait
+    remplacée par celle de l'offre (« 42 Paris », 2026-12-18). Signalé si l'école est suivie d'une autre ville."""
+    ville = profil.identite.ville
+    a = []
+    for f in profil.formation:
+        if not (f.ecole and ville and ville in f.ecole):
+            continue
+        base = f.ecole.replace(ville, "").strip(" ,-")
+        m = base and re.search(rf"(?<![\w]){re.escape(base)}\s+(?!{re.escape(ville)})([A-ZÀ-Ý][\w'-]+(?: [A-ZÀ-Ý][\w'-]+)?)", texte)
+        if m:
+            a.append(f"{le} écrit « {m.group(0)} » : ton école est « {f.ecole} ».")
     return a
 
 
