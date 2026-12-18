@@ -2477,7 +2477,7 @@ input[type=range]{accent-color:var(--btn)}
         <div class="notice stack" style="gap:6px">
           <b>{{m.avisTitre}}</b>
           <sc-if value="{{m.avisRaison}}" hint-placeholder-val="{{ true }}"><span class="sub" style="font-size:14px">{{m.avisRaison}}</span></sc-if>
-          <sc-if value="{{m.hasLignes}}" hint-placeholder-val="{{ false }}"><ul class="sub" style="margin:0;padding-left:18px;font-size:14px;max-height:180px;overflow:auto"><sc-for list="{{m.avisLignes}}" as="l" hint-placeholder-count="2"><li>{{l.t}}</li></sc-for></ul></sc-if>
+          <sc-if value="{{m.hasLignes}}" hint-placeholder-val="{{ false }}"><ul class="sub" style="margin:0;padding-left:18px;font-size:14px;max-height:180px;overflow:auto"><sc-for list="{{m.avisLignes}}" as="l" hint-placeholder-count="2"><li>{{l.t}}<sc-if value="{{l.peutCreer}}" hint-placeholder-val="{{ true }}"> <button class="btn btn-green" style="min-height:0;padding:3px 12px;font-size:13px;margin:4px 0 2px" onClick="{{l.creer}}">Créer la candidature</button></sc-if></li></sc-for></ul></sc-if>
           <sc-if value="{{m.avisConsigne}}" hint-placeholder-val="{{ false }}">
             <div class="copybox" style="max-height:140px;overflow:auto">{{m.avisConsigne}}</div>
             <button class="btn" onClick="{{m.copierAvis}}">Copier la demande</button>
@@ -3310,6 +3310,18 @@ class Component extends DCLogic {
                    a.ecartees + ' écartée(s) d\'emblée'].filter((x) => !x.startsWith('0 '));
     return a.recues + ' offre(s) importée(s) · ' + (bouts.join(' · ') || 'rien de nouveau');
   }
+  /* « Créer la candidature » sur une offre déjà dans la base (avis de Claude, ou une ligne d'un fichier importé) :
+     le même choix que « garder » dans le tri, même pour une offre écartée (hors rayon, sous le seuil). */
+  async garderOffre(id) {
+    if (this.state.busy) return;
+    this.setState({ busy: true });
+    const r = await this.safe(() => API.tri.decision(id, 'garder'));
+    this.setState({ busy: false });
+    if (!r) return;
+    this.fermerManuel();
+    this.say((r.messages || [])[0] || 'Candidature créée');
+    this.goTo('dossiers'); this.refreshTri(); this.refreshDossiers();
+  }
   avisView(a) {
     const vide = { hasAvis: false, avisTitre: '', avisRaison: '', avisLignes: [], hasLignes: false, avisConsigne: '', avisTri: false, avisGarder: false, allerTriLabel: '', fermerLabel: 'Annuler', demanderAvis: () => this.demanderAvis() };
     if (!a) return vide;
@@ -3324,7 +3336,9 @@ class Component extends DCLogic {
         ecartee: (o) => 'écartée par Claude' + note(o), ecartee_prefiltre: () => "écartée d'emblée", a_juger: () => 'en attente du jugement',
         doublon: () => 'doublon', gardee: () => 'déjà gardée', rejetee: () => 'déjà rejetée' };
       const lignes = a.offres.map((o) => ({ t: [o.titre, o.entreprise].filter(Boolean).join(' · ') + ' : '
-        + (sorts[o.statut] || (() => o.statut))(o) + (o.raison ? ' (' + o.raison + ')' : '') }));
+        + (sorts[o.statut] || (() => o.statut))(o) + (o.raison ? ' (' + o.raison + ')' : ''),
+        // un doublon n'est pas enregistré sous cet identifiant ; une offre gardée a déjà sa candidature
+        peutCreer: !['doublon', 'gardee'].includes(o.statut), creer: () => this.garderOffre(o.id) }));
       return Object.assign(vide, {
         hasAvis: true, avisLignes: lignes, hasLignes: lignes.length > 0,
         avisTitre: a.recues + ' offre(s) importée(s)' + (retenues ? ' · ' + retenues + ' retenue(s) dans ton tri' : ''),
@@ -3352,15 +3366,7 @@ class Component extends DCLogic {
       avisTri: tri, avisGarder: garder, allerTriLabel: label, fermerLabel: 'Fermer',
       copierAvis: () => this.copy(a.consigne, 'Demande copiée'),
       allerTri: () => { this.fermerManuel(); if (a.statut === 'a_juger') { this.goTo('offres'); this.setState({ jug: { nombre: 1, consigne: a.consigne } }); } else { this.goTo('tri'); this.refreshTri(); } },
-      garder: async () => {
-        this.setState({ busy: true });
-        const r = await this.safe(() => API.tri.decision(a.id, 'garder'));
-        this.setState({ busy: false });
-        if (!r) return;
-        this.fermerManuel();
-        this.say((r.messages || [])[0] || 'Candidature créée');
-        this.goTo('dossiers'); this.refreshTri();
-      },
+      garder: () => this.garderOffre(a.id),
     });
   }
   /* Fichier JSON d'offres trouvées dans un navigateur, glissé sur « Mes candidatures » : import en lot,

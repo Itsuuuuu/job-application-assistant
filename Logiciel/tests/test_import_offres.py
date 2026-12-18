@@ -166,3 +166,23 @@ def test_situer_les_ecritures_de_ville(monkeypatch):
     assert situer("Le Havre (76)") == situer("Le Havre, France") == situer("Le Havre - Port") == (3.0, 4.0)
     assert situer("Le Havre Cedex 9") == (3.0, 4.0)
     assert situer("Télétravail") is None and situer("") is None
+
+
+def test_offre_hors_rayon_gardee_quand_meme(tmp_path, monkeypatch, profil):
+    """Bouton « Créer la candidature » sur une ligne du bilan d'import : une offre écartée d'emblée (hors rayon)
+    reste dans la base avec son texte ; la garder crée son dossier, comme dans le tri."""
+    import yaml
+
+    from app.securite import lire_texte
+    from app.tri import decider
+
+    monkeypatch.setattr("app.import_offres.situer", lambda ville: {"Paris": (48.8566, 2.3522)}.get(ville))
+    with Memoire(tmp_path / "offres.db") as m:
+        bilan = importer_offres(fichier(offre(ville="Paris", contrat="stage", url="https://fr.indeed.com/viewjob?jk=9")),
+                                m, zone=((49.4944, 0.1079), 30))
+        loin = bilan["offres"][0]
+        assert loin["statut"] == "ecartee_prefiltre" and loin["raison"].startswith("hors rayon (")
+        decider(loin["id"], "garder", memoire=m, racine=tmp_path / "cv", profil=profil)
+        assert m.ligne("offre", loin["id"])["statut"] == "gardee"
+        infos = yaml.safe_load(lire_texte(next((tmp_path / "cv").rglob("infos.yaml"))))
+        assert infos["entreprise"] == "Havre Cloud SAS"
